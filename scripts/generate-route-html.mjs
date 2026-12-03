@@ -1,0 +1,18 @@
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import path from 'node:path';
+
+// Keep initial response metadata aligned with the metadata used during React navigation.
+const pages = JSON.parse(await readFile('src/seo/pages.json', 'utf8'));
+const template = await readFile('build/index.html', 'utf8');
+const escape = value => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+for (const [route, meta] of Object.entries(pages)) {
+  const canonical = `https://louislucid.com${route}`;
+  const html = template
+    .replace(/<title>[^<]*<\/title>/, `<title>${escape(meta.title)}</title>`)
+    .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${escape(meta.description)}" />`)
+    .replace(/<link rel="canonical" href="[^"]*"\s*\/>/, `<link rel="canonical" href="${canonical}" />`);
+  const output = route === '/' ? 'build/index.html' : `build${route}.html`;
+  await mkdir(path.dirname(output), { recursive: true });
+  await writeFile(output, html);
+}
+console.log(`Generated initial HTML metadata for ${Object.keys(pages).length} routes.`);

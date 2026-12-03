@@ -4,6 +4,7 @@ import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { CookieBanner } from './components/ui/CookieBanner';
 import { useFxPreference } from './hooks/useFxPreference';
+import pageMeta from './seo/pages.json';
 
 const Home = lazy(() => import('./pages/Home'));
 const Portfolio = lazy(() => import('./pages/Portfolio'));
@@ -32,53 +33,18 @@ export default function App() {
   const fxEnabled = preference === 'on';
   const location = useLocation();
 
-  const pageMeta: Record<string, { title: string; description: string }> = {
-    '/': {
-      title: 'Louis Lucid | Audiovisual Production, Social Media & Web Design',
-      description: 'Audiovisual production, social media management and website design & development by Louis Lucid. Film, photography, sound and digital experiences for your business.',
-    },
-    '/websites': {
-      title: 'Website Design & Development | Louis Lucid',
-      description: 'Custom website design & development for ambitious brands. Clear messaging, responsive design and fast pages built to turn visitors into enquiries.',
-    },
-    '/production': {
-      title: 'Audio Visual Production | Film, Photography & Sound | Louis Lucid',
-      description: 'Cinematic video production, brand photography and audio production by Louis Lucid. Explore film, photography and sound services from concept to delivery.',
-    },
-    '/portfolio/marketing': {
-      title: 'Social Media Management & Content Strategy | Louis Lucid',
-      description: 'Social media management, content strategy, production and performance reporting to help brands publish consistently and connect with the right audience.',
-    },
-    '/portfolio': {
-      title: 'Video, Photography & Audio Portfolio | Louis Lucid',
-      description: 'Explore selected film, photography and audio production work by Louis Lucid.',
-    },
-    '/portfolio/film': {
-      title: 'Film & Video Production Portfolio | Louis Lucid',
-      description: 'Explore brand films, cinematic video and visual storytelling projects by Louis Lucid.',
-    },
-    '/portfolio/photography': {
-      title: 'Photography Portfolio | Louis Lucid',
-      description: 'Explore brand, portrait, event and creative photography by Louis Lucid.',
-    },
-    '/portfolio/audio': {
-      title: 'Audio Production Portfolio | Louis Lucid',
-      description: 'Explore music, sound design and audio production work by Louis Lucid.',
-    },
-    '/about': {
-      title: 'About Louis Lucid | Audiovisual Production, Social Media & Websites',
-      description: 'Meet Louis Lucid and learn about his approach to audiovisual production, social media management and website design & development.',
-    },
-    '/contact': {
-      title: 'Contact Louis Lucid | Start a Creative Project',
-      description: 'Get in touch with Louis Lucid about audiovisual production, social media management or website design & development.',
-    },
-  };
-
   useEffect(() => {
-    const meta = pageMeta[location.pathname] ?? pageMeta['/'];
+    const pathname = location.pathname.replace(/\/$/, '') || '/';
+    const meta = pageMeta[pathname as keyof typeof pageMeta] ?? pageMeta['/'];
     document.title = meta.title;
     document.querySelector('meta[name="description"]')?.setAttribute('content', meta.description);
+    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
+    }
+    canonical.href = `https://louislucid.com${pathname}`;
   }, [location.pathname]);
 
   return (
@@ -134,6 +100,7 @@ export default function App() {
           <Suspense fallback={null}>
             <Routes>
               <Route path="/" element={<Home />} />
+              <Route path="/home" element={<Navigate to="/" replace />} />
               <Route path="/portfolio" element={<Portfolio />} />
               <Route path="/portfolio/film" element={<Film />} />
               <Route path="/portfolio/photography" element={<Photography />} />

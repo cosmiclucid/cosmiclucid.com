@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { ReactNode, useState } from 'react';
+import { MouseEvent, ReactNode, useState } from 'react';
 import ThreeDImageRing from './lightswind/3D-ImageRing';
 
 interface PortfolioCardProps {
@@ -11,6 +11,7 @@ interface PortfolioCardProps {
   color: 'purple' | 'cyan' | 'gold' | 'magenta';
   delay?: number;
   onClick?: () => void;
+  href?: string;
   videoUrls?: string[];
   featuredImage?: string;
   featuredImageAlt?: string;
@@ -120,6 +121,7 @@ export function PortfolioCard({
   color,
   delay = 0,
   onClick,
+  href,
   videoUrls,
   featuredImage,
   featuredImageAlt,
@@ -137,13 +139,18 @@ export function PortfolioCard({
   const hasMedia = hasVideos || hasFeaturedImage || hasRing;
   const titleSpacingClass = hasMedia ? 'mb-4' : 'mb-8';
 
-  const Wrapper: any = onClick ? motion.button : motion.div;
-  const wrapperProps = onClick ? ({ type: 'button' as const } as const) : {};
+  const Wrapper: any = href ? motion.a : onClick ? motion.button : motion.div;
+  const wrapperProps = href ? { href } : onClick ? { type: 'button' as const } : {};
+  const handleClick = (event: MouseEvent<HTMLElement>) => {
+    if (href && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)) return;
+    if (href && onClick) event.preventDefault();
+    onClick?.();
+  };
 
   return (
     <Wrapper
       {...wrapperProps}
-      onClick={onClick}
+      onClick={handleClick}
       initial={{ opacity: 0, y: 60, rotateX: -15 }}
       animate={{ opacity: 1, y: 0, rotateX: 0 }}
       transition={{
@@ -159,7 +166,7 @@ export function PortfolioCard({
       whileTap={{ scale: 0.985 }}
       onHoverStart={() => setIsHovered(true)}
       onHoverEnd={() => setIsHovered(false)}
-      className={`group relative w-full card-hover ${maxWidthClass} min-h-[400px] perspective-1000`}
+      className={`group relative block w-full card-hover ${maxWidthClass} min-h-[400px] perspective-1000`}
       style={{ transformStyle: 'preserve-3d' }}
     >
       {/* Main card */}

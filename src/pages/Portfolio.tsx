@@ -209,6 +209,7 @@ export default function Portfolio() {
                 description={category.description}
                 color={category.color}
                 delay={category.delay}
+                href={category.path}
                 onClick={() => handleCategoryClick(category.id, category.path)}
               />
             </div>
