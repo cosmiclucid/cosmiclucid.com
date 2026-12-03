@@ -1,3 +1,4 @@
+import { useLanguage, translate } from "../../i18n/LanguageProvider";
 "use client";
 
 import { cn } from "../lib/utils";
@@ -37,7 +38,8 @@ export function VideoText({
   as = "div",
   ...motionProps
 }: VideoTextProps & HTMLMotionProps<"div">) {
-  const content = React.Children.toArray(children).join("");
+  const { language } = useLanguage();
+  const content = translate(React.Children.toArray(children).join(""), language);
 
   const [useVideoMask, setUseVideoMask] = useState(true);
 

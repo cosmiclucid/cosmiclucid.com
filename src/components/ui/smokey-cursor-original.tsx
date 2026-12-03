@@ -1613,7 +1613,7 @@ export default function SmokeyCursor({
   const combinedClassName = [baseClass, className].filter(Boolean).join(" ");
 
   return (
-    <div className={combinedClassName}>
+    <div className={combinedClassName} style={{ opacity: Math.min(1, Math.max(0, intensity)) }}>
       <canvas ref={canvasRef} id="fluid" className="w-full h-full block" />
     </div>
   );

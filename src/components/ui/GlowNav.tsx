@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/LanguageProvider';
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 type Item = { id: string; label: string; href?: string };
@@ -18,6 +19,7 @@ export function GlowNav({
   onSelect,
   onChange,
 }: Props) {
+  const { language } = useLanguage();
   const navRef = useRef<HTMLElement>(null);
   const [internalActive, setInternalActive] = useState(initialActive);
 
@@ -57,14 +59,14 @@ export function GlowNav({
   useLayoutEffect(() => {
     syncIndicator();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentActive, items.length]);
+  }, [currentActive, items.length, language]);
 
   useEffect(() => {
     const onResize = () => syncIndicator();
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentActive, items.length]);
+  }, [currentActive, items.length, language]);
 
   useEffect(() => {
     const nav = navRef.current;

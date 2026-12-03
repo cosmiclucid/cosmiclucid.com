@@ -5,6 +5,7 @@ import { Footer } from './components/Footer';
 import { CookieBanner } from './components/ui/CookieBanner';
 import { useFxPreference } from './hooks/useFxPreference';
 import pageMeta from './seo/pages.json';
+import { useLanguage, translate } from './i18n/LanguageProvider';
 
 const Home = lazy(() => import('./pages/Home'));
 const Portfolio = lazy(() => import('./pages/Portfolio'));
@@ -29,15 +30,16 @@ const SmokeyCursorFullScreen = lazy(() => import('./components/lightswind/smokey
 const SMOKE_BACKGROUND = { r: 0.02, g: 0.03, b: 0.08 };
 
 export default function App() {
-  const { preference, setPreference } = useFxPreference();
+  const { preference, setPreference, intensity, setIntensity } = useFxPreference();
   const fxEnabled = preference === 'on';
   const location = useLocation();
+  const { language } = useLanguage();
 
   useEffect(() => {
     const pathname = location.pathname.replace(/\/$/, '') || '/';
     const meta = pageMeta[pathname as keyof typeof pageMeta] ?? pageMeta['/'];
-    document.title = meta.title;
-    document.querySelector('meta[name="description"]')?.setAttribute('content', meta.description);
+    document.title = translate(meta.title, language);
+    document.querySelector('meta[name="description"]')?.setAttribute('content', translate(meta.description, language));
     let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (!canonical) {
       canonical = document.createElement('link');
@@ -45,7 +47,7 @@ export default function App() {
       document.head.appendChild(canonical);
     }
     canonical.href = `https://louislucid.com${pathname}`;
-  }, [location.pathname]);
+  }, [location.pathname, language]);
 
   return (
     <>
@@ -53,7 +55,7 @@ export default function App() {
         {/* Background: full = animated, lite = static */}
         {fxEnabled ? (
           <Suspense fallback={null}>
-            <CosmicBackground />
+            <CosmicBackground intensity={intensity} />
           </Suspense>
         ) : (
           <div
@@ -86,7 +88,7 @@ export default function App() {
               backgroundColor={SMOKE_BACKGROUND}
               transparent
               autoColors
-              intensity={0.6}
+              intensity={Math.max(0.1, intensity / 100)}
             />
           </Suspense>
         )}
@@ -95,6 +97,8 @@ export default function App() {
         <Header
           fxPreference={preference}
           onFxPreferenceChange={setPreference}
+          intensity={intensity}
+          onIntensityChange={setIntensity}
         />
         <main>
           <Suspense fallback={null}>

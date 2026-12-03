@@ -1,23 +1,23 @@
 import { useState, useEffect } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Sparkles, ChevronDown, Menu } from 'lucide-react';
+import { ChevronDown, Menu } from 'lucide-react';
 import './Header.css';
+import { WebsiteSettings } from './WebsiteSettings';
 import type { FxPreference } from '../hooks/useFxPreference';
 
 type HeaderProps = {
   fxPreference: FxPreference;
   onFxPreferenceChange: (preference: FxPreference) => void;
+  intensity: number;
+  onIntensityChange: (intensity: number) => void;
 };
-
-const FX_OPTIONS: Array<{ value: FxPreference; label: string }> = [
-  { value: 'on', label: 'FX On' },
-  { value: 'off', label: 'FX Off' },
-];
 
 export function Header({
   fxPreference,
   onFxPreferenceChange,
+  intensity,
+  onIntensityChange,
 }: HeaderProps) {
   const [fade, setFade] = useState(0); // 0..1
   const closeMenus = () => {
@@ -91,35 +91,7 @@ export function Header({
           </details>
         </nav>
 
-        <div className="fx-control">
-          <details className="fx-control__dropdown">
-            <summary
-              className="fx-control__menu"
-              aria-label={`Visual effects: ${fxPreference}`}
-              title="Visual effects"
-            >
-              <Sparkles aria-hidden="true" size={17} />
-            </summary>
-            <div className="fx-control__popover">
-              <div className="fx-control__label">Visual effects</div>
-              {FX_OPTIONS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  className="fx-control__option"
-                  data-active={fxPreference === option.value}
-                  onClick={(event) => {
-                    onFxPreferenceChange(option.value);
-                    event.currentTarget.closest('details')?.removeAttribute('open');
-                  }}
-                >
-                  <span aria-hidden="true" className="fx-control__indicator" />
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          </details>
-        </div>
+        <WebsiteSettings fxPreference={fxPreference} onFxPreferenceChange={onFxPreferenceChange} intensity={intensity} onIntensityChange={onIntensityChange} />
       </div>
     </motion.header>
   );

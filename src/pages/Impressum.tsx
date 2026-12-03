@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import { useLanguage } from '../i18n/LanguageProvider';
+import React, { useEffect } from 'react';
 import organization from '../seo/organization.json';
 import { AnimatePresence, motion } from 'motion/react';
-import GlowNav from '../components/ui/GlowNav';
 
 export default function Impressum() {
-  const [lang, setLang] = useState<'de' | 'en'>('de');
+  const { language } = useLanguage();
+  const lang = language === 'de' ? 'de' : 'en';
   useEffect(() => {
     let structuredData = document.getElementById('company-structured-data') as HTMLScriptElement | null;
     if (!structuredData) {
@@ -16,11 +17,7 @@ export default function Impressum() {
     structuredData.textContent = JSON.stringify(organization);
     return () => structuredData.remove();
   }, []);
-  const langItems = [
-    { id: 'de', label: 'DE' },
-    { id: 'en', label: 'EN' },
-  ];
-  const activeLangIndex = langItems.findIndex((l) => l.id === lang);
+
   return (
     <div className="relative min-h-screen overflow-hidden text-white">
       <div className="pointer-events-none fixed inset-0 bg-gradient-radial from-[#51158C]/18 via-[#0B1024]/70 to-black blur-3xl opacity-70" />
@@ -82,23 +79,7 @@ export default function Impressum() {
             IMPRINT
           </motion.p>
 
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 1.1 }}
-            className="mt-6 flex flex-col items-center gap-3"
-          >
-            <h3 className="text-white uppercase tracking-[0.18em]" style={{ fontSize: '0.95rem', letterSpacing: '0.24em' }}>
-              Choose your language
-            </h3>
-            <div className="w-full max-w-[320px]">
-              <GlowNav
-                items={langItems}
-                activeIndex={activeLangIndex < 0 ? 0 : activeLangIndex}
-                onSelect={(index, item) => setLang((item.id as 'de' | 'en') ?? 'en')}
-              />
-            </div>
-          </motion.div>
+
         </motion.div>
 
         <motion.div

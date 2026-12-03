@@ -1,14 +1,10 @@
-import React, { useState } from 'react';
+import { useLanguage } from '../i18n/LanguageProvider';
+import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import GlowNav from '../components/ui/GlowNav';
 
 export default function Datenschutz() {
-  const [lang, setLang] = useState<'de' | 'en'>('de');
-  const langItems = [
-    { id: 'de', label: 'DE' },
-    { id: 'en', label: 'EN' },
-  ];
-  const activeLangIndex = langItems.findIndex((l) => l.id === lang);
+  const { language } = useLanguage();
+  const lang = language === 'de' ? 'de' : 'en';
 
   return (
     <div className="relative min-h-screen overflow-hidden text-white">
@@ -71,23 +67,7 @@ export default function Datenschutz() {
             PRIVACY POLICY
           </motion.p>
 
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 1.1 }}
-            className="mt-6 flex flex-col items-center gap-3"
-          >
-            <h3 className="text-white uppercase tracking-[0.18em]" style={{ fontSize: '0.95rem', letterSpacing: '0.24em' }}>
-              Choose your language
-            </h3>
-            <div className="w-full max-w-[320px]">
-              <GlowNav
-                items={langItems}
-                activeIndex={activeLangIndex < 0 ? 0 : activeLangIndex}
-                onSelect={(index, item) => setLang((item.id as 'de' | 'en') ?? 'en')}
-              />
-            </div>
-          </motion.div>
+
         </motion.div>
 
         <motion.div
