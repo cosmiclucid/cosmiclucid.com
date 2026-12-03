@@ -12,7 +12,23 @@
 .gallery a{overflow:hidden}.gallery img{transition:transform .7s ease}.gallery a:hover img{transform:scale(1.035)}
 @media(prefers-reduced-motion:no-preference){.hero-copy{animation:appear .85s ease-out both}.in-view{animation:appear .65s ease-out both}@keyframes appear{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}}
 @media(prefers-reduced-motion:reduce){*,*::after{transition:none!important}}
-#enquire{background:#e8e1d3;display:grid;grid-template-columns:1fr 1fr;gap:clamp(28px,6vw,90px);align-items:start}#enquire[hidden],body.enquiring main>section:not(#enquire){display:none}header{flex-direction:column;justify-content:center;gap:12px}
+#enquire{background:#e8e1d3;display:grid;grid-template-columns:1fr 1fr;gap:clamp(28px,6vw,90px);align-items:start}#enquire[hidden],body.enquiring main>section:not(#enquire){display:none}
+header{position:sticky;top:0;z-index:10;display:grid;grid-template-columns:1fr auto 1fr;border:0;pointer-events:none;isolation:isolate}
+header::before{content:"";position:absolute;inset:0;z-index:-1;background:#f8f5ee;border-bottom:1px solid #ccc5b7;opacity:var(--bar-opacity,1)}
+header .wedding-mark,header nav{pointer-events:auto;background:#f8f5eef2;border-radius:20px;padding:5px 12px}
+header .wedding-mark{justify-self:start}
+header nav{grid-column:2;align-items:center}
+header nav a{padding-block:5px}
+html{scroll-padding-top:100px}
+@media(max-width:600px){
+  header{grid-template-columns:auto 1fr;padding:8px;gap:4px}
+  header nav{justify-self:center;gap:10px;padding-inline:8px}
+  header .wedding-mark{padding-inline:6px}
+  header .wedding-mark strong{font-size:.64rem}
+  header .wedding-mark span{font-size:1.55rem}
+  html{scroll-padding-top:72px}
+}
+
 h1,h2{text-align:center;text-wrap:balance}
 .hero{justify-content:center;text-align:center}
 .hero-copy h1,.hero-copy p{margin-inline:auto}
@@ -46,6 +62,13 @@ h1,h2{text-align:center;text-wrap:balance}
 <label>Your names<input name="name" autocomplete="name" required></label><label>Email address<input name="email" type="email" autocomplete="email" required></label><label>Wedding date (if known)<input type="date" name="date"></label><label>Venue or city (if known)<input name="venue"></label><label>What are you interested in?<select name="coverage"><option>Photography and film</option><option>Photography</option><option>Film</option><option>Still deciding</option></select></label><label>Your message<textarea name="message" rows="4" required></textarea></label><button class="cta" type="submit">Send enquiry</button><p role="status" aria-live="polite"></p></form>
 <div class="enquiry-intro"><div class="portrait-panel"><img src="https://louislucid.com/wedding-media/louis-camera.jpg" alt="Louis in a white suit holding his camera" width="733" height="1100" loading="lazy"><h2 id="enquiry-title" tabindex="-1">Tell me about your wedding</h2></div><div><p>I’m Louis. Tell me where you’re celebrating and what you’d love to remember. I’ll reply personally about availability.</p><a href="https://wa.me/4915257256800?text=Hi%20Louis%2C%20I%E2%80%99d%20love%20to%20ask%20about%20our%20wedding." target="_blank" rel="noopener">Message me on WhatsApp ↗</a><br><a href="mailto:louiskuschnir@gmail.com">louiskuschnir@gmail.com</a></div></div>
 </section></main><footer><span>@2026 COSMICLUCID LLC</span><a href="https://louislucid.com/">Louis Lucid Studio</a><a href="https://louislucid.com/imprint">Imprint</a><a href="https://louislucid.com/privacy-policy">Privacy policy</a></footer><script>
+const weddingHeader = document.querySelector('header');
+function updateHeaderBackground() {
+  const opacity = 1 - Math.min(1, Math.max(0, window.scrollY / 180));
+  weddingHeader.style.setProperty('--bar-opacity', opacity.toFixed(3));
+}
+window.addEventListener('scroll', updateHeaderBackground, { passive:true });
+updateHeaderBackground();
 const video = document.querySelector('.hero video');
 const toggle = document.querySelector('.motion-control');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
