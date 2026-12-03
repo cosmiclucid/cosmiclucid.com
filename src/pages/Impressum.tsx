@@ -49,7 +49,7 @@ export default function Impressum() {
               color: 'transparent',
             }}
           >
-            IMPRESSUM
+            IMPRINT
           </motion.h1>
 
           <motion.div
@@ -63,21 +63,6 @@ export default function Impressum() {
             }}
           />
 
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.9 }}
-            className="mt-8 text-white text-center leading-relaxed"
-            style={{
-              marginBottom: '2rem',
-              letterSpacing: '0.22em',
-              textTransform: 'uppercase',
-              fontSize: '1.2rem',
-              color: '#ffffff',
-            }}
-          >
-            IMPRINT
-          </motion.p>
 
 
         </motion.div>

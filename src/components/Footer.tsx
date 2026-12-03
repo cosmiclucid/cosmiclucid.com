@@ -15,8 +15,8 @@ export function Footer() {
     { label: 'Home', href: '/' },
     { label: 'About', href: '/about' },
     { label: 'Contact', href: '/contact' },
-    { label: 'IMPRINT', href: '/impressum' },
-    { label: 'PRIVACY POLICY', href: '/datenschutz' },
+    { label: 'IMPRINT', href: '/imprint' },
+    { label: 'PRIVACY POLICY', href: '/privacy-policy' },
   ];
 
   const resetCookieConsent = () => {

@@ -12,7 +12,7 @@ for (const [route, meta] of Object.entries(pages)) {
     .replace(/<title>[^<]*<\/title>/, `<title>${escape(meta.title)}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${escape(meta.description)}" />`)
     .replace(/<link rel="canonical" href="[^"]*"\s*\/>/, `<link rel="canonical" href="${canonical}" />`);
-  if (route === '/impressum') {
+  if (route === '/imprint') {
     const jsonLd = JSON.stringify(organization).replace(/</g, '\\u003c');
     html = html.replace('</head>', `<script id="company-structured-data" type="application/ld+json">${jsonLd}</script>\n</head>`);
   }
@@ -21,3 +21,8 @@ for (const [route, meta] of Object.entries(pages)) {
   await writeFile(output, html);
 }
 console.log(`Generated initial HTML metadata for ${Object.keys(pages).length} routes.`);
+
+// Replace previously deployed HTML so bookmarked addresses also work before React loads.
+for (const [legacy, destination] of [['impressum', '/imprint'], ['datenschutz', '/privacy-policy']]) {
+  await writeFile(`build/${legacy}.html`, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${destination}"><link rel="canonical" href="https://louislucid.com${destination}"></head><body><a href="${destination}">Continue</a></body></html>`);
+}

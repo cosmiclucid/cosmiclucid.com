@@ -106,8 +106,10 @@ export default function App() {
               <Route path="/academy" element={<Navigate to="/websites" replace />} />
               <Route path="/about" element={<About />} />
               <Route path="/contact" element={<Contact />} />
-              <Route path="/impressum" element={<Impressum />} />
-              <Route path="/datenschutz" element={<Datenschutz />} />
+              <Route path="/impressum" element={<Navigate to="/imprint" replace />} />
+              <Route path="/datenschutz" element={<Navigate to="/privacy-policy" replace />} />
+              <Route path="/imprint" element={<Impressum />} />
+              <Route path="/privacy-policy" element={<Datenschutz />} />
               <Route path="/your-content" element={<YourContent />} />
             </Routes>
           </Suspense>
