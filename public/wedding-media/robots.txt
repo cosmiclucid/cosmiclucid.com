@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://weddings.louislucid.com/sitemap.xml

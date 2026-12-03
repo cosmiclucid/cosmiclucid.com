@@ -13,6 +13,7 @@ export function Footer() {
 
   const navLinks = [
     { label: 'Home', href: '/' },
+    { label: 'Wedding films & photography', href: 'https://weddings.louislucid.com/' },
     { label: 'About', href: '/about' },
     { label: 'Contact', href: '/contact' },
     { label: 'IMPRINT', href: '/imprint' },
