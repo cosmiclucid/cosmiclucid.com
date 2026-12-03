@@ -52,7 +52,7 @@ h1,h2{text-align:center;text-wrap:balance}
 .wedding-reviews{text-align:center;background:#f2ede3}
 .review-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:20px;max-width:1280px;margin:32px auto}
 .review-grid figure{margin:0;padding:clamp(22px,3vw,44px);background:#fffaf2;border-top:2px solid #aa8965;text-align:left}
-.review-grid blockquote{margin:14px 0 24px;font:1.3rem/1.5 Georgia,serif}
+.review-grid figure p{margin:14px 0 24px;font:1.3rem/1.5 Georgia,serif}
 .review-grid figcaption small{display:block;color:#65594a}
 .review-stars{color:#805f30;letter-spacing:.14em}
 .portfolio-caption{text-align:center;margin:0 auto 2rem}</style></head>
@@ -66,7 +66,11 @@ h1,h2{text-align:center;text-wrap:balance}
 <a href='https://louislucid.com/Photography/weddings/A7406213.webp'><img loading='lazy' src='https://louislucid.com/Photography/weddings/A7406213.webp' alt='View wedding portfolio photograph 6213'></a>
 <a href='https://louislucid.com/Photography/weddings/A7406838.webp'><img loading='lazy' src='https://louislucid.com/Photography/weddings/A7406838.webp' alt='View wedding portfolio photograph 6838'></a>
 <a href='https://louislucid.com/Photography/weddings/A7407006.webp'><img loading='lazy' src='https://louislucid.com/Photography/weddings/A7407006.webp' alt='View wedding portfolio photograph 7006'></a>
-</div></section><section class="wedding-reviews" id="reviews"><h2>Wedding reviews</h2><template id="review-drafts"><p style="margin-inline:auto">Draft testimonials for couple approval</p><div class="review-grid"><figure><span class="review-stars" aria-label="Five stars">★★★★★</span><blockquote>“Hearing our vows again while watching each other’s reactions was our favorite part. Louis made a film that feels like us.”</blockquote><figcaption>Arthur &amp; Maria<small>Wedding film</small></figcaption></figure><figure><span class="review-stars" aria-label="Five stars">★★★★★</span><blockquote>“We love seeing the same moment two ways. The photos caught the look we gave each other, and the film brings back the laughter that followed.”</blockquote><figcaption>Lia &amp; Joshua<small>Wedding film &amp; photography</small></figcaption></figure><figure><span class="review-stars" aria-label="Five stars">★★★★★</span><blockquote>“Louis made us feel comfortable in front of the camera. Some of our favorite photos are the little glances between family members that we missed on the day.”</blockquote><figcaption>Abdel &amp; Jessica<small>Wedding photography</small></figcaption></figure></div></template><a href="https://g.page/r/CQEWDof6Dmk5EBM/review" target="_blank" rel="noopener">Leave a review on Google ↗</a></section><div id="contact"></div><section id="enquire" aria-labelledby="enquiry-title">
+</div></section><section class="wedding-reviews" id="reviews"><h2>Wedding reviews</h2><div class="review-grid">
+<figure><span class="review-stars" aria-label="Five stars">★★★★★</span><p>Arthur and Maria loved how Louis caught the moments they most wanted to remember. Watching the film brings those moments back, and they were glad to have him there on their wedding day.</p><figcaption>Arthur &amp; Maria<small>Wedding film</small></figcaption></figure>
+<figure><span class="review-stars" aria-label="Five stars">★★★★★</span><p>Louis photographed the day while his colleague filmed it. For Lia and Joshua, the joy is in seeing the same moment from two angles. They loved how the two worked together to give them both perspectives.</p><figcaption>Lia &amp; Joshua<small>Wedding film &amp; photography</small></figcaption></figure>
+<figure><span class="review-stars" aria-label="Five stars">★★★★★</span><p>For Abdel and Lia, the shoot felt easy from the start. Louis helped them relax in front of the camera, and they were delighted with the photos and how quickly they arrived.</p><figcaption>Abdel &amp; Lia<small>Wedding photography</small></figcaption></figure>
+</div><a href="https://g.page/r/CQEWDof6Dmk5EBM/review" target="_blank" rel="noopener">Leave a review on Google ↗</a></section><div id="contact"></div><section id="enquire" aria-labelledby="enquiry-title">
 <form action="https://api.web3forms.com/submit" method="post"><h2>Send an enquiry</h2><input type="hidden" name="access_key" value="8aaeb7f4-fedd-40fb-813b-dd9bab0eedb9"><input type="hidden" name="subject" value="Wedding enquiry · Louis Lucid"><input type="checkbox" name="botcheck" hidden>
 <label>Your names<input name="name" autocomplete="name" required></label><label>Email address<input name="email" type="email" autocomplete="email" required></label><label>Wedding date (if known)<input type="date" name="date"></label><label>Venue or city (if known)<input name="venue"></label><label>What are you interested in?<select name="coverage"><option>Photography and film</option><option>Photography</option><option>Film</option><option>Still deciding</option></select></label><label>Your message<textarea name="message" rows="4" required></textarea></label><button class="cta" type="submit">Send enquiry</button><p role="status" aria-live="polite"></p></form>
 <div class="enquiry-intro"><div class="portrait-panel"><img src="https://louislucid.com/wedding-media/louis-camera.jpg" alt="Louis in a white suit holding his camera" width="733" height="1100" loading="lazy"><h2 id="enquiry-title" tabindex="-1">Tell me about your wedding</h2></div><div><p>I’m Louis. Tell me where you’re celebrating and what you’d love to remember. I’ll reply personally about availability.</p><a href="https://wa.me/4915257256800?text=Hi%20Louis%2C%20I%E2%80%99d%20love%20to%20ask%20about%20our%20wedding." target="_blank" rel="noopener">Message me on WhatsApp ↗</a><br><a href="mailto:louiskuschnir@gmail.com">louiskuschnir@gmail.com</a></div></div>
@@ -98,10 +102,6 @@ if ('IntersectionObserver' in window) {
   document.querySelectorAll('section:not(.hero) h2, .gallery a').forEach(el => reveal.observe(el));
 }
 </script><script>
-if(new URLSearchParams(location.search).get('preview') === 'reviews'){
-  const drafts = document.getElementById('review-drafts');
-  drafts.after(drafts.content.cloneNode(true));
-}
 const enquiry = document.querySelector('#enquire');
 function showWeddingPage(){
   const open = location.hash === '#enquire';
