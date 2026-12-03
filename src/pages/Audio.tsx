@@ -437,7 +437,7 @@ LUCID’s production quality competes with top-tier industry tracks — at a fra
                           </span>
                         </div>
                         <a
-                          href="https://www.google.com/maps/place/COSMICLUCID+CREATIONS/@49.1267538,9.8136859,17z/data=!4m8!3m7!1s0x47985b5e0ece8847:0x39690efa870e1601!8m2!3d49.1267538!4d9.8162608!9m1!1b1!16s%2Fg%2F11xp0g25h9?entry=ttu&g_ep=EgoyMDI1MTExNy4wIKXMDSoASAFQAw%3D%3D"
+                          href="https://share.google/UTRjM2gHyb28rk2df"
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-2 uppercase transition-colors"

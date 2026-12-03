@@ -6,6 +6,7 @@
   "legalName": "COSMICLUCID LLC",
   "url": "https://louislucid.com/",
   "logo": "https://louislucid.com/logo-512.png",
+  "sameAs": ["https://share.google/UTRjM2gHyb28rk2df"],
   "email": "louiskuschnir@gmail.com",
   "address": {
     "@type": "PostalAddress",

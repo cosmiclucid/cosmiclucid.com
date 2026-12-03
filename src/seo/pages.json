@@ -1,7 +1,7 @@
 {
   "/": {
     "title": "Louis Lucid | Audiovisual Production, Social Media & Web Design",
-    "description": "Audiovisual production, social media management and website design & development by Louis Lucid. Film, photography, sound and digital experiences for your business."
+    "description": "Audiovisual production, social media marketing and website design & development by Louis Lucid. Film, photography, sound and digital experiences for your business."
   },
   "/websites": {
     "title": "Website Design & Development | Louis Lucid",
@@ -12,8 +12,8 @@
     "description": "Cinematic video production, brand photography and audio production by Louis Lucid. Explore film, photography and sound services from concept to delivery."
   },
   "/portfolio/marketing": {
-    "title": "Social Media Management & Content Strategy | Louis Lucid",
-    "description": "Social media management, content strategy, production and performance reporting to help brands publish consistently and connect with the right audience."
+    "title": "Social Media Marketing & Content Strategy | Louis Lucid",
+    "description": "Social media marketing, content strategy, production and performance reporting to help brands publish consistently and connect with the right audience."
   },
   "/portfolio": {
     "title": "Video, Photography & Audio Portfolio | Louis Lucid",
@@ -33,11 +33,11 @@
   },
   "/about": {
     "title": "About Louis Lucid | Audiovisual Production, Social Media & Websites",
-    "description": "Meet Louis Lucid and learn about his approach to audiovisual production, social media management and website design & development."
+    "description": "Meet Louis Lucid and learn about his approach to audiovisual production, social media marketing and website design & development."
   },
   "/contact": {
     "title": "Contact Louis Lucid | Start a Creative Project",
-    "description": "Get in touch with Louis Lucid about audiovisual production, social media management or website design & development."
+    "description": "Get in touch with Louis Lucid about audiovisual production, social media marketing or website design & development."
   },
   "/impressum": {
     "title": "Impressum | COSMICLUCID LLC – Louis Lucid",

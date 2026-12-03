@@ -471,7 +471,7 @@ export default function ServicePage({ service }: { service: ServiceKind }) {
         portrait={service === 'production' ? 'gimbal' : service === 'social' ? 'controller' : 'seated'}
         intro={content.whyTitle}
         detail={content.whyText}
-        caption={service === 'production' ? 'Louis Kuschnir · Filmmaker & audiovisual creator' : service === 'social' ? 'Louis Kuschnir · Content creation & social media management' : 'Louis Kuschnir · Your partner for website design & development'}
+        caption={service === 'production' ? 'Louis Kuschnir · Filmmaker & audiovisual creator' : service === 'social' ? 'Louis Kuschnir · Content creation & social media marketing' : 'Louis Kuschnir · Your partner for website design & development'}
       />
 
       {/* GOOGLE REVIEWS (copied from About) */}
@@ -671,7 +671,7 @@ export default function ServicePage({ service }: { service: ServiceKind }) {
               <span className="text-[0.62rem] tracking-[0.22em] text-white/90">RATING ON GOOGLE MAPS</span>
             </div>
             <a
-              href="https://www.google.com/maps/place/COSMICLUCID+CREATIONS/@49.1267538,9.8136859,17z/data=!4m8!3m7!1s0x47985b5e0ece8847:0x39690efa870e1601!8m2!3d49.1267538!4d9.8162608!9m1!1b1!16s%2Fg%2F11xp0g25h9?entry=ttu&g_ep=EgoyMDI1MTExNy4wIKXMDSoASAFQAw%3D%3D"
+              href="https://share.google/UTRjM2gHyb28rk2df"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 uppercase transition-colors"

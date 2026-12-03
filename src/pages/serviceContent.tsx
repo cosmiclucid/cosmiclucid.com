@@ -44,7 +44,7 @@ export type ServiceKind = 'social' | 'websites' | 'production';
 
 export const serviceContent: Record<ServiceKind, Content> = {
   social: {
-    title: 'SOCIAL MEDIA MANAGEMENT',
+    title: 'SOCIAL MEDIA MARKETING',
     subline: 'Social media strategy, content creation & channel management',
     tagline: '— turning attention into brands people trust and buy from —',
     heroTitle: 'CONTENT THAT CONNECTS',
@@ -59,7 +59,7 @@ export const serviceContent: Record<ServiceKind, Content> = {
     timeline: socialTimeline,
     finalCard: {
       title: '⭐ 06 — Keep Growing Together', subtitle: '06',
-      paragraphs: ['Your channels have a clear direction, a consistent visual voice and a reliable content rhythm.', 'I tailor ongoing social media management to your channels, production needs and goals, using reporting to guide the next round of content.'],
+      paragraphs: ['Your channels have a clear direction, a consistent visual voice and a reliable content rhythm.', 'I tailor ongoing social media marketing to your channels, production needs and goals, using reporting to guide the next round of content.'],
     },
     whyTitle: 'One creative partner. A consistent brand presence.',
     whyText: 'I bring strategy, audiovisual production and day-to-day channel management together, so your social media looks coherent and has a clear purpose.',

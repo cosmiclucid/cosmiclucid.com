@@ -26,7 +26,7 @@ export function Header({
 
   const serviceLinks = [
     { label: 'Audio Visual Production', href: '/production' },
-    { label: 'Social Media Management', href: '/portfolio/marketing' },
+    { label: 'Social Media Marketing', href: '/portfolio/marketing' },
     { label: 'Website Design & Development', href: '/websites' },
   ];
 

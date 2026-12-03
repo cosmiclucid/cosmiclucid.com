@@ -55,7 +55,7 @@ export function Footer() {
             LOUIS LUCID
           </h3>
           <p className="text-white/60 tracking-wider">
-            Audio Visual Production | Social Media Management | Website Design &amp; Development
+            Audio Visual Production | Social Media Marketing | Website Design &amp; Development
           </p>
         </motion.div>
 

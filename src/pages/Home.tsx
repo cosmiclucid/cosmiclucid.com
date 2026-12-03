@@ -116,7 +116,7 @@ export default function Home() {
               }}
             >
               <span style={{ display: 'block' }}>Audio Visual Production</span>{' '}
-              <span style={{ display: 'block' }}>Social Media Management</span>{' '}
+              <span style={{ display: 'block' }}>Social Media Marketing</span>{' '}
               <span style={{ display: 'block' }}>Website Design &amp; Development</span>
             </motion.h1>
 
@@ -271,7 +271,7 @@ export default function Home() {
                   textShadow: '0 0 12px rgba(64, 128, 255, 0.8)',
                 }}
               >
-                SOCIAL MEDIA MANAGEMENT
+                SOCIAL MEDIA MARKETING
               </motion.h3>
               <Tilt disabled={disableTilt}>
                 <div
@@ -281,7 +281,7 @@ export default function Home() {
                   <div className="relative z-10">
                     <UniverseCard
                       icon={<span>🚀</span>}
-                      title="Social Media Management"
+                      title="Social Media Marketing"
                       description="Content strategy, production and channel management that keep your message consistent and your audience engaged."
                       buttonText="View Social Media"
                       buttonHref="/portfolio/marketing"
@@ -439,7 +439,7 @@ export default function Home() {
         >
           <UniverseCard
             icon={<span>🚀</span>}
-            title="Social Media Management"
+            title="Social Media Marketing"
             description="Content strategy, production and channel management that keep your message consistent and your audience engaged."
             buttonText="View Social Media"
             buttonHref="/portfolio/marketing"

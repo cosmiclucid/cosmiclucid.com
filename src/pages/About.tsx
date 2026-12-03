@@ -261,7 +261,7 @@ export default function About() {
             title: 'WHAT WE CREATE NEXT',
             subtitle: 'YOUR PROJECT',
             paragraphs: [
-              'Today, I bring those disciplines together for your business: audiovisual production, social media management and website design & development.',
+              'Today, I bring those disciplines together for your business: audiovisual production, social media marketing and website design & development.',
               "Tell me what you want to achieve. Let's build the right creative approach together.",
             ],
           }}
@@ -437,7 +437,7 @@ export default function About() {
                   </span>
                 </div>
                   <a
-                    href="https://www.google.com/maps/place/COSMICLUCID+CREATIONS/@49.1267538,9.8136859,17z/data=!4m8!3m7!1s0x47985b5e0ece8847:0x39690efa870e1601!8m2!3d49.1267538!4d9.8162608!9m1!1b1!16s%2Fg%2F11xp0g25h9?entry=ttu&g_ep=EgoyMDI1MTExNy4wIKXMDSoASAFQAw%3D%3D"
+                    href="https://share.google/UTRjM2gHyb28rk2df"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 uppercase transition-colors"
@@ -520,7 +520,7 @@ export default function About() {
 
           <div style={{ marginTop: 18, marginBottom: '4rem', textAlign: 'center' }}>
             <a
-              href="https://maps.app.goo.gl/SUkk4AvzbFeVU1Wa6"
+              href="https://share.google/UTRjM2gHyb28rk2df"
               target="_blank"
               rel="noreferrer"
               style={{
