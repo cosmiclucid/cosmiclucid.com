@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-export function CosmicBackground({ intensity = 60 }: { intensity?: number }) {
+export function CosmicBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -185,7 +185,7 @@ export function CosmicBackground({ intensity = 60 }: { intensity?: number }) {
   }, []);
 
   return (
-    <div className="fixed inset-0 -z-10 overflow-hidden" style={{ opacity: 0.3 + intensity / 100 * 0.7 }}>
+    <div className="fixed inset-0 -z-10 overflow-hidden">
       {/* Gradient overlay */}
       <div className="absolute inset-0 bg-gradient-radial from-purple-900/20 via-transparent to-transparent opacity-50" />
       

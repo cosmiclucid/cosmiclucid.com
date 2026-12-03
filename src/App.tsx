@@ -52,22 +52,10 @@ export default function App() {
   return (
     <>
       <div className="relative z-0 min-h-screen overflow-x-hidden">
-        {/* Background: full = animated, lite = static */}
-        {fxEnabled ? (
-          <Suspense fallback={null}>
-            <CosmicBackground intensity={intensity} />
-          </Suspense>
-        ) : (
-          <div
-            aria-hidden
-            className="pointer-events-none fixed inset-0 -z-[10]"
-            style={{
-              background:
-                'radial-gradient(circle at 20% 20%, rgba(90,0,255,0.22), transparent 55%), radial-gradient(circle at 80% 30%, rgba(56,189,248,0.16), transparent 52%), radial-gradient(circle at 50% 85%, rgba(17,24,39,0.9), rgba(2,6,23,1))',
-            }}
-          />
-        )}
-        
+        <Suspense fallback={null}>
+          <CosmicBackground />
+        </Suspense>
+
         {/* smokey cursor animation */}
         {fxEnabled && (
           <Suspense fallback={null}>
@@ -88,7 +76,7 @@ export default function App() {
               backgroundColor={SMOKE_BACKGROUND}
               transparent
               autoColors
-              intensity={Math.max(0.1, intensity / 100)}
+              intensity={intensity / 100}
             />
           </Suspense>
         )}

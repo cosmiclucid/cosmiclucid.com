@@ -28,7 +28,7 @@ export function WebsiteSettings({fxPreference,onFxPreferenceChange,intensity,onI
       </div>
       <div className="site-settings__divider"/>
       <div className="site-settings__effects-row"><span className="site-settings__section-label"><Sparkles size={15} aria-hidden="true"/>{t('Visual effects')}</span>
-        <button type="button" className="site-settings__switch" role="switch" aria-checked={enabled} aria-label={t('Visual effects')} onClick={()=>{if(!enabled&&intensity===0)onIntensityChange(60);onFxPreferenceChange(enabled?'off':'on');}}><span/></button>
+        <button type="button" className="site-settings__switch" role="switch" aria-checked={enabled} aria-label={t('Visual effects')} onClick={()=>{if(!enabled&&intensity===0)onIntensityChange(100);onFxPreferenceChange(enabled?'off':'on');}}><span/></button>
       </div>
       <div className="site-settings__preview" data-enabled={enabled} style={{'--preview-power':enabled?intensity/100:0} as React.CSSProperties} aria-hidden="true">
         <div className="site-settings__nebula"/><div className="site-settings__orbit"/><Sparkles size={22}/><div className="site-settings__burst" key={burst}/>

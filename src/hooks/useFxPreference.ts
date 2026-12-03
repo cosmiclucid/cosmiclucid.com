@@ -15,7 +15,7 @@ function readPreference(): FxPreference {
 export function useFxPreference() {
   const [preference, setPreferenceState] = useState<FxPreference>(readPreference);
 
-  const [intensity, setIntensityState] = useState(() => { try { const stored = localStorage.getItem('louislucid-fx-intensity'); const value = stored === null ? 60 : Number(stored); return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 60; } catch { return 60; } });
+  const [intensity, setIntensityState] = useState(() => { try { const stored = localStorage.getItem('louislucid-fx-intensity'); const value = stored === null ? 100 : Number(stored); return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 100; } catch { return 100; } });
   const setIntensity = (value: number) => { const next = Math.min(100, Math.max(0, value)); setIntensityState(next); try { localStorage.setItem('louislucid-fx-intensity', String(next)); } catch {} };
   useEffect(() => { document.documentElement.style.setProperty('--fx-level', String(intensity / 100)); }, [intensity]);
 
