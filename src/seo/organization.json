@@ -1,0 +1,18 @@
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "https://louislucid.com/#organization",
+  "name": "Louis Lucid",
+  "legalName": "COSMICLUCID LLC",
+  "url": "https://louislucid.com/",
+  "logo": "https://louislucid.com/logo-512.png",
+  "email": "louiskuschnir@gmail.com",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "1209 Mountain Road Pl NE, Ste R",
+    "addressLocality": "Albuquerque",
+    "addressRegion": "NM",
+    "postalCode": "87110",
+    "addressCountry": "US"
+  }
+}

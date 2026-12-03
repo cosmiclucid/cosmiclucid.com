@@ -1,9 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import organization from '../seo/organization.json';
 import { AnimatePresence, motion } from 'motion/react';
 import GlowNav from '../components/ui/GlowNav';
 
 export default function Impressum() {
   const [lang, setLang] = useState<'de' | 'en'>('de');
+  useEffect(() => {
+    let structuredData = document.getElementById('company-structured-data') as HTMLScriptElement | null;
+    if (!structuredData) {
+      structuredData = document.createElement('script');
+      structuredData.id = 'company-structured-data';
+      structuredData.type = 'application/ld+json';
+      document.head.appendChild(structuredData);
+    }
+    structuredData.textContent = JSON.stringify(organization);
+    return () => structuredData.remove();
+  }, []);
   const langItems = [
     { id: 'de', label: 'DE' },
     { id: 'en', label: 'EN' },
@@ -108,12 +120,18 @@ export default function Impressum() {
               >
               <div className="space-y-3">
                 <h2 className="text-white text-lg tracking-[0.14em] uppercase" style={{ marginTop: '0.6rem' }}>
-                  Louis Kuschnir
+                  {organization.legalName}
                 </h2>
                 <p className="text-white/80 leading-relaxed" style={{ lineHeight: 1.7 }}>
-                  Herdegert 27<br />
-                  74523 Schwäbisch Hall<br />
-                  (moving soon)
+                  Anbieter dieser Website · Marke: Louis Lucid<br />
+                  Rechtsform: Limited Liability Company (LLC), USA<br />
+                  Vertreten durch: Louis Kuschnir<br />
+                  Geschäftsanschrift:
+                </p>
+                <p className="text-white/80 leading-relaxed" style={{ lineHeight: 1.7 }}>
+                  {organization.address.streetAddress}<br />
+                  {organization.address.addressLocality}, {organization.address.addressRegion} {organization.address.postalCode}<br />
+                  USA
                 </p>
                 <p className="text-white/80 leading-relaxed" style={{ lineHeight: 1.7 }}>
                   E-Mail:{' '}
@@ -283,11 +301,17 @@ export default function Impressum() {
                 className="space-y-6 text-left"
               >
               <div className="space-y-2">
-                <h2 className="text-white text-lg tracking-[0.14em] uppercase">Louis Kuschnir</h2>
+                <h2 className="text-white text-lg tracking-[0.14em] uppercase">{organization.legalName}</h2>
                 <p className="text-white/80 leading-relaxed">
-                  Herdegert 27<br />
-                  74523 Schwäbisch Hall<br />
-                  (moving soon)
+                  Website operator · Brand: Louis Lucid<br />
+                  Legal form: Limited Liability Company (LLC), USA<br />
+                  Represented by: Louis Kuschnir<br />
+                  Business address:
+                </p>
+                <p className="text-white/80 leading-relaxed">
+                  {organization.address.streetAddress}<br />
+                  {organization.address.addressLocality}, {organization.address.addressRegion} {organization.address.postalCode}<br />
+                  USA
                 </p>
                 <p className="text-white/80 leading-relaxed">
                   Email:{' '}
