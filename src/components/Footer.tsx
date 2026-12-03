@@ -11,7 +11,13 @@ export function Footer() {
     { icon: Mail, label: 'Email', href: 'mailto:louiskuschnir@gmail.com' },
   ];
 
-  const navLinks = ['Home', 'About', 'Contact', 'Impressum (Imprint)', 'Datenschutzerklärung (Privacy Policy)'];
+  const navLinks = [
+    { label: 'Home', href: '/' },
+    { label: 'About', href: '/about' },
+    { label: 'Contact', href: '/contact' },
+    { label: 'IMPRINT', href: '/impressum' },
+    { label: 'PRIVACY POLICY', href: '/datenschutz' },
+  ];
 
   const resetCookieConsent = () => {
     try {
@@ -92,19 +98,13 @@ export function Footer() {
           transition={{ delay: 0.3 }}
           className="flex flex-wrap justify-center gap-8 mb-12"
         >
-          {navLinks.map((link) => (
+          {navLinks.map(({ label, href }) => (
             <a
-              key={link}
-              href={
-                link.startsWith('Impressum')
-                  ? '/impressum'
-                  : link.startsWith('Datenschutzerklärung')
-                  ? '/datenschutz'
-                  : link === 'Home' ? '/' : `/${link.toLowerCase().split(' ')[0]}`
-              }
+              key={href}
+              href={href}
               className="text-white/60 hover:text-white transition-colors duration-300 tracking-wide"
             >
-              {link}
+              {label}
             </a>
           ))}
           <button
@@ -124,7 +124,7 @@ export function Footer() {
           transition={{ delay: 0.4 }}
           className="text-white/40 text-sm tracking-wide"
         >
-          © 2025 CosmicLucid | All Rights Reserved
+          @2026 COSMICLUCID LLC
         </motion.div>
       </div>
     </footer>
