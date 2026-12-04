@@ -2,13 +2,16 @@
   <!DOCTYPE html>
   <html lang="en">
   <head>
+    <style>html,body{background-color:#000}</style>
     <script>
       if (location.pathname === '/bevor/' || location.pathname === '/bevor') {
         location.replace('/bevor.html' + location.search + location.hash);
       }
     </script>
     <!-- Google Tag Manager -->
-<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+<script>(function(w,d,s,l,i){
+try { if (localStorage.getItem('cookie-consent-v2') === 'declined') return; } catch { return; }
+w[l]=w[l]||[];w[l].push({'gtm.start':
 new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
 j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
@@ -27,10 +30,87 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <title>Louis Lucid | Audiovisual Production, Social Media & Web Design</title>
   </head>
     <body>
-      <!-- Google Tag Manager (noscript) -->
-<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-PPV2F96T"
-height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-<!-- End Google Tag Manager (noscript) -->
+      <style>
+        #studio-intro{position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;background:transparent;transition:opacity .65s ease}
+        #studio-intro:not(.playing){background:#fff}
+        #studio-intro.playing{animation:arrival-sky 3.85s linear backwards}
+        @keyframes arrival-sky{0%,24%{background:#fff}40%{background:#000}53%{background:rgba(0,0,0,.55)}73%,100%{background:transparent}}
+        html.arrival-active #root :is(header,main,footer){opacity:0}
+        html.arrival-reveal #root :is(header,main,footer){opacity:1;transition:opacity 1s ease-in-out}
+        html.arrival-reveal .hero-section :is(.hero-headline,.hero-subtitle,.hero-cta-row){
+          animation:arrival-copy 1.05s cubic-bezier(.22,.7,.25,1) backwards;
+        }
+        html.arrival-reveal .hero-section .hero-subtitle{animation-delay:.18s}
+        html.arrival-reveal .hero-section .hero-cta-row{animation-delay:.36s}
+        @keyframes arrival-copy{from{opacity:0;translate:0 10px}to{opacity:1;translate:none}}
+        #studio-intro canvas{width:clamp(84px,12vw,154px);height:auto}
+        #studio-intro .controls{display:flex;gap:8px;position:absolute;bottom:max(24px,env(safe-area-inset-bottom));right:5vw}#studio-intro button{border:0;border-radius:20px;padding:8px 14px;background:#282530;color:white;cursor:pointer}
+      </style>
+      <template id="arrival-template">
+        <div id="studio-intro"><canvas width="256" height="256" aria-hidden="true"></canvas><div class="controls"><button type="button" data-skip>Skip intro</button></div></div>
+      </template>
+      <script>
+        function playStudioArrival(replay = false) {
+          if(document.querySelector('#studio-intro') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+          const key = 'studio-arrival-smoke-stars';
+          try { if(!replay && sessionStorage.getItem(key)) return; } catch {}
+          const intro = document.querySelector('#arrival-template').content.firstElementChild.cloneNode(true);
+          document.documentElement.classList.add('arrival-active');
+          document.body.append(intro);
+          const canvas = intro.querySelector('canvas');
+          const context = canvas.getContext('2d');
+          let frameRequest;
+          let finished = false;
+          function finish(){
+            if(finished) return;
+            finished = true;
+            clearTimeout(timeout);
+            cancelAnimationFrame(frameRequest);
+            document.documentElement.classList.add('arrival-reveal');
+            intro.style.opacity = '0';
+            intro.style.pointerEvents = 'none';
+            // Let the overlay and staggered copy settle independently, including on Skip.
+            requestAnimationFrame(() => {
+              const targets = [intro, ...document.querySelectorAll('#root header, #root main, #root footer, .hero-headline, .hero-subtitle, .hero-cta-row')];
+              const transitions = targets.flatMap(target => target.getAnimations()).filter(animation =>
+                animation.animationName === 'arrival-copy' || animation.transitionProperty === 'opacity'
+              );
+              Promise.allSettled(transitions.map(animation => animation.finished)).then(() => {
+                document.documentElement.classList.remove('arrival-active','arrival-reveal');
+                intro.remove();
+              });
+            });
+          }
+          const timeout = setTimeout(finish,5500);
+          intro.querySelector('[data-skip]').onclick = finish;
+          const sheet = new Image();
+          sheet.onerror = finish;
+          sheet.onload = () => {
+            if(finished || !context) return finish();
+            try { sessionStorage.setItem(key,'1'); } catch {}
+            clearTimeout(timeout);
+            intro.classList.add('playing');
+            const start = performance.now();
+            function draw(now){
+              const elapsed = now-start;
+              // Run the original smoke formation backwards after a brief hold.
+              const formation = Math.min(1, elapsed / 1950);
+              const dissolve = Math.max(0, Math.min(1, (elapsed - 2150) / 1600));
+              const frame = Math.round(74 * formation * (1 - dissolve));
+              context.clearRect(0,0,256,256);
+              context.globalAlpha = Math.min(1, (1 - dissolve) * 5);
+              context.drawImage(sheet,(frame % 10)*256,Math.floor(frame / 10)*256,256,256,0,0,256,256);
+              if(elapsed >= 2590) document.documentElement.classList.add('arrival-reveal');
+              if(elapsed >= 3850) finish();
+              else frameRequest = requestAnimationFrame(draw);
+            }
+            draw(start);
+          };
+          sheet.src = '/energy/logo-sequence.png';
+        }
+        window.addEventListener('studio-logo-home', () => playStudioArrival(true));
+        if(location.pathname === '/' && !location.hash) playStudioArrival();
+      </script>
       <div id="root"></div>
       <script type="module" src="/src/main.tsx"></script>
     </body>
