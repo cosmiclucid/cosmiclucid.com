@@ -51,7 +51,7 @@ export default function App() {
 
   return (
     <>
-      <div className="relative z-0 min-h-screen overflow-x-hidden">
+      <div className="relative min-h-screen overflow-x-hidden" style={{ isolation: 'isolate' }}>
         <Suspense fallback={null}>
           <CosmicBackground />
         </Suspense>

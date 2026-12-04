@@ -54,7 +54,12 @@ export function Header({
       }}
     >
       <div className="site-header__inner max-w-[1440px] mx-auto px-20 h-20 flex items-center justify-between">
-        <Link to="/" className="site-logo" aria-label="Louis Lucid homepage" onClick={closeMenus}>
+        <Link to="/" className="site-logo" aria-label="Louis Lucid homepage" onClick={event => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          closeMenus();
+          window.scrollTo({ top: 0, behavior: 'instant' });
+          window.dispatchEvent(new Event('studio-logo-home'));
+        }}>
           <img src="/Favicon/LOUIS%20LUCID%20LOGO%20%28Brand%20Colors%29.png?v=11" alt="" className="site-logo-mark" width="48" height="48" />
         </Link>
 

@@ -20,16 +20,6 @@ export function Footer() {
     { label: 'PRIVACY POLICY', href: '/privacy-policy' },
   ];
 
-  const resetCookieConsent = () => {
-    try {
-      localStorage.removeItem("cookie-consent-v2");
-      // legacy keys
-      localStorage.removeItem("cookie-consent");
-      localStorage.removeItem("cookie-consent-v1");
-    } catch (e) {}
-    window.location.reload();
-  };
-
   return (
     <footer className="relative pt-32 pb-12 overflow-hidden">
       {/* Light emanating from CTA into footer */}
@@ -110,7 +100,7 @@ export function Footer() {
           ))}
           <button
             type="button"
-            onClick={resetCookieConsent}
+            onClick={() => window.dispatchEvent(new Event('open-cookie-settings'))}
             className="text-white/60 hover:text-white transition text-xs tracking-wide"
           >
             Cookie settings
