@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
+import AuroraButton from "./AuroraButton";
+import "./cookie-settings.css";
+
 export const COOKIE_STORAGE_KEY = "cookie-consent-v2";
 
 export function CookieBanner() {
@@ -32,15 +35,14 @@ export function CookieBanner() {
   }
 
   return (
-    <dialog ref={dialog} aria-labelledby="cookie-settings-title"
-      style={{margin:"auto",padding:"2rem",borderRadius:"1rem",background:"#181323",color:"white",maxWidth:"90vw"}}>
+    <dialog ref={dialog} className="cookie-settings" aria-labelledby="cookie-settings-title">
       <h2 id="cookie-settings-title">Cookie settings</h2>
-      <p style={{margin:"1rem 0"}}>Current setting: {enabled ? "Accept all" : "Essential only"}</p>
-      <div className="flex flex-wrap gap-3">
-        <button className="rounded-full border px-4 py-2" onClick={() => save("accepted")}>Accept all</button>
-        <button className="rounded-full border px-4 py-2" onClick={() => save("declined")}>Essential only</button>
+      <p className="cookie-settings__status">Current setting: {enabled ? "Accept all" : "Essential only"}</p>
+      <div className="cookie-settings__actions">
+        <AuroraButton label="Accept all" onClick={() => save("accepted")} />
+        <AuroraButton label="Essential only" onClick={() => save("declined")} />
       </div>
-      <button className="mt-4 underline" onClick={() => dialog.current?.close()}>Close</button>
+      <button type="button" className="cookie-settings__close" aria-label="Close cookie settings" onClick={() => dialog.current?.close()}>×</button>
       {error && <p role="alert">{error}</p>}
     </dialog>
   );
