@@ -86,3 +86,10 @@ body #root .contact-modes button.lucid-action {justify-content:center;padding:10
 body #root .contact-modes button[aria-pressed=false] {background:#12162c73;box-shadow:none;color:#c5c6e2}
 body #root .contact-modes button[aria-pressed=true] {border-color:#cddaff99;box-shadow:inset 0 0 18px #9567ff52,0 0 16px #805cff47}
 body:has(.contact-space[data-standalone]) .lucid-footer{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+.contact-sheet .contact-close {
+  position:absolute;top:10px;right:10px;z-index:3;display:grid;place-items:center;
+  width:44px;height:44px;border-radius:50%;border:1px solid #d5daff66;
+  background:#10132ebd;color:white;cursor:pointer;
+}
+.contact-sheet .contact-close svg{width:21px;height:21px}
+.contact-close:is(:hover,:focus-visible){box-shadow:0 0 16px #956cff77;border-color:#cfbdff}

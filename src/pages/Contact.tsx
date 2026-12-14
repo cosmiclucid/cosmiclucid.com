@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
-import {useLocation} from 'react-router-dom';
+import {useLocation,useNavigate} from 'react-router-dom';
 import {useReducedMotion} from 'motion/react';
-import {ArrowUpRight,CalendarDays,Mail,MessageCircle} from 'lucide-react';
+import {ArrowUpRight,CalendarDays,Mail,MessageCircle,X} from 'lucide-react';
 import ContactForm from '../components/ui/ContactForm';
 import CalendlyInline from '../components/ui/CalendlyInline';
 import {OutfitReveal} from '../components/OutfitReveal';
@@ -27,6 +27,7 @@ const calendar='https://calendly.com/louiskuschnir/30min?background_color=ffffff
 
 export default function Contact({intensity=1,embedded=false,initialBook=false}:{initialBook?:boolean;intensity?:number;embedded?:boolean}){
   const de=useLanguage().language==='de';
+  const navigate=useNavigate();
   const {hash,state,key}=useLocation();
   const [book,setBook]=useState(initialBook);
   const fields=useRef<HTMLDivElement>(null);
@@ -59,6 +60,8 @@ export default function Contact({intensity=1,embedded=false,initialBook=false}:{
     {!embedded && <ContactUniverse intensity={animate ? intensity : 0}/>}
     <div className="contact-window">
       <section className="contact-sheet" aria-labelledby="contact-title">
+        {!embedded && <button className="contact-close" type="button" aria-label={de?'Kontakt schließen':'Close contact'}
+          onClick={()=>window.history.state?.idx>0 ? navigate(-1) : navigate('/#services',{replace:true})}><X/></button>}
         <div className="contact-heading">
           <h1 id="contact-title">CONTACT ME</h1>
           <p className="contact-intro">{de?'Ein Projekt, eine Zusammenarbeit oder einfach ein Hallo? Schreib mir oder wähle einen Gesprächstermin.':'Have a project in mind, want to collaborate or just say hello? Send me a message or pick a time to talk.'}</p>

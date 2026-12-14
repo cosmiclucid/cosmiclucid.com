@@ -35,6 +35,7 @@ if (intro) {
 
 export function useWelcome(path:string, level:(rms:number)=>void) {
   const [state,setState] = useState<'idle'|'playing'|'blocked'>('idle');
+  const [caption,setCaption] = useState('');
   const current = useRef<(() => void) | null>(null);
   function stop() { current.current?.(); }
 
@@ -58,6 +59,8 @@ export function useWelcome(path:string, level:(rms:number)=>void) {
       if (current.current !== finish) return;
       current.current = null;
       clearTimeout(timeout);
+      audio.ontimeupdate = null;
+      setCaption('');
       audio.onended = audio.onerror = audio.onpause = null;
       audio.pause();
       cancelAnimationFrame(frame);
@@ -83,6 +86,15 @@ export function useWelcome(path:string, level:(rms:number)=>void) {
       void audio.play().then(()=>{
         if (current.current !== finish) return;
         setNarrating(true);
+        const updateCaption = () => {
+          const t = audio.currentTime;
+          setCaption(t < 2.45 ? 'What’s up? I am LUCID,' :
+            t < 4.65 ? 'your guide through the LUCIDVERSE.' :
+            t < 6.55 ? 'You can ask me anything,' :
+            t < 8.15 ? 'or just type your question.' : 'I am happy to help.');
+        };
+        audio.ontimeupdate = updateCaption;
+        updateCaption();
         const context = lucid?.audio;
         if (context?.state !== 'running') return;
         // Unity gain to the speakers. The analyser only reads the signal.
@@ -103,5 +115,5 @@ export function useWelcome(path:string, level:(rms:number)=>void) {
       }).catch(failed);
     } catch (error) { failed(error); }
   }
-  return {state,start,stop};
+  return {state,start,stop,caption};
 }

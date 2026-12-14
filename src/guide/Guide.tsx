@@ -17,7 +17,7 @@ function requestedAction(message:string) {
 
 const asleep = 'LUCID is asleep. Try again later.';
 
-export function Guide({children,className,hint}:{hint?:string;children:(open:boolean)=>ReactNode;className:string}) {
+export function Guide({children,className,hint:tip}:{hint?:string;children:(open:boolean)=>ReactNode;className:string}) {
   const anchor = useRef<HTMLButtonElement>(null), panel = useRef<HTMLDivElement>(null), bubble = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null), serial = useRef(0);
   const [open,show] = useState(false), [question,write] = useState('');
@@ -58,6 +58,23 @@ export function Guide({children,className,hint}:{hint?:string;children:(open:boo
     if(rms) anchor.current?.style.setProperty('--voice-energy',String(rms));
     else anchor.current?.style.removeProperty('--voice-energy');
   });
+  useLayoutEffect(()=>{
+    if (className !== 'lv-pilot-trigger') return;
+    function greet() {
+      if (!document.hidden && !open) welcome.start(muted);
+    }
+    function interrupt(e:KeyboardEvent) {
+      if (!open && e.key === 'Escape') welcome.stop();
+    }
+    window.addEventListener('lucid-pilot-spawn',greet);
+    window.addEventListener('keydown',interrupt);
+    return ()=>{
+      window.removeEventListener('lucid-pilot-spawn',greet);
+      window.removeEventListener('keydown',interrupt);
+    };
+  },[className,open,muted,welcome.start,welcome.stop]);
+  const [hovered,setHovered] = useState(false);
+  const hint = welcome.caption || (hovered ? t("Ask LUCID") : tip);
   function cancel() {
     welcome.stop();
     voice.stop();
@@ -199,6 +216,7 @@ export function Guide({children,className,hint}:{hint?:string;children:(open:boo
   const reply=englishNames(answer);
   return <><button type="button" ref={anchor} className={className+' guide-anchor'} aria-label={t("Ask LUCID")} aria-expanded={open}
     aria-controls={open?'lucid-guide-form':undefined}
+    onPointerEnter={e=>setHovered(e.pointerType==='mouse')} onPointerLeave={()=>setHovered(false)}
     onPointerDown={e=>{
       if (!e.isPrimary || e.button!==0) return;
       const host=e.currentTarget.parentElement!;
@@ -269,7 +287,8 @@ export function Guide({children,className,hint}:{hint?:string;children:(open:boo
           {voice.mode==='recording' && <meter ref={voice.meter} min="0" max="1" aria-label={t('Microphone level')}/>}
         </div>}
       </div>
-      {(answer||busy||error||actions.length>0) && <div ref={bubble} lang="en" translate="no" className="lucid-guide-answer"><div className="lucid-guide-answer-scroll">
+      {(welcome.caption||answer||busy||error||actions.length>0) && <div ref={bubble} lang="en" translate="no" className="lucid-guide-answer"><div className="lucid-guide-answer-scroll">
+        {welcome.caption}
         <p aria-live="polite" aria-busy={busy}>{reply || (busy?'LUCID is thinking …':'')}</p>
         {error && <p role="alert">{t(error)}</p>}
         {replyLinks(reply,actions).map(a=><Link key={a.path+a.label} to={a.path} target={inFitness?'_top':undefined} onClick={close}>{a.label} ↗</Link>)}
