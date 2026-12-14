@@ -1,7 +1,9 @@
+import { useSearchParams } from 'react-router-dom';
+import { worlds } from '../planetWorlds';
 "use client";
 
 import React, { useState } from "react";
-import AuroraLogo from "./AuroraLogo";
+
 
 
 type FormStatus = "idle" | "loading" | "success" | "error";
@@ -35,6 +37,8 @@ const N8N_NEWSLETTER_SIGNUP_URL = (
 ).trim();
 
 export default function ContactForm() {
+  const [params] = useSearchParams();
+  const service = worlds.find(w => w.id === params.get('service'));
   const [status, setStatus] = useState<FormStatus>("idle");
   const [message, setMessage] = useState("");
   const [errorDetail, setErrorDetail] = useState<string | null>(null);
@@ -105,7 +109,7 @@ export default function ContactForm() {
       Subject: subject,
       Message: bodyMessage,
       Source: "contact_form",
-      Consent: true,
+      Consent: false,
       SubmittedAt: new Date().toISOString(),
 
       // lowercase/camel variants for robustness
@@ -115,7 +119,7 @@ export default function ContactForm() {
       subject,
       message: bodyMessage,
       source: "contact_form",
-      consent: true,
+      consent: false,
     };
 
     let n8nOk = false;
@@ -171,7 +175,7 @@ export default function ContactForm() {
 
     // 3) Success UI (either path)
     setStatus("success");
-    setMessage("Message Sent!\nCheck your email to confirm!");
+    setMessage("Message sent! Thank you for getting in touch.");
     form.reset();
   };
 
@@ -245,7 +249,7 @@ export default function ContactForm() {
       <div className={`contact-field ${touched.subject ? "contact-field--error" : ""}`}>
         <label htmlFor="subject">Subject</label>
         <input
-          id="subject"
+          id="subject" defaultValue={service?.title}
           name="subject"
           type="text"
           placeholder="Subject"
@@ -276,18 +280,11 @@ export default function ContactForm() {
       <div className="contact-footer">
         <button
           type="submit"
-          className={`neon-btn neon-btn--aurora is-purple contact-submit-btn`}
+          className={`lucid-action contact-submit-btn`}
           disabled={status === "loading"}
           data-text={buttonLabel}
         >
-          <span className="neon-label__content">
-            <span className="neon-label__text">
-              <span className="neon-label__text-base">{buttonLabel}</span>
-              <span className="neon-label__text-aurora">
-                <AuroraLogo text={buttonLabel} />
-              </span>
-            </span>
-          </span>
+          <span>{buttonLabel}</span>
         </button>
 
         {message && (

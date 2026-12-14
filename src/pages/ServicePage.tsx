@@ -1,3 +1,5 @@
+import { ProductionPlanets } from '../components/PlanetNavigation';
+import { WorldOpening } from '../components/WorldOpening';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { serviceContent, type ServiceKind } from "./serviceContent";
@@ -62,7 +64,7 @@ function Tilt({ children, disabled = false }: { children: React.ReactNode; disab
   );
 }
 
-export default function ServicePage({ service }: { service: ServiceKind }) {
+export default function ServicePage({ service, renderJourney }: { service: ServiceKind; renderJourney?: (closing: React.ReactNode) => React.ReactNode }) {
   const content = serviceContent[service];
   const serviceCards = content.cards;
   const timelineEvents = content.timeline;
@@ -113,14 +115,16 @@ export default function ServicePage({ service }: { service: ServiceKind }) {
   );
 
 
-  return (
-    <div className="marketing-page relative z-10 min-h-screen text-white">
+  const standardIntroduction = !renderJourney && (<>
+      {service === 'production' ? <ProductionPlanets intensity={prefersReducedMotion ? 0 : .7} />
+        : <WorldOpening id={service === 'social' ? 'marketing' : 'websites'} />}
       <div
         className="about-top-spacer"
         aria-hidden
         style={{ height: `${topSpacerHeight}px`, pointerEvents: "none" }}
       />
 
+      <div id="world-content" />
       <div
         style={{
           position: "fixed",
@@ -159,10 +163,8 @@ export default function ServicePage({ service }: { service: ServiceKind }) {
           <div className="absolute -z-10 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[720px] h-[260px] bg-gradient-radial from-[#51158C]/25 via-[#182E6F]/30 to-transparent blur-[120px] opacity-70 pointer-events-none" />
 
           <h1
-            className="mb-5 tracking-wide"
+            className="mb-5 studio-page-title"
             style={{
-              fontSize: "clamp(2rem, 5vw, 5.5rem)",
-              lineHeight: 1.05,
               paddingInline: "1.25rem",
               maxWidth: "100%",
               textTransform: "uppercase",
@@ -179,7 +181,7 @@ export default function ServicePage({ service }: { service: ServiceKind }) {
             initial={{ width: 0, opacity: 0 }}
             animate={{ width: "520px", opacity: 1 }}
             transition={{ duration: 1.1, delay: 0.7, ease: "easeOut" }}
-            className="mt-5 mx-auto h-[2px] w-full max-w-[580px] relative overflow-visible"
+            className="mt-5 mx-auto h-[2px] w-full max-w-full relative overflow-visible"
             style={{ marginBottom: "4rem" }}
           >
             <div
@@ -225,8 +227,6 @@ export default function ServicePage({ service }: { service: ServiceKind }) {
             {content.tagline}
           </motion.p>
 
-        
-
       {/* HERO (Copied from About hero setup) */}
       <section
         className="hero"
@@ -238,7 +238,7 @@ export default function ServicePage({ service }: { service: ServiceKind }) {
           alignItems: "center",
           justifyContent: "space-between",
           gap: "3rem",
-          padding: "4rem 10% 5rem",
+          padding: "4rem clamp(5%, 50vw - 160px, 10%) 5rem",
         }}
       >
         <div
@@ -413,7 +413,6 @@ export default function ServicePage({ service }: { service: ServiceKind }) {
         </div>
       </section>
 
-      {/* SERVICES PIPELINE TIMELINE */}
       <section className="py-24 bg-white/5 border-y border-white/10">
         <div className="max-w-6xl mx-auto px-6">
           <div
@@ -465,7 +464,9 @@ export default function ServicePage({ service }: { service: ServiceKind }) {
           />
         </div>
       </section>
+  </>);
 
+  const closing = (<>
       <CollaborateSection
         id="work-with-me"
         portrait={service === 'production' ? 'gimbal' : service === 'social' ? 'controller' : 'seated'}
@@ -699,6 +700,12 @@ export default function ServicePage({ service }: { service: ServiceKind }) {
           onClick={handleContact}
         />
       </section>
+  </>);
+
+  return (
+    <div className="marketing-page relative z-10 min-h-screen text-white">
+      {standardIntroduction}
+      {renderJourney ? renderJourney(closing) : closing}
 
       <style>
         {`
@@ -730,8 +737,12 @@ export default function ServicePage({ service }: { service: ServiceKind }) {
 
           .marketing-page .hero-text {
             flex: 1;
-            min-width: 320px;
+            min-width: min(320px, 100%);
             text-align: left;
+          }
+
+          .marketing-page .hero-text > * {
+            max-width: 100%;
           }
 
           .marketing-page .hero-text p {
@@ -742,7 +753,7 @@ export default function ServicePage({ service }: { service: ServiceKind }) {
 
           .marketing-page .hero-img {
             flex: 1;
-            min-width: 300px;
+            min-width: min(300px, 100%);
             border-radius: 1rem;
             position: relative;
             isolation: isolate;

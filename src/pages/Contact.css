@@ -1,0 +1,80 @@
+.contact-space{position:relative;isolation:isolate;color:#fafafa;min-height:100svh;padding:104px 6vw 110px;background:#03040b}
+.contact-space::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(115deg,#100b2a55,transparent),url(/live-room/lucidverse.jpg) center/cover}
+.contact-portrait{grid-area:portrait;align-self:stretch;max-height:700px;margin:0;pointer-events:none;display:grid;place-items:center;container-type:size}
+/* Keep the interactive area on the portrait, clear of the form and calendar. */
+.contact-portrait > .outfit-reveal {
+  width:min(100cqw, 90cqh);
+  height:auto;
+  aspect-ratio:9 / 10;
+  pointer-events:auto;
+  background:transparent;
+}
+.contact-portrait .outfit-layer[data-shot="ganzkoerper"] {
+  mask-image:linear-gradient(to bottom, black 62%, #000e 70%, #0008 81%, #0002 93%, transparent 100%);
+}
+.contact-portrait .outfit-layer[data-shot="ganzkoerper"] > :is(img:not([hidden]),canvas) {
+  height:226%;
+  transform:translateX(-50%);
+}
+.contact-heading{grid-area:heading;align-self:center;hyphens:none}
+.contact-fields{grid-area:fields;min-width:0}
+.contact-sheet{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-areas:"heading portrait" "fields portrait";column-gap:4%;padding:clamp(22px,2.4vw,36px);border:1px solid #d5daff55;border-radius:32px;background:linear-gradient(130deg,#bcc9ff21,#0c1027ab 32%,#0b0c23ae 75%,#9f73ff26);backdrop-filter:blur(19px);box-shadow:inset 1px 1px 3px #bef6ff66,inset -2px -1px 5px #bf89ff55,0 24px 60px #0005}
+.contact-window{position:relative;width:min(100%,1150px);margin:auto;container-type:inline-size}
+.contact-intro{max-width:45ch;line-height:1.55;color:#d4d4de;margin:10px 0 18px;font-size:16px}
+.contact-direct a,.contact-calendar a,.contact-modes button {
+  display:inline-flex;align-items:center;gap:8px;font-size:14px;color:#d4defc;text-decoration:none;
+}
+.contact-modes,.contact-direct{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.contact-modes {margin:22px 0 18px;border-bottom:1px solid #b3bdff3d}
+.contact-modes button {border:none;background:none;cursor:pointer;padding:9px 2px 12px;color:#bbc2da;font-weight:500}
+.contact-modes [aria-pressed=true]{color:white;box-shadow:0 2px #a694ff}
+.contact-sheet svg{width:16px;height:16px}
+.contact-sheet .contact-form {max-width:none;gap:10px;text-align:left}
+.contact-sheet .contact-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.contact-sheet .contact-field label{font-size:13px;color:#e4e6ff;display:block;margin:0 0 4px}
+.contact-sheet .contact-field :is(input,textarea){background:#090d2277;border-color:#c3d6ff40;padding:10px 13px;font-size:16px}
+.contact-sheet .contact-field :is(input,textarea):focus{border-color:#9cbeff}
+.contact-sheet textarea{min-height:90px;resize:vertical}
+.contact-sheet .contact-footer{margin:4px 0 0}
+.contact-direct{border-top:1px solid #b3bdff33;padding-top:14px;margin-top:16px}
+.contact-space a:hover {color:#b6edff}
+.contact-calendar a{margin-bottom:15px}
+
+.contact-space .contact-sheet h1{margin:0 0 16px;font-size:min(5cqw,55px);letter-spacing:-.045em;line-height:1.12;color:#fff}
+.contact-sheet .contact-field :is(input,textarea){border-radius:0;background:transparent;border:0;border-bottom:1px solid #ffffff50;padding:7px 0}
+.contact-sheet .contact-field label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.contact-sheet .contact-field :is(input,textarea)::placeholder{color:#c3c4cd}
+.contact-space[data-arrival] .contact-window{animation:contact-open .7s ease-out both}
+@keyframes contact-open{from{opacity:0;transform:translateY(25px);filter:blur(8px)}}
+body:has(.contact-space):not(:has(.web-finale)) .louis-companion{right:1vw;bottom:6vh;--companion-height:125px}
+@container (max-width:740px){
+ .contact-sheet{grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);grid-template-areas:"heading portrait" "fields fields";padding:clamp(12px,4cqw,24px);column-gap:2%}
+ .contact-portrait{min-height:clamp(160px,48cqw,315px)}
+ .contact-heading .contact-intro{margin-bottom:0;font-size:clamp(13px,3.8cqw,16px);line-height:1.45;hyphens:none}
+ .contact-space .contact-sheet h1{font-size:clamp(16px,5.8cqw,36px);word-break:normal;overflow-wrap:normal}
+ .contact-modes button,.contact-direct a{font-size:clamp(11px,3.25cqw,14px);gap:4px}
+ .contact-direct{gap:12px}
+}
+@container (max-width:335px){
+ .contact-sheet .contact-row{grid-template-columns:1fr}
+ .contact-modes button{font-size:11px}
+}
+@media(max-width:850px){
+ .contact-space{padding:170px 4vw 135px}
+ body:has(.contact-space[data-standalone]) .louis-companion:not([data-placed]){position:absolute;top:82px;right:6vw;bottom:auto;height:82px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .contact-space[data-standalone]{padding-top:88px}
+ body:has(.contact-space[data-standalone]) .louis-companion:not([data-placed]){top:94px;right:5vw;height:70px}
+ .contact-space[data-standalone] .contact-portrait{align-items:start;padding-top:18px}
+ .contact-space[data-standalone] .contact-portrait > .outfit-reveal{max-width:70%}
+}
+/* Calendly can return a white widget even with custom colors requested. */
+.contact-calendar .calendly-inline-widget{min-width:0!important;border-radius:20px;overflow:hidden;
+  filter:invert(1) hue-rotate(180deg) contrast(.91);background:white}
+.contact-calendar iframe{display:block;background:white}
+body:has(.contact-fields[data-clear-hud]) .lucid-hud:not([open],:focus-within){visibility:hidden}
+.contact-modes {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));border:0;gap:12px}
+body #root .contact-modes button.lucid-action {justify-content:center;padding:10px 8px;gap:6px}
+body #root .contact-modes button[aria-pressed=false] {background:#12162c73;box-shadow:none;color:#c5c6e2}
+body #root .contact-modes button[aria-pressed=true] {border-color:#cddaff99;box-shadow:inset 0 0 18px #9567ff52,0 0 16px #805cff47}

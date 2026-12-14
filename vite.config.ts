@@ -3,9 +3,18 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react-swc';
 import path from 'path';
 import { localizeSiteCopy } from './scripts/localize-jsx.mjs';
+import { copyPublicAssets } from './scripts/public-assets.mjs';
+
+import { liveRoomPlugin } from './scripts/live-room/signaling.mjs';
 
 export default defineConfig({
-  plugins: [localizeSiteCopy(), react()],
+  plugins: [localizeSiteCopy(), react(), liveRoomPlugin(), {
+    name: 'copy-public-assets',
+    apply: 'build',
+    writeBundle({dir}) {
+      if (dir) copyPublicAssets(path.resolve(__dirname, 'public'), dir);
+    },
+  }],
   resolve: {
     extensions: ['.js', '.jsx', '.ts', '.tsx', '.json'],
     alias: {
@@ -51,6 +60,7 @@ export default defineConfig({
     },
   },
   build: {
+    copyPublicDir: false,
     target: 'esnext',
     outDir: 'build',
     minify: 'esbuild',

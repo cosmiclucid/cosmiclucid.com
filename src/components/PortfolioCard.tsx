@@ -171,7 +171,7 @@ export function PortfolioCard({
     >
       {/* Main card */}
       <div
-        className={`relative h-full rounded-2xl border ${config.border} ${config.hoverBorder} ${config.shadow} ${config.hoverShadow} bg-black/40 backdrop-blur-xl overflow-hidden transition-all duration-700`}
+        className={`lucid-card relative h-full rounded-2xl border ${config.border} ${config.hoverBorder} ${config.shadow} ${config.hoverShadow} bg-black/40 backdrop-blur-xl overflow-hidden transition-all duration-700`}
       >
         {/* Animated gradient background */}
         <motion.div

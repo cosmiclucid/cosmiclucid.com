@@ -1,0 +1,147 @@
+body:has(.meet-planet){overflow:hidden;--meet-center:64%;--meet-land-height:clamp(64px,12vh,135px)}
+.meet-planet{position:fixed;inset:0;isolation:isolate;overflow:hidden;touch-action:none;color:#f4ede7;--center:var(--meet-center);background:linear-gradient(#05081166,#050711cc),url('/live-room/night-sky.jpg') center/cover}
+.meet-planet h1{position:absolute;top:15%;width:100%;text-align:center;font:400 clamp(22px,3vw,44px) Michroma,system-ui}
+.meet-sphere,.meet-ring,.meet-marker{position:absolute;left:50%;top:var(--center)}
+.meet-sphere{width:min(34vw,36vh);aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);z-index:2;background:radial-gradient(circle at 72% 21%,#b4e9d8,#388f97 26%,#094653 52%,#03141e 82%)}
+.meet-ring{width:min(78vw,94vh);aspect-ratio:1;transform:translate(-50%,-50%) rotate(16deg) scaleY(.31);border-radius:50%;background:repeating-radial-gradient(circle,transparent 0 2px,#ffdbb42e 2.5px,transparent 3.5px),radial-gradient(circle,transparent 0 30%,#92502a 32%,#e7842c 35%,#ffd486 38%,#8d401c 40%,#4c2420 42%,#c98646 46%,#edbb82 48%,#594140 50%,#20565d 53%,#53998e 56%,#284b58 59%,#273947 61%,#ac8296 63%,#4a4659 65%,transparent 70%);mask:radial-gradient(circle,transparent 30%,#000 32% 64%,transparent 71%);z-index:0;pointer-events:none}
+.meet-ring:not(.meet-front){clip-path:inset(0 0 50%)}
+.meet-front{clip-path:inset(50% 0 0);z-index:3}
+body:has(.meet-planet) .louis-companion{right:7%;bottom:42%;--companion-height:min(28vh,180px)}
+body:has(.meet-planet) footer{display:none}
+@media(max-width:640px){.meet-planet{--center:42%}body:has(.meet-planet) .louis-companion{right:3%;bottom:55%;--companion-height:min(17vh,102px)}}
+@media(max-height:520px){.meet-planet h1{display:none}.meet-planet{--center:39%}}
+.meet-planet{--center:var(--meet-center)}
+.meet-planet h1{top:12%;z-index:4;pointer-events:none;text-shadow:0 2px 14px #000}
+.meet-sphere{width:min(75vw,73vh)}
+.meet-ring{width:min(198vw,246vh);max-width:none;transform:translate(-50%,-50%) scaleY(.156434)}
+.meet-dust{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+
+body:has(.meet-planet) .louis-companion{
+  bottom:calc(100% - var(--meet-center) + var(--meet-landing-y,26vh) - var(--meet-land-height)*.05372);
+  left:calc(50% + var(--meet-landing-x,0px));right:auto;
+  height:var(--meet-land-height);transform:translateX(-50%);
+}
+.meet-planet h1{top:19%;left:5%;width:32%;text-align:left;font-size:clamp(18px,2.4vw,36px)}
+.meet-marker{
+  width:min(390px,78vw,47svh);border-radius:26px;box-sizing:border-box;
+  background:linear-gradient(125deg,#d9ffff21,transparent 37%,#ad83fe16),#0b11266b;
+  backdrop-filter:blur(19px) saturate(145%);-webkit-backdrop-filter:blur(19px) saturate(145%);
+  border:1px solid #d5faff77;box-shadow:inset 0 1px 5px #fff4,inset 0 -12px 35px #5668cb26,0 16px 34px #06061659;
+  transform-origin:center bottom;transition:width .34s,box-shadow .3s;
+}
+.meet-marker::after{content:'';position:absolute;inset:calc(100% + 6px) 4% auto;height:22px;border-radius:50%;background:#07091c99;filter:blur(9px);pointer-events:none}
+.meet-marker h2{margin:0;font:400 clamp(13px,1.3vw,19px)/1.35 Michroma,sans-serif}
+.meet-marker button{cursor:pointer;background:none;color:white;border:0}
+.meet-marker h2 button{display:grid;width:100%;padding:16px;gap:12px;font:inherit;position:relative}
+.meet-caption,.meet-mini,.meet-status{display:flex;align-items:center}
+.meet-caption{justify-content:space-between;text-align:left;padding:0 4px;gap:8px}
+.meet-preview{position:relative;display:grid;place-items:center;overflow:hidden;height:clamp(115px,18svh,200px);border-radius:16px;
+  background:radial-gradient(ellipse at 50% 105%,#7d57e072,transparent 65%),linear-gradient(120deg,#08395370,#19112877),url('/live-room/night-sky.jpg') center/cover;
+  box-shadow:inset 0 0 0 1px #ffffff30;transition:height .4s,filter .35s}
+.meet-preview::before{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 26%,#ecffff23,transparent 65%);transform:translateX(-85%);transition:transform .65s}
+.meet-marker h2 button:is(:hover,:focus-visible) .meet-preview::before{transform:translateX(85%)}
+.meet-marker[data-expanded=false] h2 button:is(:hover,:focus-visible) .meet-preview{height:clamp(130px,21svh,225px);filter:brightness(1.2)}
+.meet-marker:first-of-type h2 button:is(:hover,:focus-visible) .meet-preview{filter:none}
+.meet-symbol{width:clamp(42px,7svh,72px);height:auto;color:#c5f9ff;filter:drop-shadow(0 0 13px #67bfffaa)}
+.meet-status{position:absolute;bottom:25px;left:27px;font:500 12px system-ui;color:#eee8ff}
+.meet-status[data-online=true]{color:#8cfbd7}
+.meet-marker[data-expanded=true]{width:min(490px,90vw);z-index:7!important}
+.meet-marker[data-expanded=true] .meet-preview{height:clamp(100px,17svh,180px);padding-bottom:32px}
+.meet-mini{position:absolute;bottom:8px;right:10px;gap:6px}
+.meet-mini svg{box-sizing:content-box;padding:7px;border-radius:50%;background:#ffffff24}
+.meet-marker:last-child .meet-mini svg:last-child{background:#cd365c}
+.meet-details:not([hidden]){display:flex;flex-wrap:wrap;gap:9px;padding:0 18px 18px;max-height:34svh;overflow:auto;touch-action:pan-y}
+.meet-details p{flex-basis:100%;margin:0 0 6px;font:400 15px/1.5 system-ui;color:white;text-shadow:0 1px 4px #000}
+.meet-details :is(a,button){display:flex;align-items:center;justify-content:center;gap:6px;flex:1 1 130px;min-height:46px;border:1px solid #ffffff47;border-radius:15px;background:#1a1933bf;color:white;text-decoration:none;font:500 14px system-ui}
+.meet-details a:first-of-type{background:linear-gradient(110deg,#484ec8,#823dbd)}
+.meet-details :is(a,button):hover{filter:brightness(1.25)}
+@media(max-height:600px){.meet-marker{width:min(330px,80vw)}.meet-marker h2 button{padding:9px;gap:6px}.meet-marker[data-expanded=true] .meet-preview{height:66px;padding:0}.meet-marker[data-expanded=true] .meet-symbol{display:none}.meet-status{bottom:18px;left:18px}.meet-details:not([hidden]){max-height:28svh}}
+@media(prefers-reduced-motion:reduce){.meet-marker,.meet-preview,.meet-preview::before{transition:none}}
+.story-window{position:fixed;inset:0;margin:auto;width:min(84vw,1160px);height:80dvh;max-height:90dvh;padding:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;color:#f7f6ff;background:linear-gradient(125deg,#20334adc,#110e23ed 62%);border:1px solid #d5faff63;border-radius:32px;box-shadow:inset 0 1px 5px #fff3,0 30px 90px #03020b99;scrollbar-width:thin}
+.story-window::backdrop{background:#03041070;backdrop-filter:blur(12px)}
+.story-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:12px 5%;font:14px Michroma,sans-serif;background:#111429d9;backdrop-filter:blur(16px);border-bottom:1px solid #ffffff1f}
+.story-bar button{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#ffffff10;color:white;border:1px solid #fff4;cursor:pointer}
+.story-layout{display:grid;grid-template-columns:42% 1fr;align-items:start;gap:6%;padding:5%}
+.meet-marker:first-of-type .meet-preview{background:radial-gradient(ellipse at 68% 60%,#943ad77a,transparent 58%),radial-gradient(ellipse at 20% 48%,#254ff8aa,transparent 52%),url('/live-room/night-sky.jpg') center/cover}
+.story-portrait{position:sticky;top:82px;aspect-ratio:1 / 1.44;max-height:62dvh;width:116%;margin-left:-8%}
+.story-text :is(h2,h3){font:400 clamp(22px,2.1vw,36px)/1.25 Michroma,sans-serif;margin:12px 0;text-wrap:balance}
+.story-text h3{font-size:clamp(18px,1.65vw,27px)}
+.story-text p{font:400 clamp(16px,1.2vw,19px)/1.65 system-ui;color:#dedced}
+.story-text ol{position:relative;list-style:none;padding:0;margin:3rem 0 1rem}
+.story-text li{position:relative;padding:0 0 9vh 28px}
+.story-text li::before{content:'';position:absolute;left:-5px;top:6px;border-radius:50%;width:11px;height:11px;background:#8887ae;transition:box-shadow .4s}
+.story-text li[data-current=true]::before{background:#beffff;box-shadow:0 0 16px 5px #409aff}
+.story-text small{color:#9eefff;letter-spacing:.14em}
+@media(max-width:760px){.story-window{width:93vw;height:83dvh}.story-layout{display:block}.story-portrait{position:relative;top:auto;height:min(56dvh,120vw);width:110%;margin:0 -5% 12px}.story-text{padding-bottom:32px}}
+.story-text ol::before,.story-text ol::after{content:'';position:absolute;top:11px;left:0;pointer-events:none}
+.story-text ol::before{height:var(--length);width:2px;background:linear-gradient(#9375ff,#7eedff) top/100% var(--travel,0px) no-repeat,#b5caff33}
+.story-text ol::after{width:17px;height:17px;border-radius:50%;transform:translate(-45%,calc(var(--travel,0px) - 50%));background:radial-gradient(circle at 32% 26%,white 5%,#8df8ff 28%,#4678ff 58%,#682ace 82%);box-shadow:0 0 8px #80faff,0 0 24px #406eff,0 0 42px #995cff}
+.story-text li[data-visited=true]::before{background:#96caff}
+.story-text li:last-child{padding-bottom:0}
+.story-text li h3{transition:color .35s,text-shadow .35s}
+.story-text li[data-current=true] h3{color:#d8faff;text-shadow:0 0 18px #65afff60}
+.story-window .story-layout{row-gap:36px}
+.story-enter{grid-column:1/-1;position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:14px;width:min(100%,340px);min-height:64px;margin:0 auto 20px;border:1px solid #d5bbffab;border-radius:24px;color:white;text-decoration:none;text-transform:uppercase;letter-spacing:.11em;font:400 clamp(12px,1.2vw,15px) Michroma,sans-serif;background:linear-gradient(115deg,#3145afaa,#7438c9cd 55%,#412486aa);box-shadow:inset 0 2px 3px #ffffff80,inset 0 -3px 12px #a480ff66,0 0 28px #814bff42;transition:box-shadow .3s,text-shadow .3s,translate .3s}
+@media(prefers-reduced-motion:reduce){.story-enter,.story-enter::before,.story-text li h3{transition:none}}
+
+.meet-shore {position:absolute;left:50%;transform:translateX(-50%);z-index:2;pointer-events:none;max-width:none;display:block}
+body:has(.meet-planet) .companion-pilot louis-float.lucid-pilot-model{scale:1;transform:none}
+@media(max-aspect-ratio: 1/1){
+  .meet-sphere{width:min(130vw,68svh);max-width:none}
+  .meet-ring{width:min(340vw,226svh)}
+  .meet-planet h1{width:90%;text-align:center;top:11.5%}
+  .meet-marker:not([data-expanded=true]) h2 button{padding:10px;gap:8px}
+  .meet-marker[data-expanded=false] h2 button .meet-preview{height:min(24vw,14svh)}
+  .meet-marker[data-expanded=false] h2 button:is(:hover,:focus-visible) .meet-preview{height:min(27vw,16svh)}
+}
+
+
+.meet-marker .meet-preview:has(.meet-contact-shot),.meet-contact-window{
+  background:radial-gradient(ellipse 66% 69% at 48% 50%,#06091deb 12%,#080d23c9 52%,#11173265 79%,transparent 100%);
+  -webkit-backdrop-filter:blur(15px) saturate(135%);
+  backdrop-filter:blur(15px) saturate(135%);
+  border:1px solid #d5eeff88;
+  box-shadow:inset 2px 2px 6px #b1ebff60,inset -3px -2px 8px #b884ff66,inset 0 0 24px #aabfff30,0 24px 80px #04051950;
+}
+.meet-contact-shot{position:absolute;height:98%;width:38%;right:1%;top:2%;overflow:hidden}
+ .meet-marker .meet-contact-choices{margin:0 12px 12px;min-height:112px;container-type:inline-size}
+.meet-contact-choices>div{position:relative;width:55%;margin-right:34%;display:grid;gap:10px}
+.meet-contact-choices button.lucid-action{width:100%;min-width:0;min-height:42px;padding:8px 4px;font:400 clamp(9px,3cqw,12px) Michroma,sans-serif;letter-spacing:.04em;border:1px solid #d5cdff99;background:linear-gradient(115deg,#5149a659,#8972fe33);border-radius:14px;box-shadow:inset 0 1px 5px #efeaff32,0 0 12px #8560ff44}
+.meet-contact-choices button.lucid-action:is(:hover,:focus-visible){border-color:#b4edff;box-shadow:0 0 18px #956bff88}
+.meet-contact-window{width:min(94vw,1250px);height:89dvh}
+.meet-contact-window::backdrop{background:transparent;backdrop-filter:none}
+.meet-contact-window .contact-space{min-height:100%;padding:48px 5% 38px;background:transparent}
+.meet-contact-window .contact-sheet{background:none;box-shadow:none;border-color:transparent;backdrop-filter:none}
+.meet-contact-window .contact-space::before{display:none}
+.meet-contact-close{position:sticky;top:14px;float:right;margin:14px 14px -54px 0;z-index:3;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1px solid #fff5;color:white;background:#151831cc;cursor:pointer}
+.meet-contact-close:hover{background:#564399}
+@media(max-width:800px){
+ .meet-contact-window{border-radius:22px}
+ .meet-contact-window .contact-space{padding:55px 3% 20px}
+}
+
+.meet-planet:has(+ .meet-contact-window[open]) .meet-marker{visibility:hidden}
+
+.meet-marker h2 .meet-teaser,.meet-marker h2 .meet-teaser>span{font:400 14px/1.45 system-ui!important;text-align:left;text-transform:none!important;letter-spacing:normal;color:#faf7ff}
+.meet-teaser{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .35s ease,opacity .2s}
+.meet-teaser>span{overflow:hidden;min-height:0;padding-inline:4px}
+.meet-teaser>span::before{content:"";display:block;height:9px}
+.meet-marker:focus-within h2 button:focus-visible .meet-teaser{grid-template-rows:1fr;opacity:1}
+@media (hover:hover) and (pointer:fine){
+ .meet-marker:hover .meet-teaser{grid-template-rows:1fr;opacity:1;transition-delay:0s,.08s}
+ .meet-marker[data-expanded=false]:hover{z-index:8!important}
+}
+@media(prefers-reduced-motion:reduce){.meet-teaser{transition:none}}
+.meet-marker:has(.meet-contact-choices){cursor:pointer}
+.meet-contact-window[data-mode=live]{width:min(92vw,490px);height:fit-content;border-radius:44px}
+.live-choice{display:flex;flex-direction:column;align-items:center;text-align:center;padding:46px 7% 38px;gap:14px}
+.live-choice>svg,.live-choice small{color:#a6eaff}
+.live-choice h2{font:400 clamp(18px,4vw,25px)/1.35 Michroma,sans-serif;text-transform:uppercase;text-wrap:balance}
+.live-choice p{font:400 15px/1.5 system-ui;color:#edf2ff;max-width:35ch;margin:0 auto 10px}
+.live-choice .lucid-action{width:min(100%,290px);min-height:48px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:14px}
+
+.inline-contact .meet-contact-window{border-radius:clamp(22px,3vw,36px);width:min(100%,1250px);margin:auto;height:auto;max-height:none;overflow:hidden}
+@media(max-width:800px){
+  .inline-contact .contact-space{padding:22px 2%}
+}
+.inline-contact .contact-space{min-height:0}

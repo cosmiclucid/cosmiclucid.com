@@ -1,5 +1,4 @@
 
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap');
 
 @layer properties {
   @supports (((-webkit-hyphens: none)) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color: rgb(from red r g b)))) {
@@ -1926,3 +1925,22 @@ html {
   inherits: false;
   initial-value: 1;
 }
+
+.amnesia-title-page {
+  display: grid;
+  place-items: center;
+  min-height: 92svh;
+  padding: 6rem 1rem;
+  background: radial-gradient(ellipse at center, rgba(89, 49, 142, .23), transparent 60%);
+}
+
+.amnesia-title-page h1 {
+  margin: 0;
+  color: #eee8ff;
+  font: italic 400 clamp(3.6rem, 12vw, 11rem)/1 Georgia, serif;
+  letter-spacing: -.055em;
+}
+
+body:has(.live-room-frame){overflow:hidden}
+body:has(.live-room-frame) .lucid-footer{display:none}
+.live-room-frame{position:fixed;inset:84px 0 auto;display:block;width:100%;height:calc(100dvh - 84px);border:0;z-index:1}

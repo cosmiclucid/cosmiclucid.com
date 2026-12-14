@@ -6,6 +6,7 @@ import {
   useScroll,
   useTransform,
   useSpring,
+  type Variants,
 } from "framer-motion";
 import { VideoText, VideoTextProps } from "./VideoText";
 import AuroraButton from "./AuroraButton";
@@ -158,7 +159,7 @@ export const ScrollTimeline: React.FC<ScrollTimelineProps> = ({
   }, [events.length, ctaOffset]);
 
   // simple variant factory for reveal animation
-  const getCardVariants = (index: number) => {
+  const getCardVariants = (index: number): Variants => {
     const delay = index * 0.15;
     return {
       initial: { opacity: 0, y: 30 },

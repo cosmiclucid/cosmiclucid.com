@@ -1,5 +1,14 @@
+import { liveRoomEnabled } from './hooks/watchPresence';
+import { useCardHover } from './components/useCardHover';
+import { useActionLight } from './components/useActionLight';
+import { CardGlass } from "./components/CardGlass";
+import { LogoCursor } from './components/LogoCursor';
+import { LouisCompanion } from './components/LouisCompanion';
 import { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { PlanetJourney, PlanetLanding } from './components/PlanetLanding';
+import { selectSiteTheme } from './components/experienceSound';
+import { HudProvider } from './components/LucidHud';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { CookieBanner } from './components/ui/CookieBanner';
@@ -8,10 +17,11 @@ import pageMeta from './seo/pages.json';
 import { useLanguage, translate } from './i18n/LanguageProvider';
 
 const Home = lazy(() => import('./pages/Home'));
-const Portfolio = lazy(() => import('./pages/Portfolio'));
 const Websites = lazy(() => import('./pages/Websites'));
 const Production = lazy(() => import('./pages/Production'));
+const MeetLouis = lazy(() => import('./pages/MeetLouis'));
 const About = lazy(() => import('./pages/About'));
+const Faq = lazy(() => import("./pages/Faq"));
 const Contact = lazy(() => import('./pages/Contact'));
 const Datenschutz = lazy(() => import('./pages/Datenschutz'));
 const Film = lazy(() => import('./pages/Film'));
@@ -25,15 +35,16 @@ const CosmicBackground = lazy(async () => ({
   default: (await import('./components/CosmicBackground')).CosmicBackground,
 }));
 
-const SmokeyCursorFullScreen = lazy(() => import('./components/lightswind/smokey-cursor-full'));
-
-const SMOKE_BACKGROUND = { r: 0.02, g: 0.03, b: 0.08 };
-
 export default function App() {
   const { preference, setPreference, intensity, setIntensity } = useFxPreference();
   const fxEnabled = preference === 'on';
+  const effects = fxEnabled ? intensity / 100 : 0;
   const location = useLocation();
+  const route = location.pathname.replace(/\/$/, '') || '/';
+  const planetView = ['/', '/production', '/portfolio', '/portfolio/film', '/portfolio/audio', '/portfolio/photography'].includes(route);
   const { language } = useLanguage();
+  useEffect(() => selectSiteTheme(location.pathname), [location.pathname]);
+
 
   useEffect(() => {
     const pathname = location.pathname.replace(/\/$/, '') || '/';
@@ -49,37 +60,16 @@ export default function App() {
     canonical.href = `https://louislucid.com${pathname}`;
   }, [location.pathname, language]);
 
+  useActionLight();
+  useCardHover(effects);
   return (
-    <>
-      <div className="relative min-h-screen overflow-x-hidden" style={{ isolation: 'isolate' }}>
+    <PlanetJourney>
+      <CardGlass />
+      <LogoCursor intensity={effects} />
+      <div className={planetView ? "planet-viewport" : "relative min-h-screen overflow-x-hidden"} style={{ isolation: 'isolate' }}>
         <Suspense fallback={null}>
-          <CosmicBackground />
+          {location.pathname !== '/' && !/^\/websites\/?$/.test(location.pathname) && <CosmicBackground pointerLight={effects} />}
         </Suspense>
-
-        {/* smokey cursor animation */}
-        {fxEnabled && (
-          <Suspense fallback={null}>
-            <SmokeyCursorFullScreen
-              className="-z-[5]"
-              simulationResolution={96}
-              dyeResolution={768}
-              captureResolution={512}
-              densityDissipation={2.4}
-              velocityDissipation={1.9}
-              pressure={0.12}
-              pressureIterations={18}
-              curl={12}
-              splatRadius={0.2}
-              splatForce={4200}
-              colorUpdateSpeed={2.6}
-              enableShading
-              backgroundColor={SMOKE_BACKGROUND}
-              transparent
-              autoColors
-              intensity={intensity / 100}
-            />
-          </Suspense>
-        )}
 
         {/* Main content */}
         <Header
@@ -88,35 +78,51 @@ export default function App() {
           intensity={intensity}
           onIntensityChange={setIntensity}
         />
+        <HudProvider>
         <main>
           <Suspense fallback={null}>
             <Routes>
-              <Route path="/" element={<Home />} />
+              <Route path="/" element={<Home intensity={effects} />} />
+              <Route path="/amnesia" element={
+                <iframe title="Amnesia interactive anime" src="/amnesia-art/index.html" style={{ display: "block", width: "100%", height: "100svh", border: 0 }} />
+              } />
               <Route path="/home" element={<Navigate to="/" replace />} />
-              <Route path="/portfolio" element={<Portfolio />} />
-              <Route path="/portfolio/film" element={<Film />} />
-              <Route path="/portfolio/photography" element={<Photography />} />
-              <Route path="/portfolio/audio" element={<Audio />} />
-              <Route path="/portfolio/marketing" element={<Marketing />} />
-              <Route path="/websites" element={<Websites />} />
+              <Route path="/portfolio" element={<Navigate to="/production" replace />} />
+              <Route path="/portfolio/film" element={<Film intensity={effects} />} />
+              <Route path="/portfolio/photography" element={<Photography intensity={effects} />} />
+              <Route path="/portfolio/audio" element={<Audio intensity={effects} />} />
+              <Route path="/portfolio/marketing" element={<Marketing intensity={effects} />} />
+              <Route path="/websites" element={<Websites intensity={effects} />} />
               <Route path="/branding" element={<Navigate to="/" replace />} />
-              <Route path="/production" element={<Production />} />
+              <Route path="/production" element={<Production intensity={effects} />} />
               <Route path="/mentoring" element={<Navigate to="/websites" replace />} />
               <Route path="/coaching" element={<Navigate to="/websites" replace />} />
               <Route path="/academy" element={<Navigate to="/websites" replace />} />
-              <Route path="/about" element={<About />} />
-              <Route path="/contact" element={<Contact />} />
+              <Route path="/about" element={<MeetLouis intensity={effects} />} />
+              <Route path="/about/live" element={
+                location.hash==='#waitingroom' || location.hash==='#host' || new URLSearchParams(location.hash.slice(1)).has('invite') ?
+                <iframe title="Talk Live with Louis" allow="camera; microphone; fullscreen" allowFullScreen
+                  className="live-room-frame"
+                  src={!liveRoomEnabled ? '/live-room/?preview=1#lobby' : '/live-room/' + (location.hash==='#waitingroom' ? '#lobby' : location.hash)} />
+                : <MeetLouis intensity={effects} livePage />
+              } />
+              <Route path="/about/faq" element={<Faq />} />
+              <Route path="/about/story" element={<About />} />
+              <Route path="/contact" element={<Contact intensity={effects} />} />
               <Route path="/impressum" element={<Navigate to="/imprint" replace />} />
               <Route path="/datenschutz" element={<Navigate to="/privacy-policy" replace />} />
               <Route path="/imprint" element={<Impressum />} />
               <Route path="/privacy-policy" element={<Datenschutz />} />
               <Route path="/your-content" element={<YourContent />} />
             </Routes>
+            <PlanetLanding />
           </Suspense>
         </main>
-        <Footer />
+        {location.pathname !== '/' && <LouisCompanion still={effects === 0} />}
+        </HudProvider>
+        {!planetView && route !== '/portfolio/marketing' && <Footer />}
         <CookieBanner />
       </div>
-    </>
+    </PlanetJourney>
   );
 }

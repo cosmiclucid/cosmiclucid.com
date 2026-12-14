@@ -1,0 +1,82 @@
+.louis-companion {
+  position: fixed;
+  right: max(18px, 8vw, env(safe-area-inset-right));
+  bottom: max(78px, 13dvh, env(safe-area-inset-bottom));
+  --companion-height: min(32dvh, clamp(158px, 24vw, 260px));
+  height: min(68dvh, 105vw, calc(var(--companion-height) * var(--lucid-body-scale,1)));
+  pointer-events: none;
+  aspect-ratio: 2 / 3;
+  z-index: 48;
+  color: #fff;
+}
+.companion-pilot {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.companion-pilot::after {
+  content:""; position:absolute; inset:6% 25% 7%; pointer-events:auto; border-radius:45%;
+}
+.companion-bubble {
+  position: absolute;
+  bottom: 98%;
+  right: 12%;
+  width: max-content;
+  max-width: min(215px, 64vw);
+  border: 1px solid #ac91f05e;
+  background: #171125ed;
+  padding: 9px 13px;
+  border-radius: 14px;
+  box-shadow: 0 4px 20px #0005;
+  font: 500 13px/1.45 system-ui;
+  pointer-events: none;
+}
+.louis-companion :focus-visible { outline: 2px solid #ccaeff; border-radius: 12px }
+@media (max-width: 640px) {
+  .louis-companion {right:max(5vw,env(safe-area-inset-right));bottom:max(15dvh,100px)}
+}
+
+.pilot-contact {
+  display:none; position:absolute; bottom:calc(86% + 15px);z-index:3;min-height:44px;align-content:center; left:50%; translate:-50% 0;
+  white-space:nowrap; padding:11px 16px; border-radius:32px; pointer-events:auto;
+  font:600 13px/1.2 system-ui; color:white; border:1px solid #d1bdff9e;
+  background:linear-gradient(120deg,#3423a0cf,#191338eb 55%,#7a239aac);
+  backdrop-filter:blur(12px); box-shadow:inset 0 1px 5px #c6ceff63,0 0 20px #714aff70;
+  animation:offer-contact .62s 1.15s backwards; transition:box-shadow .25s;
+}
+.pilot-contact:hover {box-shadow:0 0 24px #9872ffcc,inset 0 0 10px #e3c9ff80}
+.louis-companion:has(louis-float:is([data-clip="Schweben"],[data-still],[data-clip="Meditieren"])):not(:has([aria-expanded=true],[data-departing])) .pilot-contact {display:block}
+body:has([data-diving]) .louis-companion .pilot-contact {visibility:hidden}
+.pilot-contact[data-island]{top:105%;bottom:auto}
+@keyframes offer-contact {
+  from{opacity:0;transform:translateY(22px) scale(.12,.06);filter:blur(6px)}
+  35%{opacity:1;transform:translateY(10px) scale(.65,.09);filter:brightness(2.4) blur(2px)}
+  78%{transform:translateY(-2px) scale(1.025);filter:brightness(1.15)}
+  65%{box-shadow:0 0 28px #6c64ffbe,inset 0 0 12px #f7a2ff85}
+}
+@media(max-width:720px){.pilot-contact:not([data-island]){left:auto;right:-6px;translate:none;font-size:12px;padding:10px}}
+@media(prefers-reduced-motion:reduce){.pilot-contact{animation:none}}
+@media(max-width:640px){
+  .louis-companion[data-section="gallery"]:not([data-placed]){
+    bottom:max(22px,env(safe-area-inset-bottom));--companion-height:min(16dvh,136px)
+  }
+}
+
+/* The GLB draws the entire CTA. This link supplies focus and pointer events. */
+.energy-link {display:none;position:absolute;z-index:4;pointer-events:auto;cursor:pointer}
+.louis-companion:has([data-button-ready]):not(:has([aria-expanded=true],[data-departing])) .energy-link:not([data-hint-active]) {
+  display:block;color:transparent;font-size:0;border-radius:999px;touch-action:manipulation;
+}
+.louis-companion:has(louis-float:is([data-state="fallback"],[data-still])):not(:has([aria-expanded=true])) .energy-link:not([data-hint-active]) {
+  display:block;bottom:100%;right:0;white-space:nowrap;background:#231951;padding:12px;border-radius:24px;
+}
+@media(prefers-reduced-motion:reduce){
+  .louis-companion:not(:has([aria-expanded=true])) .energy-link:not([data-hint-active]){
+    display:block;bottom:100%;right:0;white-space:nowrap;background:#231951;padding:12px;border-radius:24px;
+  }
+}

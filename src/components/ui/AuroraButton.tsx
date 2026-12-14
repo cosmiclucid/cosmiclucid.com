@@ -1,7 +1,7 @@
 "use client";
 
 import { MouseEvent, CSSProperties } from "react";
-import AuroraLogo from "./AuroraLogo";
+
 
 interface AuroraButtonProps {
   label: string;
@@ -47,18 +47,11 @@ export default function AuroraButton({
   return (
     <button
       type="button"
-      className={`neon-btn neon-btn--aurora is-purple contact-submit-btn ${className}`}
+      className={`lucid-action contact-submit-btn ${className}`}
       onClick={handleClick}
       style={style}
     >
-      <span className="neon-label__content">
-        <span className="neon-label__text">
-          <span className="neon-label__text-base">{label}</span>
-          <span className="neon-label__text-aurora">
-            <AuroraLogo text={label} />
-          </span>
-        </span>
-      </span>
+      <span>{label}</span>
     </button>
   );
 }

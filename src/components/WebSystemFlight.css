@@ -1,0 +1,26 @@
+.ws-flight {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 75% 38%, #14223a80, transparent 53%),
+    radial-gradient(ellipse at 71% 75%, #22143f66, transparent 45%),
+    #060810;
+}
+.ws-flight::before {
+  content: '';
+  position: absolute;
+  width: min(57vh, 37vw);
+  aspect-ratio: 1;
+  left: 73%;
+  top: 52.5%;
+  transform: translate(-50%,-50%);
+  background: url('/lucidverse/neon-sun.webp') center / contain no-repeat;
+  filter: none;
+}
+.ws-flight:has(canvas[data-painted])::before { visibility: hidden }
+.ws-flight canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100% }
+@media (max-aspect-ratio: 9/10) {
+  .ws-flight::before { top: 41%; left: 69%; width: min(45vh, 66vw) }
+}

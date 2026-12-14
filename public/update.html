@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Louis Lucid · Aktuelle Website laden</title>
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #080510; color: #eee6ff; font: 18px/1.6 system-ui, sans-serif; }
+      main { padding: 32px; max-width: 520px; text-align: center; }
+      h1 { font-size: 32px; color: #bb92ff; }
+      a { color: #b8a2ff; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Die aktuelle Website wird geladen.</h1>
+      <p>Einen Moment bitte.</p>
+      <a id="continue" href="/?v=20261027-refresh">Website öffnen</a>
+    </main>
+    <script>
+      (async function () {
+        const target = new URL('/', location.origin);
+        target.searchParams.set('v', '20261027-' + Date.now().toString(36));
+        document.getElementById('continue').href = target.href;
+        try {
+          if ('serviceWorker' in navigator) {
+            await Promise.race([
+              navigator.serviceWorker.getRegistrations().then(registrations =>
+                Promise.all(registrations
+                  .filter(registration => new URL(registration.scope).pathname === '/')
+                  .map(registration => registration.unregister()))),
+              new Promise(resolve => setTimeout(resolve, 1500))
+            ]);
+          }
+        } catch (_) {
+          // A fresh address still loads the latest version if offline cleanup is unavailable.
+        }
+        location.replace(target.href);
+      })();
+    </script>
+  </body>
+</html>

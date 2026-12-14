@@ -106,10 +106,8 @@ export default function Portfolio() {
             initial={{ opacity: 0, filter: 'blur(20px)', y: 30 }}
             animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
             transition={{ duration: 1.2, delay: 0.3, ease: 'easeOut' }}
-            className="mb-5 tracking-wide headline-gradient"
+            className="mb-5 headline-gradient studio-page-title"
             style={{
-              fontSize: 'clamp(3rem, 6vw, 5.5rem)',
-              lineHeight: 1.05,
               textTransform: 'uppercase',
               color: 'transparent',
             }}

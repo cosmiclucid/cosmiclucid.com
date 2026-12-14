@@ -1,0 +1,27 @@
+.louis-faq{width:min(710px,65vw);margin-left:10vw;padding:clamp(112px,16vh,180px) 0 160px;color:#eff4ff;position:relative}
+.louis-faq h1{font:400 clamp(22px,4vw,47px)/1.12 Michroma,sans-serif;letter-spacing:-.045em;text-transform:uppercase;margin:0 0 36px;color:white;text-wrap:balance}
+.louis-faq .faq-close{position:sticky;float:right;top:88px;margin:0 0 12px 12px;justify-content:center;width:40px;height:40px;border-radius:50%;border:1px solid #fff5;background:#151831ed;z-index:2}
+.meet-contact-window .louis-faq{width:min(800px,87%);margin:auto;padding:62px 0 70px}
+.meet-contact-window .louis-faq h1{padding-right:24px}
+@media(max-width:480px){.louis-faq h1{font-size:5.1vw}}
+.louis-faq details{border-top:1px solid #abb8ff45}
+.louis-faq summary,.louis-faq a{display:flex;align-items:center;gap:12px}
+.louis-faq summary{justify-content:space-between;font-size:clamp(16px,1.4vw,21px);cursor:pointer;padding:19px 0;list-style:none}
+.louis-faq summary::-webkit-details-marker{display:none}
+.louis-faq svg{flex:none;color:#bfaaff}
+.louis-faq details[open] svg{transform:rotate(45deg)}
+.louis-faq details p{line-height:1.6;color:#c5cce6;max-width:57ch;margin:0 24px 24px 0}
+.louis-faq .lucid-action{width:fit-content;margin-top:35px}
+@media(max-width:760px){.louis-faq{width:88vw;margin:auto;padding-top:172px}body:has(.louis-faq > .faq-close) .louis-companion:not([data-placed]){position:absolute;top:76px;bottom:auto;height:90px}}
+.louis-faq summary{width:100%;transition:color .2s}
+.louis-faq summary:hover,.louis-faq details[open] summary{color:#c1deff}
+.louis-faq svg{transition:transform .24s}
+@media(prefers-reduced-motion:no-preference){
+ .louis-faq details[open] p{animation:faq-in .26s ease-out}
+ @keyframes faq-in{from{opacity:0;transform:translateY(-6px)}}
+ @supports(interpolate-size:allow-keywords){
+  .louis-faq details{interpolate-size:allow-keywords}
+  .louis-faq details::details-content{height:0;overflow:hidden;transition:height .3s ease,content-visibility .3s allow-discrete}
+  .louis-faq details[open]::details-content{height:auto}
+ }
+}

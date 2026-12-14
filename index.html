@@ -2,6 +2,8 @@
   <!DOCTYPE html>
   <html lang="en">
   <head>
+    <link rel="preload" href="/fonts/michroma/michroma-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+    <style>@font-face{font-family:ArrivalMichroma;src:url("/fonts/michroma/michroma-latin-400.woff2") format("woff2");font-weight:400;font-display:swap}</style>
     <meta name="business-profile-verification" content="hOhSvm3jjbR7mVQ5v_rEFaZ9DOCLBtmIWVj8naBmO1I">
     <style>html,body{background-color:#000}</style>
     <script>
@@ -9,9 +11,10 @@
         location.replace('/bevor.html' + location.search + location.hash);
       }
     </script>
+    <script type="module" src="/src/introSound.ts"></script>
     <!-- Google Tag Manager -->
 <script>(function(w,d,s,l,i){
-try { if (localStorage.getItem('cookie-consent-v2') === 'declined') return; } catch { return; }
+try { if (localStorage.getItem('cookie-consent-v2') !== 'accepted') return; } catch { return; }
 w[l]=w[l]||[];w[l].push({'gtm.start':
 new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
 j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
@@ -19,23 +22,36 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 })(window,document,'script','dataLayer','GTM-PPV2F96T');</script>
 <!-- End Google Tag Manager -->
     <meta charset="UTF-8" />
+    <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&amp;display=swap" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=11" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=11" />
     <link rel="shortcut icon" type="image/png" href="/favicon-32x32.png?v=11" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=11" />
     <link rel="canonical" href="https://louislucid.com/" />
-    <meta property="og:image" content="https://louislucid.com/logo-512.png?v=11" />
-    <meta name="twitter:image" content="https://louislucid.com/logo-512.png?v=11" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Louis Lucid" />
+    <meta property="og:title" content="Louis Lucid | Audiovisual Production, Social Media &amp; Web Design" />
+    <meta property="og:url" content="https://louislucid.com/" />
+    <meta property="og:video" content="https://louislucid.com/stardust/fallback.mp4" />
+    <meta property="og:video:type" content="video/mp4" />
+    <meta property="og:video:width" content="960" />
+    <meta property="og:video:height" content="960" />
+    <meta property="og:image" content="https://louislucid.com/stardust/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://louislucid.com/stardust/share.jpg" />
     <meta name="description" content="Audiovisual production, social media marketing and website design &amp; development by Louis Lucid. Film, photography, sound and digital experiences for your business." />
     <title>Louis Lucid | Audiovisual Production, Social Media & Web Design</title>
   </head>
     <body>
       <style>
         #studio-intro{position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;background:transparent;transition:opacity .65s ease}
-        #studio-intro:not(.playing){background:#fff}
-        #studio-intro.playing{animation:arrival-sky 3.85s linear backwards}
-        @keyframes arrival-sky{0%,24%{background:#fff}40%{background:#000}53%{background:rgba(0,0,0,.55)}73%,100%{background:transparent}}
+        lucid-loading-ink{position:absolute;inset:0;display:block;touch-action:none;mix-blend-mode:screen;opacity:var(--ink-opacity,1);transition:opacity .5s ease-out}
+        lucid-loading-ink canvas{display:block;width:100%;height:100%;pointer-events:none}
+        [data-ink-released] lucid-loading-ink{opacity:0;pointer-events:none}
+        #studio-intro .arrival-logo{position:absolute;inset:0;margin:auto;pointer-events:none}
         html.arrival-active #root :is(header,main,footer){opacity:0}
         html.arrival-reveal #root :is(header,main,footer){opacity:1;transition:opacity 1s ease-in-out}
         html.arrival-reveal .hero-section :is(.hero-headline,.hero-subtitle,.hero-cta-row){
@@ -43,78 +59,315 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
         }
         html.arrival-reveal .hero-section .hero-subtitle{animation-delay:.18s}
         html.arrival-reveal .hero-section .hero-cta-row{animation-delay:.36s}
-        @keyframes arrival-copy{from{opacity:0;translate:0 10px}to{opacity:1;translate:none}}
-        #studio-intro canvas{width:clamp(84px,12vw,154px);height:auto}
-        #studio-intro .controls{display:flex;gap:8px;position:absolute;bottom:max(24px,env(safe-area-inset-bottom));right:5vw}#studio-intro button{border:0;border-radius:20px;padding:8px 14px;background:#282530;color:white;cursor:pointer}
+        @keyframes arrival-copy{from{opacity:0}to{opacity:1}}
+        #studio-intro .arrival-logo{width:min(72vw,42dvh,380px);aspect-ratio:1;display:block;top:-9dvh;
+          mask-image:linear-gradient(to right,transparent,#000 9% 91%,transparent),linear-gradient(transparent,#000 9% 91%,transparent);mask-composite:intersect}
+        @media(prefers-reduced-motion:no-preference){
+          #studio-intro .arrival-logo{animation:stardust-in .85s cubic-bezier(.22,.72,.24,1) both}
+          #studio-intro .arrival-status{animation:meter-in .45s .55s both}
+          @keyframes meter-in{from{opacity:0}to{opacity:1}}
+          @keyframes stardust-in{from{opacity:0;transform:scale(.78)}to{opacity:1;transform:scale(1)}}
+        }
+        @media(max-height:440px){
+          #studio-intro .arrival-logo{top:-22dvh}
+          #studio-intro .arrival-status{top:59%}
+        }
+        #studio-intro::after{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at center,#0c0718,transparent 62%),#030207;transition:opacity .8s ease-out;pointer-events:none}
+        #studio-intro[data-ink-released]::after{opacity:0}
+        .arrival-status{position:absolute;top:calc(45.5% + min(36vw,21dvh,190px));display:grid;justify-items:center;gap:12px;color:#dacbff;font:500 12px/1.2 system-ui;letter-spacing:.13em;font-variant-numeric:tabular-nums}
+        .arrival-control{position:relative;width:clamp(204px,26vw,270px);height:46px;overflow:hidden;border:1px solid #7961ac80;border-radius:16px;background:#171224;box-shadow:inset 0 1px 0 #ffffff12}
+        .arrival-track,.enter-lucidverse{position:absolute;inset:0}
+        .arrival-track i{display:block;height:100%;transform-origin:left;background:linear-gradient(105deg,#3029a7,#6630af 70%,#9653c9);transform:scaleX(0);will-change:transform}
+        .arrival-control output,.enter-lucidverse{display:grid;place-items:center;color:#fff;text-shadow:0 1px 3px #241739}
+        .arrival-control output{position:absolute;inset:0;pointer-events:none}
+        .enter-lucidverse{width:100%;border:0;border-radius:inherit;background:transparent;font:400 14px/1.2 ArrivalMichroma,sans-serif;letter-spacing:.11em;cursor:pointer}
+        .enter-lucidverse small{font-size:10px;letter-spacing:.13em}
+        .enter-lucidverse[hidden]{display:none}
+        #studio-intro[data-ready] .arrival-control{
+          border-color:transparent;
+          background:linear-gradient(180deg,#7361c328,#100d2559 65%,#6934bd29);
+          -webkit-backdrop-filter:blur(11px) saturate(1.45);
+          backdrop-filter:blur(11px) saturate(1.45);
+        }
+        #studio-intro[data-ready] .arrival-track{opacity:.17}
+        .enter-lucidverse::after,body .lucid-action::after{
+          content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+          background:radial-gradient(ellipse 32% 80% at var(--light-x,50%) 0%,#bbaaff,transparent),
+            linear-gradient(90deg,#527cff,#806aff88 42%,#aa62ebaa 65%,#dc75ff);
+          -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+          mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+          -webkit-mask-composite:xor;mask-composite:exclude;
+        }
+        #studio-intro[data-ready] .arrival-status>span,#studio-intro[data-ready] output{opacity:0}
+        @media(prefers-reduced-motion:no-preference){
+          .arrival-status>span,.arrival-control output,.arrival-control{transition:opacity .25s,border-color .4s,box-shadow .4s}
+        }
+        @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+          #studio-intro,#studio-intro .enter-lucidverse{cursor:url('/lucidverse/fitness-cursor.png') 18 18,auto}
+        }
+        #studio-intro.playing lucid-loading-ink{opacity:0;pointer-events:none}
+        #studio-intro.playing:not([data-ink-released])::after{background:#000}
+        .arrival-cinema{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;margin:0;background:#000;color:white;overflow:hidden}
+        .arrival-cinema::backdrop{background:#000}
+        .arrival-cinema video{position:absolute;inset:0;margin:auto;width:min(100%,177.7778dvh);height:auto;max-height:100%;aspect-ratio:16/9;object-fit:contain;display:block;mask-image:linear-gradient(to bottom,transparent,#000 6%,#000 94%,transparent),linear-gradient(to right,transparent,#000 5%,#000 95%,transparent);mask-composite:intersect}
+        .arrival-bleed{position:absolute;inset:-6%;width:112%;height:112%;filter:blur(16px) brightness(.78);pointer-events:none}
+        .arrival-sound-tip{margin:0;color:#d9ccec;font:400 12px/1.5 system-ui;letter-spacing:.025em;text-align:center}
+        .arrival-skip{position:absolute;right:max(15px,env(safe-area-inset-right));bottom:max(15px,env(safe-area-inset-bottom));min-width:52px;min-height:44px;background:transparent;color:#dedbe3;border:0;font:500 12px/1 system-ui;cursor:pointer;text-shadow:0 1px 5px #000}
+        .arrival-skip:focus-visible{outline:1px solid currentColor;border-radius:8px}
+        html.arrival-film #studio-intro{background:black}
+        html.portal-opening #studio-intro,html.portal-opening #studio-intro.playing::after,html.portal-opening .arrival-cinema::backdrop{background:transparent}
+        html.portal-opening #root main{opacity:1}
+        html.portal-opening .arrival-cinema{opacity:var(--film-opacity,1)}
+        html.portal-opening .lv-caption{opacity:0}
+        html.arrival-film :is(.arrival-logo,.arrival-status,.lucid-hud){visibility:hidden}
+        html.arrival-reveal #root main{transition:opacity .32s ease-out}
+        .enter-lucidverse:focus-visible{outline:2px solid #f1e7ff;outline-offset:-3px}
+        @media(prefers-reduced-motion:no-preference){#studio-intro[data-ready] .arrival-control{animation:arrival-forge .78s cubic-bezier(.22,.72,.24,1) both}
+          #studio-intro[data-ready] .arrival-control::after{content:"";position:absolute;inset:-40% -55%;pointer-events:none;background:linear-gradient(110deg,transparent 42%,#eee3ff96 50%,transparent 58%);animation:arrival-sweep .8s ease-out both}
+          @keyframes arrival-forge{0%{transform:scale(1);border-radius:16px}28%{transform:scale(.92,.66);border-radius:24px}60%{transform:scale(1.055,1.08);box-shadow:0 0 24px #a073ff85}100%{transform:scale(1);border-radius:16px}}
+          @keyframes arrival-sweep{from{transform:translateX(-65%)}to{transform:translateX(65%)}}
+          .enter-lucidverse{animation:arrival-label .38s .19s ease-out both}@keyframes arrival-label{from{opacity:0}to{opacity:1}}}
+        .enter-lucidverse span{position:relative;z-index:1}
+        .enter-lucidverse::before,body .lucid-action::before{
+          content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:.46;
+          background:radial-gradient(ellipse 38% 82% at calc(var(--light-x,50%) - 6%) 0%,#416bff66,transparent),
+            radial-gradient(ellipse 40% 72% at calc(var(--light-x,50%) + 6%) 100%,#b53aff55,transparent);
+          transition:opacity .22s}
+        :is(.enter-lucidverse,.lucid-action):is(:hover,:focus-visible)::before{opacity:1}
+        :is(.enter-lucidverse,.lucid-action):is(:hover,:focus-visible){
+          text-shadow:-1px 0 #375dff,1px 0 #c34aff;box-shadow:-4px 0 16px #375dff55,4px 0 16px #bd43ff55}
+        @media(prefers-reduced-motion:no-preference){
+          :is(.enter-lucidverse,.lucid-action):is(:hover,:focus-visible)::before{animation:prism-pulse .48s ease-out}
+          @keyframes prism-pulse {
+            0%{opacity:.46}
+            24%{opacity:1;box-shadow:inset 12px 0 17px #305aff91,inset -12px 0 17px #cb40ff82}
+            100%{opacity:1;box-shadow:inset 0 0 0 transparent,inset 0 0 0 transparent}
+          }
+          #studio-intro[data-ready]:not(.playing) .arrival-control{animation:arrival-forge .78s cubic-bezier(.22,.72,.24,1) both,arrival-beacon 2.8s .8s ease-in-out infinite;transition:rotate .18s ease-out,translate .18s ease-out}
+          #studio-intro[data-ready] .arrival-track{transition:opacity .65s ease-out}
+          .enter-lucidverse::after{animation:arrival-cut-edge .65s .08s cubic-bezier(.16,.76,.32,1) both}
+          @keyframes arrival-cut-edge{from{clip-path:inset(0 49% round 14px);opacity:0}to{clip-path:inset(0 round 14px);opacity:1}}
+          @keyframes arrival-beacon{0%,100%{box-shadow:0 0 7px #7644ed30}55%{box-shadow:0 0 21px #995aff77,inset 0 0 10px #d5bdff40}}
+          .arrival-control:has(.enter-lucidverse:is(:hover,:focus-visible)){translate:0 -2px;rotate:y var(--lean,0deg)}
+          .enter-lucidverse span{transition:transform .16s ease-out,text-shadow .18s}
+          .enter-lucidverse:hover span{transform:translateX(var(--nudge,0px)) skewX(var(--lean,0deg))}
+        }
       </style>
       <template id="arrival-template">
-        <div id="studio-intro"><canvas width="256" height="256" aria-hidden="true"></canvas><div class="controls"><button type="button" data-skip>Skip intro</button></div></div>
+        <div id="studio-intro"><lucid-loading-ink aria-hidden="true"></lucid-loading-ink><lucid-stardust class="arrival-logo" aria-hidden="true"><img src="/stardust/poster.webp" width="100%" alt=""></lucid-stardust><div class="arrival-status"><span>Loading LUCIDVERSE</span><div class="arrival-control"><div class="arrival-track" role="progressbar" aria-label="Loading Lucidverse" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><output aria-hidden="true">0%</output><button type="button" class="enter-lucidverse" hidden><span><small>enter the</small><br>LUCIDVERSE</span></button></div><p class="arrival-sound-tip">Turn on your sound for the full experience.</p></div><dialog class="arrival-cinema" aria-label="LUCIDVERSE intro"><canvas class="arrival-bleed" width="192" height="108" aria-hidden="true"></canvas><video playsinline preload="auto" aria-label="LUCIDVERSE intro film"></video><button class="arrival-skip" type="button" aria-label="Skip intro">Skip ↗</button></dialog></div>
       </template>
       <script>
-        function playStudioArrival(replay = false) {
-          if(document.querySelector('#studio-intro') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-          const key = 'studio-arrival-smoke-stars';
-          try { if(!replay && sessionStorage.getItem(key)) return; } catch {}
+        function playStudioArrival() {
+          if(document.querySelector('#studio-intro')) return;
+          const key = 'studio-arrival-stardust';
+          try { if(sessionStorage.getItem(key)) return; } catch {}
           const intro = document.querySelector('#arrival-template').content.firstElementChild.cloneNode(true);
+          document.documentElement.classList.remove('arrival-reveal');
           document.documentElement.classList.add('arrival-active');
           document.body.append(intro);
-          const canvas = intro.querySelector('canvas');
-          const context = canvas.getContext('2d');
-          let frameRequest;
+          window.dispatchEvent(new Event('lucid-intro-start'));
+          const logo = intro.querySelector('.arrival-logo');
+          try {
+            if(localStorage.getItem('louislucid-fx-mode')==='off'||localStorage.getItem('louislucid-fx-intensity')==='0')logo.setAttribute('mode','poster');
+          } catch {}
+          import('/stardust/stardust.js').catch(()=>{});
+          const root = document.documentElement;
+          delete root.dataset.lucidRevealedAt;
+          const cinema = intro.querySelector('.arrival-cinema');
+          const video = cinema.querySelector('video');
+          const skip = cinema.querySelector('.arrival-skip');
+          let frameRequest, movieFrame;
           let finished = false;
-          function finish(){
-            if(finished) return;
-            finished = true;
-            clearTimeout(timeout);
-            cancelAnimationFrame(frameRequest);
-            document.documentElement.classList.add('arrival-reveal');
-            intro.style.opacity = '0';
-            intro.style.pointerEvents = 'none';
-            // Let the overlay and staggered copy settle independently, including on Skip.
-            requestAnimationFrame(() => {
-              const targets = [intro, ...document.querySelectorAll('#root header, #root main, #root footer, .hero-headline, .hero-subtitle, .hero-cta-row')];
-              const transitions = targets.flatMap(target => target.getAnimations()).filter(animation =>
-                animation.animationName === 'arrival-copy' || animation.transitionProperty === 'opacity'
-              );
-              Promise.allSettled(transitions.map(animation => animation.finished)).then(() => {
-                document.documentElement.classList.remove('arrival-active','arrival-reveal');
-                intro.remove();
-              });
-            });
-          }
-          const timeout = setTimeout(finish,5500);
-          intro.querySelector('[data-skip]').onclick = finish;
-          const sheet = new Image();
-          sheet.onerror = finish;
-          sheet.onload = () => {
-            if(finished || !context) return finish();
-            try { sessionStorage.setItem(key,'1'); } catch {}
-            clearTimeout(timeout);
-            intro.classList.add('playing');
-            const start = performance.now();
-            function draw(now){
-              const elapsed = now-start;
-              // Run the original smoke formation backwards after a brief hold.
-              const formation = Math.min(1, elapsed / 1950);
-              const dissolve = Math.max(0, Math.min(1, (elapsed - 2150) / 1600));
-              const frame = Math.round(74 * formation * (1 - dissolve));
-              context.clearRect(0,0,256,256);
-              context.globalAlpha = Math.min(1, (1 - dissolve) * 5);
-              context.drawImage(sheet,(frame % 10)*256,Math.floor(frame / 10)*256,256,256,0,0,256,256);
-              if(elapsed >= 2590) document.documentElement.classList.add('arrival-reveal');
-              if(elapsed >= 3850) finish();
-              else frameRequest = requestAnimationFrame(draw);
+          let playing = false;
+          const events = new AbortController();
+          const listeners = {signal: events.signal};
+          const bleed=cinema.querySelector('.arrival-bleed').getContext('2d',{alpha:false,willReadFrequently:true});
+          let previousSample=-1;
+          function paintFilm(time){
+            if(time>=impactSeconds){
+              if(!root.classList.contains('portal-opening')){
+                root.classList.add('portal-opening');
+                intro.setAttribute('data-ink-released','');
+                window.dispatchEvent(new Event('lucid-creation-impact'));
+              }
+              const progress=Math.min(1,(time-impactSeconds)/(revealSeconds-impactSeconds));
+              root.style.setProperty('--film-opacity',String(1-progress));
             }
-            draw(start);
+            if(bleed && time-previousSample>=1/18 && video.readyState>=2){
+              bleed.drawImage(video,0,0,192,108);
+              // Refract the red and blue channels in the low-resolution peripheral image.
+              const image=bleed.getImageData(0,0,192,108);
+              const pixels=image.data;
+              for(let y=0;y<108;y++){
+                const row=y*192*4;
+                for(let x=0;x<190;x++) pixels[row+x*4]=pixels[row+(x+2)*4];
+                for(let x=191;x>=2;x--) pixels[row+x*4+2]=pixels[row+(x-2)*4+2];
+              }
+              bleed.putImageData(image,0,0);
+              previousSample=time;
+            }
+          }
+          function dispose(){
+            events.abort();
+            video.pause();
+            video.removeAttribute('src');
+            video.load();
+            intro.remove();
+          }
+          function finish(allowSoundTail = false){
+            if (finished) return;
+            finished = true;
+            cancelAnimationFrame(frameRequest);
+            if (movieFrame !== undefined) video.cancelVideoFrameCallback(movieFrame);
+            const reveal = playing && location.pathname === '/';
+            intro.setAttribute('data-ink-released','');
+            if (cinema.open) cinema.close();
+            intro.style.pointerEvents = 'none';
+            intro.style.visibility = 'hidden';
+            root.classList.remove('arrival-film','portal-opening');
+            root.style.removeProperty('--film-opacity');
+            root.classList.add('arrival-reveal');
+            root.toggleAttribute('data-portal-complete',allowSoundTail);
+            if (reveal) {
+              root.dataset.lucidRevealedAt = String(performance.now());
+              window.dispatchEvent(new Event('lucid-universe-revealed'));
+            }
+            window.dispatchEvent(new Event('lucid-intro-end'));
+            setTimeout(() => {
+              if (!document.querySelector('#studio-intro:not([data-ink-released])')) root.classList.remove('arrival-active','arrival-reveal');
+            }, 1450);
+            if (allowSoundTail && !video.ended && !video.paused) {
+              intro.removeAttribute('id');
+              intro.style.display = 'none';
+              window.addEventListener('lucid-intro-start',dispose,{once:true,signal:events.signal});
+            } else dispose();
+          }
+          window.addEventListener('pagehide',()=>finished?dispose():finish(),listeners);
+          video.addEventListener('ended',()=>finished?dispose():finish(),listeners);
+          video.addEventListener('error',()=>{if(playing) finished?dispose():finish();},listeners);
+          const compactFilm = matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 600px)').matches || navigator.connection?.saveData;
+          const constrained = navigator.connection?.saveData || ['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType);
+          const ultraHD = Math.min(innerWidth,innerHeight*16/9)>=3000 && !constrained;
+          const edition = compactFilm || constrained ? 'mobile' : ultraHD ? 'final' : 'hd';
+          video.src = '/lucidverse/lucidverse-intro-'+edition+'.mp4?v=upscaled1';
+          const enter = intro.querySelector('.enter-lucidverse');
+          const status = intro.querySelector('.arrival-status');
+          const track = status.querySelector('.arrival-track');
+          const value = status.querySelector('output');
+          const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          const fill = track.querySelector('i');
+          const started = performance.now();
+          // Allow the brand entrance and initial GPU setup to run before counting.
+          const countFrom = started + (reduced ? 0 : 1000);
+          const fallbackAt = started + 12000;
+          let progress = 0, percent = 0, last = countFrom, completeAt = 0;
+          let rate = 1, loaded = false, nextCheck = 0;
+          function ready(now) {
+            // The navigation and overview must actually exist. Images and the
+            // pilot have posters if WebGL or the network can't keep up.
+            if (!document.querySelector('.lv-scene') || !document.querySelector('.lucid-hud summary')) return false;
+            if (now >= fallbackAt) return true;
+            const actor = document.querySelector('.lv-pilot louis-float');
+            const playable = video.readyState >= 3 || video.error || constrained ||
+              (video.readyState >= 1 && video.networkState === video.NETWORK_IDLE);
+            const surfaces = document.querySelectorAll('.lv-scene canvas[data-surface]');
+            return root.hasAttribute('data-intro-audio-ready') && intro.hasAttribute('data-routes-ready')
+              && playable && ['ready','fallback'].includes(actor?.dataset.state)
+              && surfaces.length && Array.from(surfaces).every(surface=>surface.dataset.ready || surface.dataset.fallback);
+          }
+          function loadFrame(now) {
+            if (finished || location.pathname !== '/') return finish();
+            if (now < countFrom) {
+              frameRequest = requestAnimationFrame(loadFrame);
+              return;
+            }
+            if (percent === 100) {
+              // Give the final value a visible beat before replacing it with Enter.
+              if (now-completeAt >= 260) {
+                track.setAttribute('aria-hidden','true');
+                enter.hidden = false;
+                intro.setAttribute('data-ready','');
+                return;
+              }
+            } else {
+              // 4.8 seconds minimum. Never catch up by skipping a displayed integer.
+              // Ease into the remaining work instead of stopping at a fixed milestone.
+              const dt = Math.max(0,Math.min(48,now-last));
+              if (!loaded && now >= nextCheck) {
+                loaded = ready(now);
+                nextCheck = now + 100;
+              }
+              // If large assets are still arriving, spread the remaining steps
+              // over the loading window. Accelerate gently once they're ready.
+              const waiting = progress>=42 && !loaded;
+              const targetRate = waiting ? Math.min(1,(99-progress)*48/Math.max(100,fallbackAt-now)) : 1;
+              rate += (targetRate-rate)*(1-Math.exp(-dt/180));
+              progress = Math.min(waiting ? 99 : 100,progress + dt*rate/48);
+              fill.style.transform = 'scaleX('+(progress/100)+')';
+              if (Math.floor(progress) > percent) {
+                percent++;
+                track.setAttribute('aria-valuenow',String(percent));
+                value.textContent = percent + '%';
+                if (percent === 100) completeAt = now;
+              }
+            }
+            last = now;
+            frameRequest = requestAnimationFrame(loadFrame);
+          }
+          frameRequest = requestAnimationFrame(loadFrame);
+          const control = enter.parentElement;
+          enter.onpointermove = event => {
+            if(reduced || event.pointerType !== 'mouse')return;
+            const r=enter.getBoundingClientRect();
+            const t=Math.max(0,Math.min(1,(event.clientX-r.left)/r.width));
+            control.style.setProperty('--light-x',t*100+'%');
+            control.style.setProperty('--lean',(t-.5)*8+'deg');
+            control.style.setProperty('--nudge',(t-.5)*5+'px');
           };
-          sheet.src = '/energy/logo-sequence.png';
+          enter.onpointerleave = () => {
+            for(const prop of ['--light-x','--lean','--nudge'])control.style.removeProperty(prop);
+          };
+          // Presentation time of the first black frame after the final explosion.
+          const impactSeconds = 284 / 24;
+          const revealSeconds = 286 / 24;
+          function watchFrame(_, metadata){
+            if (finished) return;
+            paintFilm(metadata.mediaTime);
+            if (metadata.mediaTime >= revealSeconds) return finish(true);
+            movieFrame=video.requestVideoFrameCallback(watchFrame);
+          }
+          skip.onclick = () => finish();
+          cinema.addEventListener('cancel',e=>{ e.preventDefault(); finish(); },listeners);
+          enter.onclick = () => {
+            if (playing || finished) return;
+            playing = true;
+            enter.disabled = true;
+            try { sessionStorage.setItem(key,'1'); } catch {}
+            intro.classList.add('playing');
+            root.classList.add('arrival-film');
+            intro.querySelector('lucid-loading-ink')?.remove();
+            logo.remove();
+            cinema.showModal();
+            window.dispatchEvent(new CustomEvent('lucid-enter',{detail:{video}}));
+            if (video.error) return finish();
+            // Start the soundtrack in the original click gesture on mobile Safari.
+            video.play().catch(()=>finish());
+            if (video.requestVideoFrameCallback) movieFrame=video.requestVideoFrameCallback(watchFrame);
+            else video.addEventListener('timeupdate',()=>{ paintFilm(video.currentTime); if (video.currentTime>=revealSeconds) finish(true); },listeners);
+          };
+
         }
-        window.addEventListener('studio-logo-home', () => playStudioArrival(true));
         if(location.pathname === '/' && !location.hash) playStudioArrival();
       </script>
       <div id="root"></div>
-      <script type="module" src="/src/main.tsx"></script>
-    </body>
+      <script type="module">
+        import '/src/arrivalCursor.ts';
+
+        import('/src/main.tsx');
+        // The page can start while Three.js and the character loader arrive.
+        import('/src/character/louis-float.js');
+      </script>
+</body>
   </html>
   
 

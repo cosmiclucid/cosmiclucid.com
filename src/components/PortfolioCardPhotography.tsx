@@ -83,7 +83,7 @@ export function PortfolioCardPhotography({
       whileHover={{ y: -6, scale: 1.01 }}
       className="h-full card-hover"
     >
-      <div className={`relative flex h-full flex-col overflow-hidden rounded-[28px] border ${tokens.border} bg-black/40 px-8 py-10 shadow-[0_25px_60px_rgba(0,0,0,0.45)] backdrop-blur-2xl portfolio-card-content`}>
+      <div className={`lucid-card relative flex h-full flex-col overflow-hidden rounded-[28px] border ${tokens.border} bg-black/40 px-8 py-10 shadow-[0_25px_60px_rgba(0,0,0,0.45)] backdrop-blur-2xl portfolio-card-content`}>
         <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${tokens.gradient} opacity-80`} />
         <motion.div
           aria-hidden

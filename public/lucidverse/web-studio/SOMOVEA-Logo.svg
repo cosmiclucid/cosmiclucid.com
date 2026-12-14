@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 64" role="img" aria-labelledby="title">
+  <title id="title">SOMOVEA</title>
+  <g transform="translate(0 10)" fill="none">
+    <path d="M5 25C6 10 17 4 30 4c-4 13-13 22-25 21Z" fill="#254f40"/>
+    <path d="M15 35C19 20 28 16 43 14c-3 13-12 21-28 21Z" fill="#789475"/>
+  </g>
+  <text x="60" y="46" fill="#254f40" font-family="Avenir Next, Avenir, sans-serif" font-size="33" font-weight="800" letter-spacing="3">SOMOVEA</text>
+</svg>

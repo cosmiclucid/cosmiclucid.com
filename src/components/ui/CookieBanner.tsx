@@ -7,12 +7,12 @@ export const COOKIE_STORAGE_KEY = "cookie-consent-v2";
 
 export function CookieBanner() {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [enabled, setEnabled] = useState(true);
+  const [enabled, setEnabled] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     const open = () => {
       try {
-        setEnabled(localStorage.getItem(COOKIE_STORAGE_KEY) !== "declined");
+        setEnabled(localStorage.getItem(COOKIE_STORAGE_KEY) === "accepted");
       } catch {
         setEnabled(false);
       }

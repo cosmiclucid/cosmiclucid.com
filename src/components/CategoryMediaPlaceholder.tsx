@@ -16,7 +16,7 @@ export function CategoryMediaPlaceholder({
   return (
     <motion.div
       whileHover={{ scale: 1.02 }}
-      className="relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.02] backdrop-blur-xl p-8 transition-all duration-500 hover:border-white/20 hover:bg-white/[0.04]"
+      className="lucid-card relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.02] backdrop-blur-xl p-8 transition-all duration-500 hover:border-white/20 hover:bg-white/[0.04]"
     >
       <div className="absolute inset-0 bg-gradient-to-br from-white/[0.05] via-transparent to-transparent opacity-60 pointer-events-none" />
 

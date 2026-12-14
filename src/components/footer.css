@@ -1,0 +1,15 @@
+.lucid-footer {
+  display: grid;
+  justify-items: center;
+  padding: clamp(44px, 7vw, 82px) 16px 24px;
+  color: #f3edf9;
+}
+.lucid-footer__brand { color: white; font: 500 clamp(20px, 3vw, 28px)/1 Michroma, sans-serif; letter-spacing: .14em }
+.lucid-footer__social, .lucid-footer__legal { display: flex; align-items: center; justify-content: center; flex-wrap: wrap }
+.lucid-footer__social { gap: 4px; margin: 12px 0 25px }
+.lucid-footer__social a { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: #c4bccc }
+.lucid-footer__legal { width: min(100%, 420px); padding-top: 12px; border-top: 1px solid #ffffff20; gap: 0 20px; color: #afa7b7; font-size: .8rem }
+.lucid-footer__legal :is(a,button) { padding: 10px 0; color: inherit; font: inherit; cursor: pointer }
+.lucid-footer :is(a,button):hover { color: white }
+.lucid-footer__social a:hover { background: #ad8aed1c }
+.lucid-footer :focus-visible { outline: 2px solid #bba2ff; outline-offset: 3px }

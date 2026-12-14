@@ -1,0 +1,28 @@
+louis-float.lucid-pilot-model {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y pinch-zoom;
+}
+louis-float:not(:defined) {
+  background: url('/louis/louis-poster.webp') center / contain no-repeat;
+}
+
+louis-float.lucid-pilot-model {
+  scale:var(--lucid-portrait-scale,1);
+  /* Zoom around the forehead so the eyes stay below the top edge. */
+  transform-origin:50% 10%;
+  pointer-events:none;
+}
+
+/* The portrait scale belongs to the HUD. This extra dolly follows the chat. */
+.guide-anchor[aria-expanded="true"] louis-float.lucid-pilot-model {
+  transform:scale(1.24);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .guide-anchor louis-float.lucid-pilot-model:not([data-still]) {
+    transition:transform 680ms cubic-bezier(.33,0,.2,1);
+  }
+}

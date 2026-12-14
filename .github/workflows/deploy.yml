@@ -15,7 +15,7 @@ concurrency:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     env:
       WEB_ROOT: /var/www/cosmiclucid.com/build
       DEPLOY_ROOT: /var/www/cosmiclucid.com/deployments
@@ -34,10 +34,19 @@ jobs:
         run: npm ci
 
       - name: Build project
+        env:
+          VITE_LIVE_ROOM_ENABLED: ${{ vars.VITE_LIVE_ROOM_ENABLED }}
+          VITE_LUCID_API_BASE: ${{ vars.VITE_LUCID_API_BASE }}
         run: npm run build
 
       - name: Verify build output
-        run: test -s build/index.html
+        run: |
+          set -eu
+          for file in index.html production.html portfolio/audio.html live-room/index.html amnesia-art/index.html louis/LUCID-v12-web.bin lucidverse/audio/preview-meditation.m4a; do
+            test -s "build/$file"
+          done
+          test -z "$(find build -type l -print -quit)"
+          test -z "$(find build -type f \( -name '.env*' -o -name '*.pem' -o -name '*.sqlite' -o -name '*.key' \) -print -quit)"
 
       - name: Configure verified server connection
         env:
@@ -68,7 +77,9 @@ jobs:
           target="$VPS_USER@$VPS_HOST"
           release="${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           ssh "$target" "cp -al '$WEB_ROOT' '$DEPLOY_ROOT/$release-backup'"
-          rsync -azc --exclude=index.html --exclude=.DS_Store build/ "$target:$WEB_ROOT/"
+          # Put assets in place before publishing any HTML that references them.
+          rsync -ac --chmod=D755,F644 --exclude='*.html' --exclude=.DS_Store build/ "$target:$WEB_ROOT/"
+          rsync -ac --chmod=D755,F644 --exclude=/index.html --include='*/' --include='*.html' --exclude='*' build/ "$target:$WEB_ROOT/"
           scp build/index.html "$target:$WEB_ROOT/.index-$release.html"
           ssh "$target" "chmod 644 '$WEB_ROOT/.index-$release.html' && mv '$WEB_ROOT/.index-$release.html' '$WEB_ROOT/index.html'"
 

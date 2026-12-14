@@ -50,7 +50,7 @@
   .collaborate-section { margin: 40px auto; padding: 32px 0; }
   .collaborate-section .louis-portrait { max-width: 410px; }
   .collaborate-section__intro { font-size: 20px; }
-  .about-introduction { padding: 115px 0 50px; text-align: center; }
+  .about-introduction { padding: 115px 0 50px; text-align: center; grid-template-columns: minmax(0, 1fr); }
   .about-introduction__copy { display: contents; }
   .about-introduction__heading { grid-row: 1; }
   .about-introduction > .louis-portrait { grid-row: 2; max-width: 280px; }

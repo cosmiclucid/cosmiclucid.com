@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { useContactAction } from './contactActions';
+import { useRef, useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ChevronDown, Menu } from 'lucide-react';
+import { PlanetNavigation } from './PlanetNavigation';
+import { worlds, worldPoster } from './planetWorlds';
 import './Header.css';
 import { WebsiteSettings } from './WebsiteSettings';
 import type { FxPreference } from '../hooks/useFxPreference';
@@ -19,22 +21,30 @@ export function Header({
   intensity,
   onIntensityChange,
 }: HeaderProps) {
-  const [fade, setFade] = useState(0); // 0..1
-  const closeMenus = () => {
-    document.querySelectorAll('.site-header details[open]').forEach((menu) => menu.removeAttribute('open'));
-  };
-
-  const serviceLinks = [
-    { label: 'Audio Visual Production', href: '/production' },
-    { label: 'Social Media Marketing', href: '/portfolio/marketing' },
-    { label: 'Website Design & Development', href: '/websites' },
-  ];
-
+  const header = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  const action = useContactAction();
+  const currentWorld = worlds.find(world => world.path === pathname.replace(/\/$/, ''));
   useEffect(() => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (connection?.saveData || connection?.effectiveType?.includes('2g')) return;
+    const timer = window.setTimeout(() => {
+      for (const world of worlds) {
+        const image = new Image();
+        image.fetchPriority = 'low';
+        image.src = worldPoster(world.id);
+      }
+    }, 750);
+    return () => clearTimeout(timer);
+  }, []);
+  useEffect(() => {
+    const node = header.current!;
+    let fade = -1;
     const handleScroll = () => {
-      const y = window.scrollY || 0;
-      const progress = Math.min(1, Math.max(0, y / 180)); // fade in over first ~180px
-      setFade(progress);
+      const progress = Math.min(1, Math.max(0, window.scrollY / 180));
+      if (progress === fade) return;
+      fade = progress;
+      node.style.setProperty('--header-shade', String(fade));
     };
     handleScroll(); // initialize on mount
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -47,55 +57,31 @@ export function Header({
       animate={{ y: 0 }}
       transition={{ duration: 0.6 }}
       className="site-header fixed top-0 left-0 right-0 z-50 transition-all duration-300"
-      style={{
-        background: `linear-gradient(to bottom, rgba(0,0,0,${(0.32 * fade).toFixed(3)}) 0%, rgba(0,0,0,${(0.22 * fade).toFixed(3)}) 60%, rgba(0,0,0,0) 100%)`,
-        backdropFilter: `blur(${Math.round(8 * fade)}px)`,
-        WebkitBackdropFilter: `blur(${Math.round(8 * fade)}px)`,
-      }}
+      ref={header}
     >
       <div className="site-header__inner max-w-[1440px] mx-auto px-20 h-20 flex items-center justify-between">
-        <Link to="/" className="site-logo" aria-label="Louis Lucid homepage" onClick={event => {
+        <Link to="/#services" className="site-logo" aria-label="LUCIDVERSE overview" onClick={event => {
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          closeMenus();
           window.scrollTo({ top: 0, behavior: 'instant' });
-          window.dispatchEvent(new Event('studio-logo-home'));
         }}>
-          <img src="/Favicon/LOUIS%20LUCID%20LOGO%20%28Brand%20Colors%29.png?v=11" alt="" className="site-logo-mark" width="48" height="48" />
+          <svg width="0" height="0" aria-hidden="true" style={{position:'absolute'}}>
+            <defs>
+              <filter id="lucid-mark-alpha">
+                <feComponentTransfer>
+                  <feFuncA type="gamma" amplitude="1" exponent="3" offset="0" />
+                </feComponentTransfer>
+              </filter>
+            </defs>
+          </svg>
+          <span aria-hidden="true" className="site-logo-mark" data-swing={fxPreference === 'on' && intensity > 0} />
         </Link>
 
-        <nav className="primary-nav" aria-label="Main navigation" onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            const details = (event.target as HTMLElement).closest('details');
-            details?.removeAttribute('open');
-            details?.querySelector('summary')?.focus();
-          }
-        }}>
-          <div className="desktop-links">
-            <details className="services-menu">
-              <summary>Services <ChevronDown size={14} aria-hidden="true" /></summary>
-              <div className="services-panel">
-                {serviceLinks.map(({ label, href }) => <Link key={label} to={href} onClick={closeMenus}>{label}</Link>)}
-              </div>
-            </details>
-            <NavLink to="/portfolio" onClick={closeMenus}>Portfolio</NavLink>
-            <NavLink to="/about" onClick={closeMenus}>About</NavLink>
-            <NavLink to="/contact" onClick={closeMenus}>Contact</NavLink>
-          </div>
-          <Link className="header-book-call" to="/contact" onClick={closeMenus}>Book a Call</Link>
-          <details className="mobile-menu">
-            <summary aria-label="Open navigation"><Menu size={23} aria-hidden="true" /></summary>
-            <div className="mobile-panel">
-              <span className="mobile-services-label">Services</span>
-              {serviceLinks.map(({ label, href }) => <Link key={label} to={href} onClick={closeMenus}>{label}</Link>)}
-              <div className="mobile-main-links">
-                <Link to="/portfolio" onClick={closeMenus}>Portfolio</Link>
-                <Link to="/about" onClick={closeMenus}>About</Link>
-                <Link to="/contact" onClick={closeMenus}>Contact</Link>
-              </div>
-            </div>
-          </details>
-        </nav>
-
+        {pathname !== '/' && <PlanetNavigation key={pathname} id={currentWorld?.id} focusId={(pathname.startsWith('/contact') || pathname.startsWith('/about/'))?'about':currentWorld?.id} animate={fxPreference === 'on' && intensity > 0} />}
+        <Link className="header-contact" to={action.to} aria-label={action.contact}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+            <rect x="2" y="5" width="20" height="14" rx="3"/><path d="m3 7 9 6 9-6"/>
+          </svg><span>{action.contact}</span>
+        </Link>
         <WebsiteSettings fxPreference={fxPreference} onFxPreferenceChange={onFxPreferenceChange} intensity={intensity} onIntensityChange={onIntensityChange} />
       </div>
     </motion.header>

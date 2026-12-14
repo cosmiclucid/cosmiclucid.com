@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Amnesia</title>
+<style>
+*{box-sizing:border-box}html{background:#100c19;color:#fff;font-family:Georgia,serif}body{margin:0}section{isolation:isolate;position:relative;overflow:hidden;min-height:100svh;display:grid;align-content:end;padding:8vh clamp(24px,8vw,140px)}section:before{content:"";position:absolute;inset:-2%;z-index:-2;background-image:var(--art);background-size:cover;background-position:var(--focus,center);transform:translateX(var(--pan,0px)) scale(1.02)}section:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#0d0915 0%,#0d0915bb 18%,transparent 67%)}h1{font-size:clamp(64px,14vw,200px);font-weight:400;line-height:.95;letter-spacing:-.055em;margin:.1em 0 .2em}small,button,a{font:600 12px/1.5 system-ui;letter-spacing:.14em;text-transform:uppercase}small{color:#f3ccff}a,button{color:white;width:fit-content;background:#130b21aa;border:1px solid #fff9;border-radius:2px;padding:12px 18px;text-decoration:none;cursor:pointer}p{font-size:clamp(27px,4vw,54px);max-width:22ch;line-height:1.13;margin:14px 0 24px;text-wrap:balance}@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}section:before{transition:transform .35s ease-out}}
+</style>
+<section id="opening" style="--art:url(amnesia.webp)"><small>Year 999 · Fourth dimension</small><h1>Amnesia</h1><a href="#portrait">Scroll to begin ↓</a></section>
+<section id="portrait" style="--art:url(kiro.webp);--focus:50% 34%"><small>Kiro</small><p>“Let me do my signature pose.”</p><button id="shutter">Take the picture</button></section>
+<section id="rift" style="--art:url(portal.webp)" tabindex="-1"><small>Lucio</small><p>“KIRO!!! Where are you?”</p><a href="#opening">Return to the beginning ↑</a></section>
+<script>
+const motion=matchMedia('(prefers-reduced-motion: reduce)');
+document.addEventListener('pointermove',event=>{
+ if(motion.matches || event.pointerType!=='mouse')return;
+ document.body.style.setProperty('--pan',((event.clientX/innerWidth-.5)*16)+'px');
+});
+document.querySelector('#shutter').onclick=()=>{
+ const rift=document.querySelector('#rift');
+ rift.focus({preventScroll:true});
+ rift.scrollIntoView();
+};
+</script></html>

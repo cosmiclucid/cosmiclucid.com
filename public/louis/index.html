@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e9e5e0"><link rel="icon" href="./lucid-mark.png"><title>Schweben · Louis Lucid</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%}body{font-family:Inter,"Segoe UI",sans-serif;color:#302d35;background:#e6e2de}
+main{width:100%;height:100%;height:100svh;min-height:320px;position:relative;overflow:hidden;background:radial-gradient(ellipse at 42% 34%,#f7f3ed 0%,#ebe7e2 43%,#ddd9d8 75%,#ceccd0 100%)}
+louis-float{position:absolute;inset:0}.brand,.tools,.hint{position:absolute;z-index:1}.brand{pointer-events:none;top:clamp(18px,4vw,48px);left:clamp(18px,4.4vw,62px);display:flex;align-items:center;gap:12px;font-size:12px;font-weight:650;letter-spacing:.24em}.brand img{width:26px;height:26px;object-fit:contain}
+.hint{left:clamp(18px,4.4vw,62px);bottom:clamp(20px,4.4vw,50px);margin:0;font-size:12px;color:#544e55;letter-spacing:.015em;display:flex;align-items:center;gap:9px;pointer-events:none}
+.hint svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.55}.tools{right:clamp(18px,4.4vw,62px);bottom:clamp(14px,3.8vw,42px)}
+button{border:1px solid #999199;background:#f2eee9b3;border-radius:20px;padding:8px 14px;cursor:pointer;color:#403947;font:500 12px/1.4 Inter,"Segoe UI",sans-serif;min-height:36px}button:hover{background:#fffcf8}button:focus-visible{outline:2px solid #6739bb;outline-offset:3px}button:disabled{opacity:.45}
+</style></head>
+<body><main>
+<louis-float></louis-float>
+<div class="brand"><img src="./lucid-mark.png" alt="">LOUIS LUCID</div>
+<p class="hint"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3l11 8-5 .9L7.2 17z"/></svg><span>Zum Bewegen Maus führen</span></p>
+<div class="tools"><button type="button" disabled>Pause</button></div>
+</main>
+<script type="module">
+import './louis-float.js';
+const actor=document.querySelector('louis-float'), button=document.querySelector('button'), hint=document.querySelector('.hint span');
+function sync(){button.disabled=actor.dataset.state!=='ready';button.textContent=actor.paused?'Abspielen':'Pause';}
+if(matchMedia('(pointer:coarse)').matches)hint.textContent='Zum Bewegen über die Figur streichen';
+actor.addEventListener('louis-ready',sync);actor.addEventListener('louis-playstate',sync);
+function fallback(){document.querySelector('.hint').style.display='none';button.hidden=true;}
+actor.addEventListener('louis-error',fallback);if(actor.dataset.state==='fallback')fallback();
+button.addEventListener('click',()=>actor.paused?actor.play():actor.pause());sync();
+</script></body></html>

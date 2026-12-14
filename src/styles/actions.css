@@ -1,0 +1,30 @@
+/* The edge and specular highlight share the intro's critical CSS in index.html. */
+body #root .lucid-action {
+  isolation:isolate; overflow:hidden; box-sizing:border-box;
+  color:#fff; font:400 clamp(11px,1vw,14px)/1.45 ArrivalMichroma,Michroma,sans-serif;
+  letter-spacing:.06em; text-decoration:none; text-align:center; text-wrap:balance;
+  text-shadow:0 1px 3px #241739; cursor:pointer;
+  border-radius:16px; border:1px solid transparent;
+  background:linear-gradient(180deg,#7361c328,#100d2559 65%,#6934bd29),
+    linear-gradient(90deg,#3029a745,#6630af52 70%,#9653c947),#100c2280;
+  -webkit-backdrop-filter:blur(11px) saturate(1.45);
+  backdrop-filter:blur(11px) saturate(1.45);
+  box-shadow:-3px 0 14px #365bff33,3px 0 14px #ad42ff33;
+  transition:rotate .18s ease-out,box-shadow .25s,text-shadow .18s;
+}
+body #root .lucid-action:not(.pilot-contact,.dive-button) {
+  position:relative; min-height:48px; padding:12px 20px;max-width:100%;
+}
+body #root .lucid-action.contact-submit-btn {display:inline-flex;align-items:center;text-transform:uppercase;letter-spacing:.11em}
+body #root .lucid-action.pilot-contact {width:max-content;max-width:min(80vw,210px);font-size:clamp(10px,.87vw,12px);letter-spacing:.02em}
+body #root .lucid-action.dive-button {font-size:clamp(12px,1.3vw,18px)}
+body #root .lucid-action::before {z-index:-1}
+body #root .lucid-action:is(:hover,:focus-visible) {
+  text-shadow:-1px 0 #375dff,1px 0 #c34aff;
+  box-shadow:-4px 0 16px #375dff55,4px 0 16px #bd43ff55;
+}
+body #root .lucid-action:focus-visible {outline:2px solid #eee5ff;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+  body #root .lucid-action:is(:hover,:focus-visible){rotate:y var(--lean,0deg)}
+  .lucid-action::after{animation:arrival-cut-edge .65s .08s cubic-bezier(.16,.76,.32,1) both}
+}

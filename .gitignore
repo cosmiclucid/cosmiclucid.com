@@ -1,1 +1,21 @@
 node_modules
+
+.env*.local
+
+.DS_Store
+/exports/
+/reports/
+/local-review/
+/eval *ssh-agent*
+/build/
+.env
+.env.production
+/public/louis/LUCID-v7.glb
+/public/louis/LUCID-v10.glb
+/public/louis/lucid-flight.glb
+/public/louis/anime-louis.glb
+/public/lucidverse/pilot-anime.glb
+/public/dictation/whisper-tiny/
+/public/portraits/louis-studio.png
+/public/lucidverse/goldkugel-scroll*.mp4
+/public/lucidverse/marketing-gold-dive.mp4

@@ -9,6 +9,8 @@ const escape = value => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').rep
 for (const [route, meta] of Object.entries(pages)) {
   const canonical = `https://louislucid.com${route}`;
   let html = template
+    .replace(/<meta property="og:title"[^>]*>/, '<meta property="og:title" content="'+escape(meta.title)+'" />')
+    .replace(/<meta property="og:url"[^>]*>/, '<meta property="og:url" content="'+canonical+'" />')
     .replace(/<title>[^<]*<\/title>/, `<title>${escape(meta.title)}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${escape(meta.description)}" />`)
     .replace(/<link rel="canonical" href="[^"]*"\s*\/>/, `<link rel="canonical" href="${canonical}" />`);

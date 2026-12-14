@@ -59,7 +59,7 @@ export default function Datenschutz() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.2, ease: 'easeOut' }}
-          className="w-full max-w-4xl rounded-3xl border border-white/10 bg-white/[0.03] backdrop-blur-xl heavy-blur shadow-[0_20px_60px_rgba(0,0,0,0.45)]"
+          className="lucid-card w-full max-w-4xl rounded-3xl border border-white/10 bg-white/[0.03] backdrop-blur-xl heavy-blur shadow-[0_20px_60px_rgba(0,0,0,0.45)]"
           style={{ padding: '2.75rem 2.5rem', color: 'rgba(255,255,255,0.85)' }}
         >
           <AnimatePresence mode="wait">

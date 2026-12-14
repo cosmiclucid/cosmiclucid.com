@@ -1,0 +1,94 @@
+.lv-scene { transform-origin: 0 0 }
+.hero-section.lv-stage[data-travel] {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  height: 100%;
+  min-height: 0;
+  overscroll-behavior: contain;
+  touch-action: none;
+}
+html.lv-in-flight { overflow: hidden }
+/* Keep the live starfield behind the camera when the stage enters fullscreen. */
+html.lv-in-flight .site-header,
+html.lv-in-flight main > :not(.lv-stage),
+html.lv-in-flight footer { visibility: hidden }
+
+.lv-stage[data-travel] .lv-scene { will-change: transform }
+.lv-stage[data-travel] .lv-pilot, .lv-stage[data-travel] .lv-destination { pointer-events: none }
+.lv-skip-flight {
+  position: absolute;
+  right: max(1.3rem, env(safe-area-inset-right));
+  bottom: max(1.3rem, env(safe-area-inset-bottom));
+  z-index: 12;
+  padding: .5em 1em;
+  border: 1px solid #fff5;
+  border-radius: 2rem;
+  color: #fff;
+  background: #100b1ad9;
+  font: inherit;
+  font-size: .85rem;
+  cursor: pointer;
+}
+
+.lv-slipstream {
+  position:absolute; inset:0; z-index:9; overflow:hidden; pointer-events:none; opacity:var(--slip,0);
+  mask-image:radial-gradient(ellipse at center,transparent 11%,black 52%);
+}
+.lv-slipstream i {
+  position:absolute; left:50%; top:50%; height:1px; width:var(--streak);
+  transform-origin:left center;
+  background:linear-gradient(90deg,transparent,#dfd6ffb5);
+  animation:lv-slip-past .83s cubic-bezier(.36,.1,.76,.55) var(--offset) infinite;
+}
+@keyframes lv-slip-past {
+  from { transform:rotate(var(--angle)) translateX(4vmax) scaleX(.04); opacity:0 }
+  30% { opacity:.78 }
+  to { transform:rotate(var(--angle)) translateX(71vmax) scaleX(1.6); opacity:0 }
+}
+
+.lv-transfer {
+  --signal: #b89bff;
+  position:fixed; inset:0; z-index:2147483645; overflow:hidden; isolation:isolate; pointer-events:none;
+  color:#faf6ff; background:#0b0a15;
+  animation:lv-enter-gate .42s cubic-bezier(.37,0,.33,1) both;
+}
+.lv-transfer lucid-loading-ink { pointer-events:auto }
+.lv-transfer[data-arriving] lucid-loading-ink { opacity:0; pointer-events:none }
+.lv-transfer[data-world=marketing] { --signal:#ffc278; background:#1b100f }
+.lv-transfer[data-world=photography] { --signal:#d4edff; background:#10151d }
+.lv-transfer[data-world=film] { --signal:#e9bb8f; background:#110e11 }
+.lv-transfer[data-world=websites] { --signal:#95e4f0; background:#08131c }
+.lv-transfer-art { position:absolute; inset:0; display:grid; place-items:center; }
+.lv-transfer-art::before {
+  content:''; position:absolute; inset:0;
+  background:radial-gradient(ellipse at center,color-mix(in srgb,var(--signal) 24%,transparent),transparent 53%);
+}
+.lv-transfer-planet {position:relative;width:min(62vmin,640px);aspect-ratio:1;object-fit:contain;will-change:transform;}
+.lv-transfer-name {
+  position:absolute; left:8%; right:8%; top:calc(50% + clamp(90px,18vmin,200px));
+  text-align:center; font-family:inherit; font-weight:500; font-size:clamp(13px,1.3vw,20px); line-height:1.3; letter-spacing:.12em;
+  animation:lv-transfer-type .32s ease-out both;
+}
+.lv-transfer[data-arriving] { animation:lv-exit-gate .57s cubic-bezier(.48,.03,.35,1) both }
+.lv-transfer[data-arriving] .lv-transfer-art { animation:lv-through-gate .56s ease-in both }
+.lv-transfer[data-arriving] .lv-transfer-name { opacity:0;animation:none;transition:opacity .15s }
+@keyframes lv-enter-gate { from { opacity:0 } to { opacity:1 } }
+@keyframes lv-gate-form { from { scale:.65;filter:blur(4px) } to { scale:1;filter:blur(0) } }
+@keyframes lv-transfer-type { from { opacity:0;translate:0 4px } to { opacity:1;translate:0 0 } }
+@keyframes lv-through-gate { to { scale:2.05;filter:blur(5px) } }
+@keyframes lv-exit-gate { 0%,12% { opacity:1 } to { opacity:0 } }
+@media (prefers-reduced-motion:reduce) {
+  .lv-transfer,.lv-slipstream { display:none }
+}
+
+.lv-flight-ribbons {position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:2;mix-blend-mode:screen}
+
+.planet-gate {
+  position:fixed;inset:0;pointer-events:none;z-index:2147483600;
+  opacity:0;mix-blend-mode:screen;
+  background:radial-gradient(ellipse at center,#efffff 0%,#6edcffcd 16%,#306aff88 36%,transparent 70%),
+    radial-gradient(ellipse at center,transparent 28%,#90faff66 32%,#946eff33 34%,transparent 39%);
+}
+louis-float[data-arrive]:not([data-state="ready"]) {opacity:0}
+louis-float[data-departing] {pointer-events:none}

@@ -1,0 +1,6 @@
+.site-settings__emblem {width:44px;height:44px;flex:none}
+.site-settings__emblem image {
+  opacity:.88;
+  filter:brightness(1.48) contrast(.65) saturate(.92);
+}
+.site-settings__emblem .site-settings__gear {fill-opacity:.32;filter:brightness(1.4) contrast(.8)}

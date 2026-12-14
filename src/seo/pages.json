@@ -3,8 +3,13 @@
     "title": "Louis Lucid | Audiovisual Production, Social Media & Web Design",
     "description": "Audiovisual production, social media marketing and website design & development by Louis Lucid. Film, photography, sound and digital experiences for your business."
   },
+  "/amnesia": {
+    "title": "Amnesia | Louis Lucid",
+    "description": "Amnesia, an interactive comic project by Louis Lucid."
+  },
+  "/about/faq": {"title":"Frequently Asked Questions | Louis Kuschnir","description":"Planning a project with Louis Kuschnir, from first ideas and budgets to launch and usage rights."},
   "/websites": {
-    "title": "Website Design & Development | Louis Lucid",
+    "title": "Websites & Apps | Louis Lucid",
     "description": "Custom website design & development for ambitious brands. Clear messaging, responsive design and fast pages built to turn visitors into enquiries."
   },
   "/production": {

@@ -1,7 +1,33 @@
 import { useEffect, useRef } from 'react';
 
-export function CosmicBackground() {
+export function CosmicBackground({ pointerLight = 0 }: { pointerLight?: number }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const glimmer = useRef({ x: 0, y: 0, lastMove: -Infinity, gain: 0 });
+
+  useEffect(() => {
+    if (!pointerLight) {glimmer.current.gain=0;return;}
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const point = glimmer.current;
+    function clear() { point.lastMove = -Infinity; }
+    function track(event: PointerEvent) {
+      if (motion.matches || event.pointerType === 'touch') {
+        clear();
+        return;
+      }
+      point.x = event.clientX;
+      point.y = event.clientY;
+      point.gain = pointerLight;
+      point.lastMove = performance.now();
+    }
+    const events = new AbortController();
+    const options = { signal: events.signal, passive: true };
+    window.addEventListener('pointermove', track, options);
+    document.documentElement.addEventListener('pointerleave', clear, options);
+    window.addEventListener('blur', clear, options);
+    motion.addEventListener('change', clear, options);
+    return () => { events.abort(); clear(); };
+  }, [pointerLight]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -22,12 +48,11 @@ export function CosmicBackground() {
     interface Star {
       x: number;
       y: number;
-      prevX: number;
-      prevY: number;
       size: number;
       speed: number;
       opacity: number;
       hue: number;
+      color: string;
     }
 
     const stars: Star[] = [];
@@ -36,21 +61,28 @@ export function CosmicBackground() {
     for (let i = 0; i < starCount; i++) {
       const x = Math.random() * canvas.width;
       const y = Math.random() * canvas.height;
+      const opacity = Math.random() * .4 + .3;
+      const hue = Math.random() * 40 + 200;
       stars.push({
         x,
         y,
-        prevX: x,
-        prevY: y,
         size: Math.random() * 0.8 + 0.3, // Smaller stars (0.3-1.1px)
         speed: (Math.random() * 0.15 + 0.05) * 0.7, // Reduced speed by 30%
-        opacity: Math.random() * 0.4 + 0.3, // More subtle
-        hue: Math.random() * 40 + 200, // Blue-purple hues
+        opacity,hue,color:`hsla(${hue}, 80%, 88%, ${opacity})`,
       });
     }
 
+    function receiveArrivalStars(event: Event) {
+      const positions = (event as CustomEvent<{x:number;y:number}[]>).detail;
+      // Replace four regular stars so replays preserve the field density.
+      positions.forEach(({x,y}, i) => Object.assign(stars[i], {
+        x, y, size:1.35, hue:252, opacity:.58, color:'hsla(252,80%,88%,.58)',
+      }));
+    }
+    window.addEventListener('arrival-stars', receiveArrivalStars);
+
     // Animation loop
     let animationFrame = 0;
-    let frame = 0;
     let lastFrameTime = 0;
     const frameInterval = 1000 / 30;
 
@@ -64,87 +96,22 @@ export function CosmicBackground() {
       if (timestamp - lastFrameTime < frameInterval) return;
 
       lastFrameTime = timestamp - ((timestamp - lastFrameTime) % frameInterval);
-      frame += 1;
-      // Very subtle fade for trails - creates the neural network effect
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+      ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Draw neural connections between nearby stars
-      if (frame % 4 === 0) {
-        const cellSize = 140;
-        const neighborOffsets = [-1, 0, 1];
-        const grid = new Map<string, number[]>();
-
-        for (let i = 0; i < stars.length; i++) {
-          const star = stars[i];
-          const cellX = Math.floor(star.x / cellSize);
-          const cellY = Math.floor(star.y / cellSize);
-          const key = `${cellX},${cellY}`;
-          const bucket = grid.get(key);
-          if (bucket) {
-            bucket.push(i);
-          } else {
-            grid.set(key, [i]);
-          }
-        }
-
-        ctx.save();
-        ctx.lineWidth = 0.6;
-
-        for (let i = 0; i < stars.length; i++) {
-          const star = stars[i];
-          const cx = Math.floor(star.x / cellSize);
-          const cy = Math.floor(star.y / cellSize);
-          let connections = 0;
-
-          outer: for (const ox of neighborOffsets) {
-            for (const oy of neighborOffsets) {
-              const bucket = grid.get(`${cx + ox},${cy + oy}`);
-              if (!bucket) continue;
-              for (const j of bucket) {
-                if (j <= i) continue;
-                const neighbour = stars[j];
-                const dx = star.x - neighbour.x;
-                const dy = star.y - neighbour.y;
-                const distance = Math.hypot(dx, dy);
-
-                if (distance < 120) {
-                  const opacity = (1 - distance / 120) * 0.14;
-                  ctx.strokeStyle = `rgba(147, 51, 234, ${opacity})`;
-                  ctx.beginPath();
-                  ctx.moveTo(star.x, star.y);
-                  ctx.lineTo(neighbour.x, neighbour.y);
-                  ctx.stroke();
-                  connections += 1;
-                  if (connections >= 3) break outer;
-                }
-              }
-            }
-          }
-        }
-
-        ctx.restore();
-      }
-
-      // Draw stars and their trails
+      const point = glimmer.current;
+      const light = point.gain * Math.max(0, 1 - Math.max(0, timestamp - point.lastMove) / 850);
+      // Illuminate the existing stars briefly as the pointer passes them.
       stars.forEach((star) => {
-        // Draw trail from previous position
-        ctx.strokeStyle = `hsla(${star.hue}, 70%, 80%, ${star.opacity * 0.28})`;
-        ctx.lineWidth = star.size * 0.8;
-        ctx.beginPath();
-        ctx.moveTo(star.prevX, star.prevY);
-        ctx.lineTo(star.x, star.y);
-        ctx.stroke();
-
         // Draw star point
-        ctx.fillStyle = `hsla(${star.hue}, 80%, 88%, ${star.opacity})`;
+        const proximity = light > 0
+          ? Math.max(0, 1 - ((star.x - point.x) ** 2 + (star.y - point.y) ** 2) / 140 ** 2)
+          : 0;
+        const glow = light * proximity ** 2;
+        ctx.fillStyle = glow ? `hsla(${star.hue}, 80%, 88%, ${star.opacity + glow * .22})` : star.color;
         ctx.beginPath();
-        ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+        ctx.arc(star.x, star.y, star.size + glow * .48, 0, Math.PI * 2);
         ctx.fill();
-
-        // Store previous position
-        star.prevX = star.x;
-        star.prevY = star.y;
 
         // Move star
         star.y += star.speed;
@@ -154,8 +121,6 @@ export function CosmicBackground() {
         if (star.y > canvas.height + 10) {
           star.y = -10;
           star.x = Math.random() * canvas.width;
-          star.prevX = star.x;
-          star.prevY = star.y;
         }
       });
 
@@ -178,6 +143,7 @@ export function CosmicBackground() {
     animationFrame = requestAnimationFrame(animate);
 
     return () => {
+      window.removeEventListener('arrival-stars', receiveArrivalStars);
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       cancelAnimationFrame(animationFrame);
@@ -185,7 +151,7 @@ export function CosmicBackground() {
   }, []);
 
   return (
-    <div className="fixed inset-0 -z-10 overflow-hidden">
+    <div data-starfield="" className="fixed inset-0 -z-10 overflow-hidden">
       {/* Gradient overlay */}
       <div className="absolute inset-0 bg-gradient-radial from-purple-900/20 via-transparent to-transparent opacity-50" />
       
