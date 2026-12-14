@@ -3,7 +3,7 @@ import {playPcmStream, prepareWorklet} from './stream-playback.js';
 import {approvedVoiceAdapter} from './voice.js';
 // Keep lucid.js, voice.js, stream-playback.js and pcm-worklet.js together in the website assets.
 export class Lucid extends EventTarget {
- constructor({base='http://127.0.0.1:8787',voice}={}){super();this.base=base.replace(/\/$/,'');this.voice=voice===undefined?approvedVoiceAdapter({base:this.base,getSession:()=>this.session}):voice;this.muted=false;this.speechSupported=null;this.epoch=0;this.queue=[];this.pending='';this.session=null;this.playing=false;this.generating=false;this.onPageHide=()=>{void this.stop()};globalThis.addEventListener?.('pagehide',this.onPageHide);}
+ constructor({base='https://api.louislucid.com',voice}={}){super();this.base=base.replace(/\/$/,'');this.voice=voice===undefined?approvedVoiceAdapter({base:this.base,getSession:()=>this.session}):voice;this.muted=false;this.speechSupported=null;this.epoch=0;this.queue=[];this.pending='';this.session=null;this.playing=false;this.generating=false;this.onPageHide=()=>{void this.stop()};globalThis.addEventListener?.('pagehide',this.onPageHide);}
  emit(type,detail){this.dispatchEvent(new CustomEvent(type,{detail}))}
  state(){this.emit('state',this.playing?'speaking':(this.generating||(this.draining&&!this.voiceAbort?.signal.aborted&&!this.muted))?'thinking':'ready')}
  async init(){if(!this.session){let r=await fetch(this.base+'/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw Error('Sitzung konnte nicht erstellt werden');this.session=await r.json()}return this}

@@ -1,7 +1,10 @@
 import {worlds} from '../components/planetWorlds';
 import { Lucid } from './backend/lucid.js';
 
-const base = (import.meta.env.VITE_LUCID_API_BASE || '').trim();
+const configured = (import.meta.env.VITE_LUCID_API_BASE || '').trim().replace(/\/+$/, '');
+const base = import.meta.env.PROD
+  ? ((/^https:\/\/api[\w-]*\.louislucid\.com$/i.test(configured)) ? configured : 'https://api.louislucid.com')
+  : configured;
 export const lucid = base ? new Lucid({base}) : undefined;
 export const demo = !lucid;
 export const origin = 'https://louislucid.com';
@@ -38,16 +41,14 @@ export function replyLinks(answer:string, actions:Action[]):Action[] {
   return [{label:pages[0].title,path:pages[0].path}];
 }
 
-export function englishRequest(question:string) {
-  return 'Please answer in English only. Translate every page and service name into English too. Visitor question: '+question;
-}
-
 export function pageContext() {
   if(inFitness) return {currentPage:fitnessOrigin+'/', section:'Lucid Fitness'};
   const page=location.pathname.replace(/\/$/,'') || '/';
   const section=worlds.find(w=>w.path===page)?.title ??
     (page==='/'?'LUCIDVERSE':englishNames(document.querySelector('main h1')?.textContent?.trim() || ''));
-  return {currentPage:origin + location.pathname, section};
+  const active = document.querySelector('.web-stop[data-active]')?.getAttribute('data-station')
+    || document.querySelector('main dialog[open] h2, main [role="dialog"] h2')?.textContent?.trim();
+  return {currentPage:origin + location.pathname, section:active ? section+' / '+active : section};
 }
 
 export async function demoAnswer(signal: AbortSignal, append:(s:string)=>void) {

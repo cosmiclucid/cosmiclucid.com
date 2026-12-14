@@ -4,7 +4,7 @@ import {createPortal} from 'react-dom';
 import {Link,useLocation} from 'react-router-dom';
 import {useVoiceInput} from './useVoiceInput';
 import {Mic, Send, Square, Volume2, VolumeX, X} from 'lucide-react';
-import {lucid,demo,demoAnswer,englishNames,englishRequest,replyLinks,pageContext,safeActions,inFitness,type Action} from './client';
+import {lucid,demo,demoAnswer,englishNames,replyLinks,pageContext,safeActions,inFitness,type Action} from './client';
 import {useWelcome} from './welcome';
 import './guide.css';
 
@@ -55,7 +55,7 @@ export function Guide({children,className,hint:tip}:{hint?:string;children:(open
   function character() { return anchor.current?.querySelector<HTMLElement & {beginDrag():boolean;dragBy(x:number,y:number):void;endDrag():void;backflip():void;stopSpeech():void;setVoiceLevel(rms:number):void}>('louis-float'); }
   const welcome = useWelcome(path, rms=>{
     character()?.setVoiceLevel?.(rms);
-    if(rms) anchor.current?.style.setProperty('--voice-energy',String(rms));
+    if(rms) anchor.current?.style.setProperty('--voice-energy',rms.toFixed(2));
     else anchor.current?.style.removeProperty('--voice-energy');
   });
   useLayoutEffect(()=>{
@@ -119,7 +119,7 @@ export function Guide({children,className,hint:tip}:{hint?:string;children:(open
       playback:e=>{
         const {type,rms}=e.detail;
         character()?.setVoiceLevel?.(type==='frame' && Number.isFinite(rms) ? rms : 0);
-        if(type==='frame')anchor.current?.style.setProperty('--voice-energy',String(rms));
+        if(type==='frame' && Number.isFinite(rms))anchor.current?.style.setProperty('--voice-energy',rms.toFixed(2));
         else anchor.current?.style.removeProperty('--voice-energy');
       }
     };
@@ -145,24 +145,28 @@ export function Guide({children,className,hint:tip}:{hint?:string;children:(open
       const crown=actor?.getCrownPoint?.();
       const headX=bounds.left+bounds.width*(crown?.x ?? .5);
       const headY=bounds.top+bounds.height*(crown?.y ?? .2);
-      for (const [node,above] of [[panel.current,false],[bubble.current,true]] as const) {
-        if (!node) continue;
-        if(above && !open){
-          node.style.visibility=headY<y || headY>y+h ? 'hidden':'';
-          // Leave the fixed navigation clear when Louis is near the top.
-          const side=headY-y<82+node.offsetHeight ? (headX>x+w/2?'left':'right') : '';
-          if(node.dataset.side!==side)node.dataset.side=side;
-          if(side){
-            const left=side==='left'?headX-node.offsetWidth-23:headX+23;
-            node.style.left=Math.max(x+8,Math.min(x+w-node.offsetWidth-8,left))+'px';
-            node.style.top=Math.max(y+78,headY-12)+'px';
-            continue;
-          }
-        }
-        const left=Math.max(x+8,Math.min(x+w-node.offsetWidth-8,(above?headX:r.left+r.width/2)-node.offsetWidth/2));
-        const top=above ? Math.min(headY-5,panel.current ? parseFloat(panel.current.style.top || '0')-6 : Infinity)-node.offsetHeight : r.bottom+3;
-        if(above)node.style.setProperty('--tail-x',Math.max(14,Math.min(node.offsetWidth-14,headX-left))+'px');
-        node.style.left=left+'px'; node.style.top=Math.max(y+8,Math.min(y+h-node.offsetHeight-8,top))+'px';
+      // Read both boxes before moving either one. Only the transform changes
+      // while the character floats, so the browser can reuse the layout.
+      const panelHeight=panel.current?.offsetHeight ?? 0;
+      const panelWidth=panel.current?.offsetWidth ?? 0;
+      const bubbleHeight=bubble.current?.offsetHeight ?? 0;
+      const bubbleWidth=bubble.current?.offsetWidth ?? 0;
+      const clampX=(left:number,width:number)=>Math.max(x+8,Math.min(x+w-width-8,left));
+      const clampY=(top:number,height:number)=>Math.max(y+8,Math.min(y+h-height-8,top));
+      const panelTop=panel.current ? clampY(r.bottom+3,panelHeight) : Infinity;
+      if(panel.current){
+        const left=clampX(r.left+(r.width-panelWidth)/2,panelWidth);
+        panel.current.style.translate=left+'px '+panelTop+'px';
+      }
+      const node=bubble.current;
+      if(node){
+        const side=!open && headY-y<82+bubbleHeight ? (headX>x+w/2?'left':'right') : '';
+        if(node.dataset.side!==side)node.dataset.side=side;
+        node.style.visibility=!open && (headY<y || headY>y+h) ? 'hidden':'';
+        const left=clampX(side==='left' ? headX-bubbleWidth-23 : side==='right' ? headX+23 : headX-bubbleWidth/2,bubbleWidth);
+        const top=side ? Math.max(y+78,headY-12) : Math.min(headY-5,panelTop-6)-bubbleHeight;
+        if(!side)node.style.setProperty('--tail-x',Math.max(14,Math.min(bubbleWidth-14,headX-left)).toFixed(1)+'px');
+        node.style.translate=left+'px '+clampY(top,bubbleHeight)+'px';
       }
       frame=requestAnimationFrame(place);
     }
@@ -189,7 +193,7 @@ export function Guide({children,className,hint:tip}:{hint?:string;children:(open
     const msg=message.trim(), context=pageContext(), now=Date.now();
     attempts.current=attempts.current.filter(t=>now-t<60000);
     if(attempts.current.length>=12){fail('Please wait a moment before asking again.');return;}
-    if(new TextEncoder().encode(JSON.stringify({...context,message:englishRequest(msg),sessionId:lucid?.session?.sessionId || ''})).length>16384){fail('Please shorten your question.');return;}
+    if(new TextEncoder().encode(JSON.stringify({...context,message:msg,sessionId:lucid?.session?.sessionId || ''})).length>16384){fail('Please shorten your question.');return;}
     attempts.current.push(now);
     if(requestedAction(msg)==='backflip'){
       cancel();
@@ -200,7 +204,7 @@ export function Guide({children,className,hint:tip}:{hint?:string;children:(open
     const id=++serial.current;
     setBusy(true); status('Thinking'); setAnswer(''); fail(''); links([]);write('');
     try {
-      if(lucid){await lucid.ask(englishRequest(msg),context);return;}
+      if(lucid){await lucid.ask(msg,context);return;}
       if(import.meta.env.PROD){
         setAnswer('LUCID is offline. You can still explore the planets or send Louis a message.');
         links([{label:'Contact Louis',path:'/contact'},{label:'Explore the planets',path:'/#services'}]);
