@@ -7,6 +7,46 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const asset = path => new URL(path, location.origin+'/louis/').href;
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+
+// Three packs morph targets into GPU textures on first draw, even after
+// compileAsync. Give the head and body their own frames behind the poster.
+async function warmPilot(renderer,scene,camera,model,signal) {
+  await nextFrame();
+  if(signal.aborted)return;
+  if(renderer.compileAsync)await renderer.compileAsync(scene,camera);
+  else renderer.compile(scene,camera);
+  if(signal.aborted)return;
+  const maps=new Set(), meshes=[], large=new Set();
+  model.traverseVisible(mesh=>{
+    if(!mesh.isMesh)return;
+    meshes.push(mesh);
+    const map=mesh.material?.map;
+    if(map?.image?.width>=1024)maps.add(map);
+    const count=mesh.geometry.attributes.position.count;
+    if(count*mesh.morphTargetInfluences?.length>200000)large.add(mesh);
+  });
+  for(const map of maps){
+    await nextFrame();
+    if(signal.aborted)return;
+    renderer.initTexture(map);
+  }
+  for(const part of large){
+    await nextFrame();
+    if(signal.aborted)return;
+    const masks=meshes.map(mesh=>mesh.layers.mask);
+    try {
+      for(const mesh of meshes)if(mesh!==part)mesh.layers.disableAll();
+      renderer.setScissor(0,0,1,1);
+      renderer.setScissorTest(true);
+      renderer.render(scene,camera);
+    } finally {
+      renderer.setScissorTest(false);
+      meshes.forEach((mesh,i)=>{mesh.layers.mask=masks[i];});
+    }
+  }
+  await nextFrame();
+}
 
 // Stream the smaller, gzip-packed rig through the browser's native decoder.
 // The original GLB remains usable on older browsers and during rolling deploys.
@@ -72,7 +112,7 @@ class LouisFloat extends HTMLElement {
     scene.add(shadow);shadow.position.set(0,.034,-.25);
 
     let motion,island,shore;
-    let model=null, frame=0, previous=0, visible=true, disposed=false;
+    let model=null, frame=0, previous=0, visible=true, disposed=false, warming=true;
     const draco=new DRACOLoader().setDecoderPath(asset('./draco/')).setWorkerLimit(2);
     function disposeModel(obj) {
       const geos=new Set(),mats=new Set(),textures=new Set(),skeletons=new Set();
@@ -298,7 +338,7 @@ class LouisFloat extends HTMLElement {
       alignButton();
       if(!this.userPaused||dragging||pendingFlip||motion.state!=='Schweben'&&motion.state!=='Meditieren')frame=requestAnimationFrame(draw);
     };
-    const wake=()=>{if(!disposed&&model&&visible&&!document.hidden&&!covered&&!frame){previous=0;frame=requestAnimationFrame(draw);}};
+    const wake=()=>{if(!disposed&&!warming&&model&&visible&&!document.hidden&&!covered&&!frame){previous=0;frame=requestAnimationFrame(draw);}};
     if(covered)listen(window,'lucid-intro-end',()=>{covered=false;wake();});
     this.refresh=wake;
     const resize=()=>{
@@ -313,7 +353,7 @@ class LouisFloat extends HTMLElement {
       canvas.style.height=tall*100+'%';canvas.style.top=(1-tall)*50+'%';
       camera.left=-height*aspect*wide/2;camera.right=-camera.left;camera.top=height*tall/2;camera.bottom=-camera.top;camera.updateProjectionMatrix();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,energyLink?2:1.65,1800/(w*wide),1700/(h*tall)));
-      renderer.setSize(w*wide,h*tall,false);if(model)render();
+      renderer.setSize(w*wide,h*tall,false);if(model&&!warming)render();
     };
     const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(this);resize();
     const observer=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;previous=0;if(visible)wake();});observer.observe(this);
@@ -342,6 +382,7 @@ class LouisFloat extends HTMLElement {
     };
     const loader=new GLTFLoader().setDRACOLoader(draco);
     loadLouis(loader,controller.signal).then(async gltf=>{
+      await nextFrame();
       if(disposed){disposeModel(gltf.scene);return;}
       const clip=THREE.AnimationClip.findByName(gltf.animations,'Schweben');
       if(!clip){disposeModel(gltf.scene);this.dataset.state='fallback';return;}
@@ -392,14 +433,9 @@ class LouisFloat extends HTMLElement {
         arrivalPending=true;
       }
       this.dataset.clip=motion.state;
-      if(covered) {
-        // Kick off the shaders before uploading the morph textures. Yield to
-        // the loader between the two heavy tasks, even on a cached visit.
-        if (renderer.compileAsync) await renderer.compileAsync(scene,camera);
-        else renderer.compile(scene,camera);
-        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-        if(disposed)return;
-      }
+      if(actor.visible)await warmPilot(renderer,scene,camera,model,controller.signal);
+      if(disposed)return;
+      warming=false;
       if(location.pathname.replace(/\/$/,'')==='/about')loader.load(asset('./Palmenplanet.glb'),world=>{
         if(disposed){disposeModel(world.scene);return;}
         const globe=document.querySelector('.meet-sphere');

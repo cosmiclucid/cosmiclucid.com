@@ -9,11 +9,13 @@ export function createLucidMotion(host, gltf, camera) {
   const isAura = track => /^BlueAura(?:Portrait)?\./.test(track.name);
   const idle = gltf.animations.find(c => c.name === 'Schweben');
   const aura = mixer.clipAction(new THREE.AnimationClip('AmbientAura', idle.duration, idle.tracks.filter(isAura)));
-  const actions = new Map(gltf.animations.map(clip => {
+  // The mixer caches actions. Bind each take on first use instead of binding
+  // all 3,000 tracks while the planets are appearing.
+  const clips = new Map(gltf.animations.map(clip => {
     const body = ['Schweben','Sprechen','EnergieButton'].includes(clip.name)
       ? new THREE.AnimationClip(clip.name,clip.duration,clip.tracks.filter(track => !isAura(track)))
       : clip;
-    return [clip.name,mixer.clipAction(body)];
+    return [clip.name,body];
   }));
   aura.play();
   const once = new Set(['Runterschweben','RunterschwebenLinks','RunterschwebenRechts','FlugLinks','FlugRechts','FlugLinksUnten','FlugRechtsUnten','Backflip','Teleportieren']);
@@ -319,7 +321,8 @@ export function createLucidMotion(host, gltf, camera) {
   let current=null, state='', elapsed=0, trip=null, after='Schweben', relocating=false;
   const smooth=x=>{x=THREE.MathUtils.clamp(x,0,1);return x*x*(3-2*x);};
   function play(name,fade=.14) {
-    const next=actions.get(name);
+    const clip=clips.get(name);
+    const next=clip && mixer.clipAction(clip);
     if(!next)throw Error('Missing LUCID clip '+name);
     if(current===next)return;
     dragging=false;settling=false;velocity.setScalar(0);
