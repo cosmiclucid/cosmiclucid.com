@@ -1,5 +1,12 @@
 .contact-space{position:relative;isolation:isolate;color:#fafafa;min-height:100svh;padding:104px 6vw 110px;background:#03040b}
-.contact-space::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(115deg,#100b2a55,transparent),url(/live-room/lucidverse.jpg) center/cover}
+.contact-space[data-standalone]{background:transparent}
+.contact-universe{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1;background:linear-gradient(115deg,#100b2a55,transparent)}
+.contact-universe .lv-scene{--system-x:7%;--orbit-unit:min(16vw,23vh)}
+.contact-universe .lv-destination[data-world=marketing]{left:92%;top:23%}
+.contact-universe .lv-destination[data-world=websites]{left:95%;top:62%}
+.contact-universe .lv-destination[data-world=about]{left:8%;top:85%}
+.contact-universe .lv-destination[data-world=fitness]{left:86%;top:88%}
+.contact-universe[data-still] *{animation-play-state:paused!important}
 .contact-portrait{grid-area:portrait;align-self:stretch;max-height:700px;margin:0;pointer-events:none;display:grid;place-items:center;container-type:size}
 /* Keep the interactive area on the portrait, clear of the form and calendar. */
 .contact-portrait > .outfit-reveal {
@@ -78,3 +85,4 @@ body:has(.contact-fields[data-clear-hud]) .lucid-hud:not([open],:focus-within){v
 body #root .contact-modes button.lucid-action {justify-content:center;padding:10px 8px;gap:6px}
 body #root .contact-modes button[aria-pressed=false] {background:#12162c73;box-shadow:none;color:#c5c6e2}
 body #root .contact-modes button[aria-pressed=true] {border-color:#cddaff99;box-shadow:inset 0 0 18px #9567ff52,0 0 16px #805cff47}
+body:has(.contact-space[data-standalone]) .lucid-footer{padding-bottom:calc(110px + env(safe-area-inset-bottom))}

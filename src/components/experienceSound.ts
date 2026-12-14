@@ -1,4 +1,3 @@
-import {connectVoiceRoom} from '../audio/voiceRoom.js';
 import { useSyncExternalStore } from 'react';
 
 const base = '/lucidverse/audio/';
@@ -516,36 +515,7 @@ function createMixer() {
       window.setTimeout(() => { source?.disconnect(); gain.disconnect(); meter?.disconnect(); }, 230);
     };
   }
-  function welcome(audio: HTMLAudioElement, level: (rms: number) => void) {
-    const source = ctx.createMediaElementSource(audio);
-    const meter = ctx.createAnalyser();
-    meter.fftSize = 512;
-    source.connect(meter);
-    const clearRoom = connectVoiceRoom(meter,musicBus);
-    const samples = new Float32Array(meter.fftSize);
-    let frame = 0, closed = false;
-    function tick() {
-      meter.getFloatTimeDomainData(samples);
-      level(Math.sqrt(samples.reduce((sum,v)=>sum+v*v,0)/samples.length));
-      frame = requestAnimationFrame(tick);
-    }
-    function stop() {
-      if (closed) return;
-      closed = true;
-      audio.pause();
-      audio.onended = null;
-      audio.onerror = null;
-      cancelAnimationFrame(frame);
-      clearRoom(); source.disconnect(); meter.disconnect();
-      level(0);
-      setNarrating(false);
-    }
-    audio.onended = audio.onerror = stop;
-    setNarrating(true);
-    void Promise.all([ctx.resume(),audio.play()]).then(()=>{if(!closed)tick();}).catch(stop);
-    return stop;
-  }
-  return { outfitWave, syncNeon, quietForFilm, openAfterFilm, welcome, play, pause, mix, splash, preview, switchTheme, warmOrbitSounds, orbitCue, clickCue, accent, setCursorSound };
+  return { outfitWave, syncNeon, quietForFilm, openAfterFilm, play, pause, mix, splash, preview, switchTheme, warmOrbitSounds, orbitCue, clickCue, accent, setCursorSound };
 }
 
 let mixer: ReturnType<typeof createMixer> | undefined;
@@ -800,11 +770,5 @@ export function soundEnabled() { return preferences.enabled; }
 
 let narrating = false;
 export function setNarrating(value: boolean) { narrating = value; mixer?.mix(); }
-
-export function playWelcome(audio: HTMLAudioElement, level: (rms: number) => void) {
-  if (!soundEnabled() || document.hidden || !window.AudioContext) return;
-  wake();
-  return mixer?.welcome(audio,level);
-}
 
 export function startTeleportSound(signal: AbortSignal) { return mixer?.accent('teleport',false,signal); }

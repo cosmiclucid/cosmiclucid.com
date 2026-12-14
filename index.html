@@ -273,6 +273,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             // The rig can finish streaming during the twelve-second film.
             const rigReady = ['ready','fallback'].includes(actor?.dataset.state) || now-started >= 4300;
             return root.hasAttribute('data-intro-audio-ready')
+              && (constrained || intro.hasAttribute('data-welcome-ready') || now-started >= 4300)
               && playable && rigReady
               && surfaces.length && Array.from(surfaces).every(surface=>surface.dataset.ready || surface.dataset.fallback);
           }

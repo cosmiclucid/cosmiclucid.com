@@ -5,6 +5,7 @@ import {Link,useLocation} from 'react-router-dom';
 import {useVoiceInput} from './useVoiceInput';
 import {Mic, Send, Square, Volume2, VolumeX, X} from 'lucide-react';
 import {lucid,demo,demoAnswer,englishNames,englishRequest,replyLinks,pageContext,safeActions,inFitness,type Action} from './client';
+import {useWelcome} from './welcome';
 import './guide.css';
 
 // Only interpret a complete request from the user, never generated text.
@@ -52,7 +53,13 @@ export function Guide({children,className,hint}:{hint?:string;children:(open:boo
     return ()=>window.removeEventListener('resize',fit);
   },[open,question]);
   function character() { return anchor.current?.querySelector<HTMLElement & {beginDrag():boolean;dragBy(x:number,y:number):void;endDrag():void;backflip():void;stopSpeech():void;setVoiceLevel(rms:number):void}>('louis-float'); }
+  const welcome = useWelcome(path, rms=>{
+    character()?.setVoiceLevel?.(rms);
+    if(rms) anchor.current?.style.setProperty('--voice-energy',String(rms));
+    else anchor.current?.style.removeProperty('--voice-energy');
+  });
   function cancel() {
+    welcome.stop();
     voice.stop();
     character()?.stopSpeech?.();
     serial.current++; mockRequest.current?.abort(); void lucid?.stop();
@@ -158,6 +165,7 @@ export function Guide({children,className,hint}:{hint?:string;children:(open:boo
   },[open]);
   function dismiss() { anchor.current?.focus(); close(); }
   async function send(message:string) {
+    welcome.stop();
     if (!message.trim()) return;
     if(message.length>4000){fail('Please shorten your question.');return;}
     character()?.stopSpeech?.();
@@ -224,7 +232,7 @@ export function Guide({children,className,hint}:{hint?:string;children:(open:boo
       if(last && e.detail && Math.hypot(last.x-e.clientX,last.y-e.clientY)<32){
         character()?.backflip?.();return;
       }
-      const openChat=()=>{tap.current=undefined;show(true);input.current?.focus();};
+      const openChat=()=>{tap.current=undefined;if(!open)welcome.start(muted);show(true);input.current?.focus();};
       if(!e.detail)openChat();
       else tap.current={timer:window.setTimeout(openChat,330),x:e.clientX,y:e.clientY};
     }}>{children(open)}</button>
@@ -232,15 +240,16 @@ export function Guide({children,className,hint}:{hint?:string;children:(open:boo
     {open && createPortal(<>
       <div ref={panel} className="lucid-guide-panel" id="lucid-guide-form">
         <div className="lucid-guide-tools"><small>LUCID – {t(demo?'Offline':connection)}{busy?' · '+t(state):''}</small>
-          <button type="button" aria-label={t("Mute voice")} aria-pressed={muted} onClick={()=>{if(!muted)character()?.stopSpeech?.();lucid?.setMuted(!muted);mute(!muted);if(muted)unlock();}}>{muted?<VolumeX/>:<Volume2/>}</button>
+          <button type="button" aria-label={t("Mute voice")} aria-pressed={muted} onClick={()=>{welcome.stop();if(!muted)character()?.stopSpeech?.();lucid?.setMuted(!muted);mute(!muted);if(muted)unlock();}}>{muted?<VolumeX/>:<Volume2/>}</button>
           <button type="button" aria-label={t("Close chat")} onClick={dismiss}><X/></button></div>
+        {welcome.state==='blocked' && <button className="lucid-welcome-retry" type="button" onClick={()=>{unlock();welcome.start(muted,true);}}>Begrüßung abspielen</button>}
         <form onSubmit={e=>{
           e.preventDefault();unlock();
           if(voice.mode==='recording' || voice.mode==='processing')voice.finish(true);
           else if(voice.mode==='off')void send(question);
         }}>
           <textarea ref={input} rows={1} aria-label={t("Question for LUCID")} placeholder={t('Ask LUCID')+' …'} maxLength={4000}
-            readOnly={voice.mode!=='off'} value={question} onChange={e=>write(e.target.value)}
+            readOnly={voice.mode!=='off'} value={question} onChange={e=>{welcome.stop();write(e.target.value);}}
             onKeyDown={e=>{if(e.key==='Enter' && !e.shiftKey && !e.nativeEvent.isComposing){e.preventDefault();e.currentTarget.form?.requestSubmit();}}}/>
           <div className="lucid-compose-actions">
           <select aria-label={t('Dictation language')} title={t('Dictation language')} disabled={voice.mode!=='off'} value={spokenLanguage ?? language}
@@ -249,8 +258,9 @@ export function Guide({children,className,hint}:{hint?:string;children:(open:boo
           </select>
           <button type="button" title={t(voice.mode==='recording'?'Finish recording':'Dictate question')} aria-label={t(voice.mode==='recording'?'Finish recording':'Dictate question')}
             aria-pressed={voice.mode==='recording'} disabled={busy || lucid?.playing || voice.mode==='permission' || voice.mode==='processing'}
-            onClick={()=>{if(voice.mode==='recording'){voice.finish();return;}fail('');unlock();void voice.start();}}>
+            onClick={()=>{if(voice.mode==='recording'){voice.finish();return;}welcome.stop();fail('');unlock();void voice.start();}}>
             {voice.mode==='recording'?<Square/>:<Mic/>}</button>
+          {welcome.state==='playing' && <button type="button" aria-label={t("Stop reply")} onClick={welcome.stop}><Square/></button>}
           {busy && <button type="button" aria-label={t("Stop reply")} onClick={cancel}><Square/></button>}
           <button type="submit" disabled={voice.queued || voice.mode==='permission' || (voice.mode==='off' && (!question.trim() || question.length>4000))} title={t("Send question")} aria-label={t("Send question")}><Send/></button></div>
         </form>

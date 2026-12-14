@@ -75,15 +75,29 @@ const fragment = `
       gl_FragColor = vec4(mix(warmth*opacity,vec3(1.,.72,.22),flame),
                           opacity+(1.-opacity)*flame); return;
     }
+    vec4 frontRing=vec4(0.);
     if (ringed) {
       // Intersect the view ray with the tilted ring plane and depth-test the sphere.
       vec2 plane = mat2(.951,.309,-.309,.951)*sphere;
       float ringZ = -plane.y*2.7;
       float radius = length(vec3(sphere,ringZ));
-      if(radius>1.15 && radius<1.53 && (depth<0. || ringZ>sqrt(max(0.,depth)))) {
-        float grain=.85+.15*cos(radius*220.);
-        vec3 band=mix(vec3(.91,.55,.29),vec3(.29,.55,.57),smoothstep(1.28,1.43,radius));
-        gl_FragColor=vec4(band*grain,1.);return;
+      if(radius>1.08 && radius<1.57 && (depth<0. || ringZ>sqrt(max(0.,depth)))) {
+        // Wrap the particle cells at one revolution, keeping the ring seamless.
+        float turn=atan(plane.y*2.88,plane.x)/6.2831853+angle*.032;
+        vec2 cell=vec2(turn*112.,(radius-1.08)*17.);
+        vec2 id=floor(cell);
+        id.x=mod(id.x,112.);
+        float seed=fract(sin(dot(id,vec2(12.9898,78.233)))*43758.5453);
+        vec2 d=fract(cell)-.5-.44*(vec2(seed,fract(seed*37.))-.5);
+        float spark=(1.-smoothstep(.12,.43,length(d)))*smoothstep(.58,.97,seed);
+        float belt=smoothstep(1.12,1.19,radius)*(1.-smoothstep(1.45,1.53,radius));
+        float grain=.73+.14*cos(radius*126.)+.09*cos(radius*215.);
+        vec3 band=mix(vec3(1.,.55,.18),vec3(.16,.83,.83),smoothstep(1.30,1.38,radius));
+        band=mix(band,vec3(1.,.59,.8),smoothstep(1.42,1.49,radius));
+        float alpha=max(belt,spark)*smoothstep(1.08,1.11,radius)*(1.-smoothstep(1.54,1.57,radius));
+        vec3 light=mix(band*grain,vec3(1.,.97,.83),spark);
+        if(depth<0.){gl_FragColor=vec4(light*alpha,alpha);return;}
+        frontRing=vec4(light,alpha);
       }
     }
     if (depth <= 0.) { gl_FragColor = vec4(0.); return; }
@@ -191,7 +205,7 @@ const fragment = `
       grid=0.;
     }
     color = mix(color, vec3(.68,.81,.95), grid * (materialKind == 4. ? .15 : .47));
-    gl_FragColor = vec4(color, 1.);
+    gl_FragColor = vec4(mix(color,frontRing.rgb,frontRing.a), 1.);
   }`;
 
 interface Surface {
@@ -274,10 +288,11 @@ function createRenderer() {
     for (const s of visible) {
       if (!s.dirty && s.options.intensity === 0) continue;
       // ResizeObserver reports layout pixels independently of hover and camera transforms.
-      const density = Math.min(devicePixelRatio, 2);
+      const overviewRing = s.world === 'about' && !!s.canvas.closest('.lv-globe-body');
+      const density = overviewRing ? 3 : Math.min(devicePixelRatio, 2);
       const size = s.view ? 1024 : s.landingWidth
         ? Math.min(1024, Math.max(512, Math.ceil(s.landingWidth * Math.max(1.5, density))))
-        : Math.max(32, Math.min(s.world === 'production' ? 1024 : 640, Math.round(s.width * density)));
+        : Math.max(overviewRing ? 320 : 32, Math.min(s.world === 'production' ? 1024 : 640, Math.round(s.width * density)));
       if (s.canvas.width !== size || s.canvas.height !== size) s.canvas.width = s.canvas.height = size;
       if (buffer.width < size || buffer.height < size) buffer.width = buffer.height = size;
       // Shade a smaller square in the shared buffer under load. Preserve the
@@ -307,7 +322,7 @@ function createRenderer() {
         hover.strength += (hover.target - hover.strength) * follow;
       }
       gl.uniform3f(touchPoint, hover?.x ?? 0, hover?.y ?? 0, (hover?.strength ?? 0)*s.options.intensity);
-      gl.uniform1f(solarExtent, s.world==='websites' ? 1.65 : s.world==='about' && s.canvas.closest('.lv-globe-body') ? 1.6 : s.world === 'production' && s.canvas.closest('.studio-sun, .lv-globe-body') ? 1.95 : 1.16);
+      gl.uniform1f(solarExtent, s.world==='websites' ? 1.65 : overviewRing ? 1.6 : s.world === 'production' && s.canvas.closest('.studio-sun, .lv-globe-body') ? 1.95 : 1.16);
       gl.uniform1f(angle, s.angle);
       gl.uniform1f(tilt, orbit[s.world].tilt);
       gl.uniform1f(materialKind, materials[s.world]);
@@ -317,8 +332,10 @@ function createRenderer() {
         gl.uniform4f(viewBasis, Math.sin(yaw), Math.cos(yaw), Math.sin(pitch), Math.cos(pitch));
       }
       gl.bindTexture(gl.TEXTURE_2D, s.texture!);
+      // Linear sampling can reach outside the viewport into the previous sun.
+      if (overviewRing) gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (s.world === 'production' || s.world === 'websites') s.context.clearRect(0, 0, size, size);
+      if (overviewRing || s.world === 'production' || s.world === 'websites') s.context.clearRect(0, 0, size, size);
       s.context.drawImage(buffer, 0, buffer.height - pixels, pixels, pixels, 0, 0, size, size);
       if (!s.canvas.dataset.ready) s.canvas.dataset.ready = 'true';
       s.dirty = false;

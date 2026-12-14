@@ -234,7 +234,14 @@ body[data-web-station="Partners"] > .lucid-glass-hint{visibility:hidden}
 .web-finale{
   position:relative;isolation:isolate;
   padding:clamp(90px,14svh,150px) 4vw 0;
-  background:linear-gradient(#060810,transparent 24%,#06081040 64%,#060810a8),url(/live-room/night-sky.jpg) center/cover #060810;
+  background:#060810;
+}
+.web-finale-stars{
+  position:absolute;inset:0;z-index:-1;pointer-events:none;
+  mask-image:linear-gradient(transparent,#000 14svh);
+}
+.web-finale-stars [data-starfield]{
+  position:sticky;top:0;height:100dvh;
 }
 .web-finale .lucid-footer{
   background:transparent;

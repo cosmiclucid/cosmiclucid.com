@@ -1,5 +1,6 @@
 import Contact from './Contact';
 import { Footer } from '../components/Footer';
+import { CosmicBackground } from '../components/CosmicBackground';
 import { OutfitReveal } from '../components/OutfitReveal';
 import {PartnerGlobe, type GlobeView} from './PartnerGlobe';
 import { StoryPanel } from './StoryPanel';
@@ -55,6 +56,12 @@ const website = serviceContent.websites;
 export default function Websites({intensity = 1}:{intensity?:number}) {
   const rotation=useRef<GlobeView>({yaw:0,pitch:0,shownYaw:0,shownPitch:0,map:null});
   const contact=useRef<HTMLDivElement>(null);
+  const [showStars,setShowStars]=useState(false);
+  useEffect(()=>{
+    const observer=new IntersectionObserver(([entry])=>setShowStars(entry.isIntersecting),{rootMargin:'240px 0px'});
+    observer.observe(contact.current!);
+    return ()=>observer.disconnect();
+  },[]);
   const page = useRef<HTMLDivElement>(null);
   const story = useRef<HTMLDialogElement>(null);
   const lens = useRef<SVGFEDisplacementMapElement>(null);
@@ -301,6 +308,7 @@ export default function Websites({intensity = 1}:{intensity?:number}) {
     </div></section>
   </div>
   <div ref={contact} tabIndex={-1} id="web-contact" className="web-finale inline-contact">
+    {showStars && <div className="web-finale-stars" aria-hidden="true"><CosmicBackground pointerLight={fx}/></div>}
     <div className="meet-contact-window"><Contact embedded intensity={intensity}/></div>
     <Footer/>
   </div></>;

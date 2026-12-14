@@ -2,14 +2,13 @@ import {openPlanetGate,gateMs} from './planetTeleport';
 import { drawCreationTrails } from './creationTrails';
 import { watchPresence } from '../hooks/watchPresence';
 import { OverviewDust } from './OverviewDust';
-import { lucid } from '../guide/client';
 import { Guide } from '../guide/Guide';
-import { setOverviewHover, playAccent, playOrbitCue, playWelcome, subscribeSound, soundEnabled } from './experienceSound';
+import { setOverviewHover, playAccent, playOrbitCue } from './experienceSound';
 import { warmGallery, warmPhotography } from './warmPhotography';
-import { createElement, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { useModelZoom } from './LucidHud';
 import { flushSync } from 'react-dom';
-import { PlanetSurface } from './PlanetSurface';
+import { FitnessGlobe, OverviewGlobe, useFitnessGalaxy } from './OverviewGlobe';
 import { landingDiameter } from './planetRenderer';
 import { usePlanetJourney } from './PlanetLanding';
 import { preparePhotoOrbitArrival } from './photoOrbitArrival';
@@ -22,6 +21,26 @@ import '../styles/lucidverse.css';
 import { worlds, prepareWorld, type World } from './planetWorlds';
 
 
+
+// Warm route chunks and opening artwork while the loader covers the scene.
+// Keep large galleries and videos on demand, especially on metered networks.
+const network = (navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+if (document.querySelector('#studio-intro') && !network?.saveData && !/2g|3g/.test(network?.effectiveType ?? '')) {
+  const queue = [...worlds];
+  function warmNext() {
+    if (!document.querySelector('#studio-intro')) return;
+    const world = queue.shift();
+    if (!world) return;
+    if (['photography','film','audio'].includes(world.id)) warmGallery(world.id);
+    else void prepareWorld(world).catch(()=>{});
+    scheduleWarmup();
+  }
+  function scheduleWarmup() {
+    if (window.requestIdleCallback) window.requestIdleCallback(warmNext,{timeout:650});
+    else window.setTimeout(warmNext,250);
+  }
+  scheduleWarmup();
+}
 
 const guideTips = [
   'Scroll or pinch to explore. Pick a planet to fly there.',
@@ -53,23 +72,7 @@ export function Lucidverse({ intensity }: { intensity: number }) {
   // Keep the planet canvases mounted so they can load and paint a still frame
   // while Stardust or the opening film covers the overview.
   const [covered,setCovered]=useState(()=>!!document.querySelector('#studio-intro:not([data-ink-released])'));
-  useEffect(() => {
-    if (still) return;
-    // Load the standalone public module as-is, including on the Vite dev server.
-    // Its custom element upgrades the linked poster when ready.
-    if (customElements.get('lucid-fitness') || document.querySelector('script[data-fitness-galaxy]')) return;
-    const script = document.createElement('script');
-    script.type = 'module';
-    script.src = '/fitness-galaxy/lucid-fitness.js';
-    script.dataset.fitnessGalaxy = '';
-    script.onerror = () => script.remove();
-    const install=()=>document.head.append(script);
-    if (!covered) install();
-    else {
-      window.addEventListener('lucid-enter',install,{once:true});
-      return ()=>window.removeEventListener('lucid-enter',install);
-    }
-  }, [still, covered]);
+  useFitnessGalaxy(Boolean(still), covered);
   useLayoutEffect(()=>{
     const cover=()=>setCovered(true);
     const uncover=()=>setCovered(false);
@@ -82,55 +85,9 @@ export function Lucidverse({ intensity }: { intensity: number }) {
       window.removeEventListener('lucid-intro-end',uncover);
     };
   },[]);
-  const greeting="What’s up, I am LUCID, your guide through the LUCIDVERSE. You can talk to me or just type if you have any questions. I am happy to help!";
-  const [welcoming,setWelcoming]=useState(false);
-  useEffect(()=>{
-    if(destination)return;
-    let audio=new Audio();
-    audio.preload=document.querySelector('#studio-intro')?'auto':'none';
-    audio.src='/lucidverse/audio/lucid-spawn-greeting-verse.wav';
-    let stop: (()=>void)|undefined;
-    let timer:number;
-    function finish(){
-      clearTimeout(timer);
-      stop?.();
-      stop=undefined;
-      setWelcoming(false);
-    }
-    function spawn(){
-      finish();
-      if(document.hidden)return;
-      if(audio.dataset.used){
-        audio.removeEventListener('ended',finish);
-        audio=new Audio(audio.src);
-        audio.addEventListener('ended',finish);
-      }
-      audio.dataset.used='true';
-      setWelcoming(true);
-      const actor=pilot.current?.querySelector<HTMLElement & {setVoiceLevel?(rms:number):void}>('louis-float');
-      if(!lucid?.muted)stop=playWelcome(audio,rms=>actor?.setVoiceLevel?.(rms));
-      timer=window.setTimeout(finish,12000);
-    }
-    function interrupt(e:Event){
-      if(e.target instanceof Element && e.target.closest('.guide-anchor,.lv-destination'))finish();
-    }
-    const unsubscribe=subscribeSound(()=>{if(!soundEnabled())finish();});
-    window.addEventListener('lucid-pilot-spawn',spawn);
-    window.addEventListener('lucid-intro-start',finish);
-    document.addEventListener('click',interrupt,true);
-    audio.addEventListener('ended',finish);
-    return ()=>{
-      unsubscribe();
-      window.removeEventListener('lucid-pilot-spawn',spawn);
-      window.removeEventListener('lucid-intro-start',finish);
-      document.removeEventListener('click',interrupt,true);
-      audio.removeEventListener('ended',finish);
-      finish();
-    };
-  },[destination]);
   const [tip, setTip] = useState(-1);
   useEffect(() => {
-    if (welcoming || destination || arrival.phase!=='ready') { setTip(-1); return; }
+    if (destination || arrival.phase!=='ready') { setTip(-1); return; }
     let timer: number, index = 0;
     function show() {
       if (!document.hidden && !document.querySelector('.lucid-guide-panel')) setTip(index++);
@@ -144,7 +101,7 @@ export function Lucidverse({ intensity }: { intensity: number }) {
     if (intro && intro.style.pointerEvents !== 'none') window.addEventListener('lucid-intro-end', start, {once:true});
     else start();
     return () => { clearTimeout(timer); window.removeEventListener('lucid-intro-end', start); };
-  }, [destination,arrival.phase,welcoming]);
+  }, [destination,arrival.phase]);
   const frame = useRef(0);
   const travelling = useRef(false);
   const {size,adjust} = useModelZoom();
@@ -548,8 +505,8 @@ export function Lucidverse({ intensity }: { intensity: number }) {
                 '--angle':(i*137.5)+'deg','--reach':(30+i%7*9)+'px','--delay':(i%5*.055)+'s'
               } as CSSProperties}/>)}
             </span>}
-          <Guide className="lv-pilot-trigger" hint={welcoming ? greeting : tip>=0 && !destination ? guideTips[tip] : undefined}>
-            {open => <LucidPilot hint={!open && !welcoming && tip>=0 && !destination} transmitting={arrival.phase==='teleport'} cursorLocked={open} still={Boolean(still) || (!destination && (arrival.phase==='hidden' || arrival.phase==='charging'))} />}
+          <Guide className="lv-pilot-trigger" hint={tip>=0 && !destination ? guideTips[tip] : undefined}>
+            {open => <LucidPilot hint={!open && tip>=0 && !destination} transmitting={arrival.phase==='teleport'} cursorLocked={open} still={Boolean(still) || (!destination && (arrival.phase==='hidden' || arrival.phase==='charging'))} />}
           </Guide>
 
 
@@ -571,24 +528,14 @@ export function Lucidverse({ intensity }: { intensity: number }) {
             onPointerCancel={() => setOverviewHover()}
             onWheel={() => { if (!travelling.current && world.id !== 'websites') setOverviewHover(world.id); }}
             onPointerDown={world.id === 'photography' ? warmPhotography : undefined}>
-            <span className="lv-globe" aria-hidden="true"><span className="lv-globe-body"><PlanetSurface world={world.id} intensity={still || covered ? 0 : intensity} approaching={destination === world.id}/></span><span className="lv-ring"/>
-              {world.id === 'marketing' && [0, 1, 2].map(i =>
-                <span key={i} className="lv-satellite-orbit"><span className="lv-satellite"/></span>)}
-              {world.id === 'websites' && <span className="lv-satellite-orbit">
-                {['#ae5fff','#35f1cb','#ffa84e','#546bff','#ff539f','#91deff'].map((color,i)=>
-                  <span key={color} className="lv-satellite" style={{'--start':(180-i*60)+'deg','--moon':color} as React.CSSProperties}/>)}
-              </span>}
-            </span>
+            <OverviewGlobe world={world} intensity={still || covered ? 0 : intensity} approaching={destination === world.id}/>
             <span className="lv-world-label">{world.title}{world.id === 'about' && hostOnline && <small className="lv-host-online">● Louis online</small>}</span>
           </Link>
         ))}
         <a className="lv-destination" data-world="fitness" href="https://fitness.louislucid.com/"
           onClick={event => travel(event, { id: 'fitness', path: event.currentTarget.href })}
           onPointerEnter={event => { if (event.pointerType === 'mouse') playOrbitCue('pop'); }}>
-          <span className="lv-globe" aria-hidden="true"><span className="lv-globe-body">
-            {createElement('lucid-fitness', { key: still ? 'poster' : 'live', mode: still ? 'poster' : 'auto' },
-              <img src="/fitness-galaxy/galaxy.webp" alt="" />)}
-          </span></span>
+          <FitnessGlobe still={Boolean(still)}/>
           <span className="lv-world-label">Fitness Galaxy</span>
         </a>
       </div>

@@ -6,7 +6,22 @@ import ContactForm from '../components/ui/ContactForm';
 import CalendlyInline from '../components/ui/CalendlyInline';
 import {OutfitReveal} from '../components/OutfitReveal';
 import {useLanguage} from '../i18n/LanguageProvider';
+import { FitnessGlobe, OverviewGlobe, useFitnessGalaxy } from '../components/OverviewGlobe';
+import { worlds } from '../components/planetWorlds';
 import './Contact.css';
+
+function ContactUniverse({intensity}: {intensity: number}) {
+  useFitnessGalaxy(!intensity);
+  return <div className="contact-universe" aria-hidden="true" inert data-still={!intensity || undefined}>
+    <div className="lv-scene">
+      {['audio','film','photography'].map(id => <span key={id} className="lv-orbit-track" data-orbiter={id}/>)}
+      {worlds.map(world => <span className="lv-destination" key={world.id} data-world={world.id}>
+        <OverviewGlobe world={world} intensity={intensity}/>
+      </span>)}
+      <span className="lv-destination" data-world="fitness"><FitnessGlobe still={!intensity}/></span>
+    </div>
+  </div>;
+}
 
 const calendar='https://calendly.com/louiskuschnir/30min?background_color=ffffff&text_color=161625&primary_color=6546ed';
 
@@ -41,6 +56,7 @@ export default function Contact({intensity=1,embedded=false,initialBook=false}:{
     return ()=>cancelAnimationFrame(frame);
   },[hash,key]);
   return <section className="contact-space" data-standalone={!embedded || undefined} data-arrival={animate && state?.fromPortal || undefined}>
+    {!embedded && <ContactUniverse intensity={animate ? intensity : 0}/>}
     <div className="contact-window">
       <section className="contact-sheet" aria-labelledby="contact-title">
         <div className="contact-heading">
