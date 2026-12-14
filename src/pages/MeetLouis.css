@@ -25,7 +25,6 @@ body:has(.meet-planet) .louis-companion{
 .meet-marker{
   width:min(390px,78vw,47svh);border-radius:26px;box-sizing:border-box;
   background:linear-gradient(125deg,#d9ffff21,transparent 37%,#ad83fe16),#0b11266b;
-  backdrop-filter:blur(19px) saturate(145%);-webkit-backdrop-filter:blur(19px) saturate(145%);
   border:1px solid #d5faff77;box-shadow:inset 0 1px 5px #fff4,inset 0 -12px 35px #5668cb26,0 16px 34px #06061659;
   transform-origin:center bottom;transition:width .34s,box-shadow .3s;
 }
@@ -98,8 +97,6 @@ body:has(.meet-planet) .companion-pilot louis-float.lucid-pilot-model{scale:1;tr
 
 .meet-marker .meet-preview:has(.meet-contact-shot),.meet-contact-window{
   background:radial-gradient(ellipse 66% 69% at 48% 50%,#06091deb 12%,#080d23c9 52%,#11173265 79%,transparent 100%);
-  -webkit-backdrop-filter:blur(15px) saturate(135%);
-  backdrop-filter:blur(15px) saturate(135%);
   border:1px solid #d5eeff88;
   box-shadow:inset 2px 2px 6px #b1ebff60,inset -3px -2px 8px #b884ff66,inset 0 0 24px #aabfff30,0 24px 80px #04051950;
 }
@@ -108,10 +105,14 @@ body:has(.meet-planet) .companion-pilot louis-float.lucid-pilot-model{scale:1;tr
 .meet-contact-choices>div{position:relative;width:55%;margin-right:34%;display:grid;gap:10px}
 .meet-contact-choices button.lucid-action{width:100%;min-width:0;min-height:42px;padding:8px 4px;font:400 clamp(9px,3cqw,12px) Michroma,sans-serif;letter-spacing:.04em;border:1px solid #d5cdff99;background:linear-gradient(115deg,#5149a659,#8972fe33);border-radius:14px;box-shadow:inset 0 1px 5px #efeaff32,0 0 12px #8560ff44}
 .meet-contact-choices button.lucid-action:is(:hover,:focus-visible){border-color:#b4edff;box-shadow:0 0 18px #956bff88}
-.meet-contact-window{width:min(94vw,1250px);height:89dvh}
+.meet-contact-window{
+  width:min(94vw,1250px);height:89dvh;
+  -webkit-backdrop-filter:blur(var(--glass-panel-blur,15px)) saturate(135%);
+  backdrop-filter:blur(var(--glass-panel-blur,15px)) saturate(135%);
+}
 .meet-contact-window::backdrop{background:transparent;backdrop-filter:none}
 .meet-contact-window .contact-space{min-height:100%;padding:48px 5% 38px;background:transparent}
-.meet-contact-window .contact-sheet{background:none;box-shadow:none;border-color:transparent;backdrop-filter:none}
+.meet-contact-window .contact-sheet{background:none;box-shadow:none;border-color:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
 .meet-contact-window .contact-space::before{display:none}
 .meet-contact-close{position:sticky;top:14px;float:right;margin:14px 14px -54px 0;z-index:3;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1px solid #fff5;color:white;background:#151831cc;cursor:pointer}
 .meet-contact-close:hover{background:#564399}

@@ -1,5 +1,6 @@
 import { setNeonSunHover } from './experienceSound';
 import { neonSun, sunResponse } from './neonSun';
+import { getFxQuality } from '../hooks/fxQuality';
 export type PlanetWorld = 'production' | 'marketing' | 'websites' | 'photography' | 'film' | 'about' | 'audio';
 export type PlanetOptions = { intensity: number; approaching?: boolean };
 
@@ -268,6 +269,8 @@ function createRenderer() {
     if (!turning && previous && now - previous < interval - 1) { schedule(); return; }
     const dt = previous ? Math.min((now - previous) / 1000, .1) : 0;
     previous = now;
+    const quality = getFxQuality();
+    const scale = quality === 'low' ? .76 : quality === 'balanced' ? .88 : 1;
     for (const s of visible) {
       if (!s.dirty && s.options.intensity === 0) continue;
       // ResizeObserver reports layout pixels independently of hover and camera transforms.
@@ -277,7 +280,10 @@ function createRenderer() {
         : Math.max(32, Math.min(s.world === 'production' ? 1024 : 640, Math.round(s.width * density)));
       if (s.canvas.width !== size || s.canvas.height !== size) s.canvas.width = s.canvas.height = size;
       if (buffer.width < size || buffer.height < size) buffer.width = buffer.height = size;
-      gl.viewport(0, 0, size, size);
+      // Shade a smaller square in the shared buffer under load. Preserve the
+      // presentation canvas, tiny globes and the photo atlas at full size.
+      const pixels = s.view && s.world !== 'about' ? size : Math.min(size, Math.max(160, Math.round(size * scale)));
+      gl.viewport(0, 0, pixels, pixels);
       s.angle += dt * orbit[s.world].speed * s.options.intensity;
       const hover = s.hover;
       if (hover && s.world === 'websites') {
@@ -313,7 +319,7 @@ function createRenderer() {
       gl.bindTexture(gl.TEXTURE_2D, s.texture!);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (s.world === 'production' || s.world === 'websites') s.context.clearRect(0, 0, size, size);
-      s.context.drawImage(buffer, 0, buffer.height - size, size, size, 0, 0, size, size);
+      s.context.drawImage(buffer, 0, buffer.height - pixels, pixels, pixels, 0, 0, size, size);
       if (!s.canvas.dataset.ready) s.canvas.dataset.ready = 'true';
       s.dirty = false;
     }

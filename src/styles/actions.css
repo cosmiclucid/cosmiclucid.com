@@ -7,10 +7,16 @@ body #root .lucid-action {
   border-radius:16px; border:1px solid transparent;
   background:linear-gradient(180deg,#7361c328,#100d2559 65%,#6934bd29),
     linear-gradient(90deg,#3029a745,#6630af52 70%,#9653c947),#100c2280;
-  -webkit-backdrop-filter:blur(11px) saturate(1.45);
-  backdrop-filter:blur(11px) saturate(1.45);
+  -webkit-backdrop-filter:blur(var(--glass-panel-blur,11px)) saturate(1.45);
+  backdrop-filter:blur(var(--glass-panel-blur,11px)) saturate(1.45);
   box-shadow:-3px 0 14px #365bff33,3px 0 14px #ad42ff33;
   transition:rotate .18s ease-out,box-shadow .25s,text-shadow .18s;
+}
+/* These controls already sit on frosted glass. Floating actions still
+   need their own blur over moving canvas content. */
+body #root :is(.web-copy,.meet-marker,.contact-sheet,.story-window,.audio-secret-offer) .lucid-action {
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
 }
 body #root .lucid-action:not(.pilot-contact,.dive-button) {
   position:relative; min-height:48px; padding:12px 20px;max-width:100%;

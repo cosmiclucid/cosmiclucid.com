@@ -27,7 +27,7 @@ export function AudioOrbitPreview({ region, viewing, stage }: {
     return () => { observer.disconnect(); document.removeEventListener('visibilitychange', update); };
   }, [stage]);
 
-  const viewedRegion = useRef<PhotoRegion>();
+  const viewedRegion = useRef<PhotoRegion>(undefined);
   useEffect(() => {
     setPlaying(false);
     if (viewing) { viewedRegion.current = region; return; }
@@ -61,7 +61,7 @@ export function SecretWave() {
   const [status,setStatus] = useState<'idle'|'loading'|'playing'|'error'>('idle');
   const [remaining,setRemaining] = useState(14);
   const wave = useRef<HTMLSpanElement>(null);
-  const release = useRef<()=>void>();
+  const release = useRef<()=>void>(undefined);
   const frame = useRef(0);
 
   function stop(failed=false) {

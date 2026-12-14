@@ -1,5 +1,6 @@
 
 import { Geometry, Mesh, Program, Renderer } from 'ogl';
+import { getFxQuality } from '../hooks/fxQuality';
 
 // Cylindrical grain coordinates are projected with the same pitch and radius as the cards.
 const vertex = `
@@ -69,11 +70,16 @@ export function attachMeetRingDust(canvas:HTMLCanvasElement, ring:HTMLElement, s
   const count=innerWidth<650?20000:46000;
   const skyCount=360;
   const grains=new Float32Array((count+skyCount)*4);
+  // Keep the finest grains at the start of the buffer. Moving the first
+  // vertex leaves every bright ember, belt and background star in place.
+  let fine=0, bright=count;
   // Narrow, densely populated belts with sparse particles in the gaps.
   const belts=[[.465,.038],[.56,.092],[.673,.044],[.784,.085],[.89,.025],[.94,.035]];
   for(let i=0;i<count;i++){
     const [middle,width]=belts[i%belts.length];
-    grains.set([middle+width*(Math.random()+Math.random()-1),Math.random()*2*Math.PI,Math.random(),i%407===0?1.1:Math.random()**2],i*4);
+    const size=i%407===0?1.1:Math.random()**2;
+    const index=size<.17?fine++:--bright;
+    grains.set([middle+width*(Math.random()+Math.random()-1),Math.random()*2*Math.PI,Math.random(),size],index*4);
   }
   for(let i=count;i<count+skyCount;i++)grains.set([Math.random(),Math.random()*2*Math.PI,Math.random(),-1],i*4);
   const geometry=new Geometry(gl,{grain:{size:4,data:grains}});
@@ -84,6 +90,7 @@ export function attachMeetRingDust(canvas:HTMLCanvasElement, ring:HTMLElement, s
 
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let frame=0,last=0,desiredYaw=0,liftVelocity=0;
+  let skipped=0;
   function paint(now:number){
     frame=0;
     if(document.hidden)return;
@@ -91,6 +98,11 @@ export function attachMeetRingDust(canvas:HTMLCanvasElement, ring:HTMLElement, s
     if(dt>=1/32 || reduced.matches){
       last=now;
       const delta=desiredYaw-uniforms.yaw.value;
+      const quality=getFxQuality();
+      const target=quality==='low'?fine:quality==='balanced'?fine*.5:0;
+      skipped=reduced.matches?target:skipped+(target-skipped)*(1-Math.exp(-dt*7));
+      const first=Math.round(skipped);
+      geometry.setDrawRange(first,count+skyCount-first);
       uniforms.wake.value=reduced.matches?0:uniforms.wake.value*Math.exp(-dt*3)+Math.max(-.35,Math.min(.35,delta))*2;
       const liftTarget=reduced.matches?0:Math.min(1,Math.abs(delta)/dt*.28);
       // A critically damped spring lets dislodged grains settle after the turn.

@@ -2,6 +2,18 @@
 @supports (backdrop-filter:url("#lucid-card-lens")) {
   :root { --card-optics:url("#lucid-card-lens") saturate(125%) }
 }
+/* Keep the rim, gradients and glint. Use a single native blur instead of
+   the displacement lens when frames get expensive. */
+:root[data-fx-quality="balanced"] {
+  --glass-card-blur:4px;
+  --glass-panel-blur:10px;
+  --card-optics:blur(var(--glass-card-blur)) saturate(130%);
+}
+:root[data-fx-quality="low"] {
+  --glass-card-blur:2px;
+  --glass-panel-blur:6px;
+  --card-optics:blur(var(--glass-card-blur)) saturate(130%);
+}
 .web-tour .web-copy { isolation:isolate }
 .web-tour .web-copy::before {
   content:""; position:absolute; inset:calc(-1 * min(2vw,28px)) calc(-1 * min(3vw,40px));
@@ -17,7 +29,7 @@ body :is(.lucid-card,.meet-marker,.web-project,.cosmic-card,.contact-form-card,
   border:1px solid #e3f5ff88;
   box-shadow:inset 0 2px 6px #ffffff57,inset 4px 0 13px #648eff42,
     inset -4px -2px 12px #cd81ff38,inset 0 -1px 3px #ffdafa61,0 12px 32px #03031836;
-  -webkit-backdrop-filter:blur(7px) saturate(135%);
+  -webkit-backdrop-filter:var(--card-optics,blur(7px) saturate(135%));
   backdrop-filter:var(--card-optics,blur(7px) saturate(135%));
 }
 @media(max-width:720px){

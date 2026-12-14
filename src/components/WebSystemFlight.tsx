@@ -1,4 +1,5 @@
 import type { GlobeView } from '../pages/PartnerGlobe';
+import { getFxQuality } from '../hooks/fxQuality';
 import { setNeonSunHover } from './experienceSound';
 import { neonSun, sunResponse } from './neonSun';
 import { useEffect, useRef, type RefObject } from 'react';
@@ -16,6 +17,11 @@ const worlds = [
 ];
 const step=Math.PI/3;
 const smooth=(t:number)=>t*t*(3-2*t);
+const renderBudget={
+  high:     {maxDpr:1.35, pixels:1_800_000, flight:1},
+  balanced: {maxDpr:1.2,  pixels:1_500_000, flight:.88},
+  low:      {maxDpr:1,    pixels:1_050_000, flight:.8},
+};
 
 const vertex = `
 attribute vec2 corner;
@@ -35,7 +41,7 @@ void main(){
 const material = `
 precision highp float;
 varying vec2 disc;
-uniform float time, station, pixels, opacity;
+uniform float time, station, pixels, opacity, fineGrains;
 uniform vec2 partnerView;
 uniform sampler2D partnerMap, louisLogo, fitnessLogo, louisFilm;
 uniform float filmWeight, markLift;
@@ -55,6 +61,12 @@ float dust(float angle,float radius,float lanes,float count,float speed){
   vec2 offset=fract(uv)-.5+.47*(vec2(seed,hash(cell+7.))-.5);
   float size=mix(.11,.38,seed);
   return (1.-smoothstep(size*.24,size,length(offset)))*seed*seed*(.8+.2*sin(time*2.+seed*92.));
+}
+// Below a pixel, keep the average light of the fine layer. The coarse
+// particles keep the same seeds and orbits at every quality level.
+float fineDust(float angle,float radius,float lanes,float count,float speed){
+  if(fineGrains<=0.)return .035;
+  return mix(.035,dust(angle,radius,lanes,count,speed),fineGrains);
 }
 // A tangent projection avoids the longitude seam and pinching at the poles.
 vec3 polarMark(vec3 base, vec3 n, float z){
@@ -88,7 +100,7 @@ vec4 saturn(float radius,float angle){
   float rose=exp(-abs(x-.84)*30.);
   vec3 bands=vec3(1.,.53,.16)*gold+vec3(.18,.84,.83)*teal+vec3(1.,.55,.76)*rose;
   float threads=.56+.12*sin(x*137.)+.14*cos(x*256.);
-  float grains=dust(angle,radius,44.,425.,.016)+dust(angle,radius,24.,240.,.021);
+  float grains=fineDust(angle,radius,44.,425.,.016)+dust(angle,radius,24.,240.,.021);
   float embers=dust(angle,radius,11.,126.,.013);
   float density=threads+1.6*grains;
   vec3 light=bands*density+mix(vec3(1.,.75,.39),vec3(.79,1.,1.),smoothstep(.4,.6,x))*(.36*grains+.85*embers);
@@ -98,6 +110,7 @@ vec4 saturn(float radius,float angle){
 void main() {
   vec2 p = disc;
   if(station<.5){
+    if(dot(p,p)>2.25*2.25)discard;
     gl_FragColor=renderSun(p,clouds,time,sunCursor)*opacity;
     return;
   }
@@ -168,7 +181,7 @@ void main() {
       float r0=ringR+.025*sin(3.*angle+time*.68+station);
       float lane=exp(-abs(r0-1.42)*10.);
       float cloud=exp(-abs(r0-1.48)*5.);
-      float sparks=dust(angle,r0,18.,174.,.046)+dust(angle,r0,8.,80.,.028);
+      float sparks=fineDust(angle,r0,18.,174.,.046)+dust(angle,r0,8.,80.,.028);
       float arc=stroke(r0-1.4,.007)*.3+stroke(r0-1.57,.003)*.19;
       float amount=clamp(arc+.31*lane+cloud*sparks*2.,0.,1.);
       vec3 metal=mix(tint,vec3(.79,.76,1.),.3+.23*cos(angle-time*.5));
@@ -226,6 +239,7 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
     const planet=makeProgram(gl,vertex,material),stars=makeProgram(gl,pointsVertex,pointsFragment);
     if(!planet||!stars){if(planet)gl.deleteProgram(planet);if(stars)gl.deleteProgram(stars);return;}
     const where=(name:string)=>gl.getUniformLocation(planet,name);
+    const fineGrains=where('fineGrains');
     const uniforms={partnerView:where('partnerView'),partnerMap:where('partnerMap'),sunCursor:where('sunCursor'),center:where('center'),radius:where('radius'),time:where('time'),station:where('station'),pixels:where('pixels'),opacity:where('opacity'),tint:where('tint')};
     const quad=gl.createBuffer(),starBuffer=gl.createBuffer(),texture=gl.createTexture();
     const corner=gl.getAttribLocation(planet,'corner'),point=gl.getAttribLocation(stars,'point');
@@ -279,14 +293,28 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
     window.addEventListener('blur',resetSun);
     let frame=0,clock=0,previous=0,shown=true,oldProgress=-1,oldIntensity=-1;
     let width=1,height=1,dpr=1,compact=false,narrow=false,orbitX=0,orbitY=0;
-    let resolution=1,slowFrames=0,recovery=0;
+    const readQuality=()=>effects.current<=.5?'low':getFxQuality();
+    let quality=readQuality(),deviceDpr=1,renderHeight=1;
+    let resolution=1,slowFrames=0,movingFor=0,recovery=0,grainMix=1;
     const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    // Scale a centred viewport during motion. The backing buffer stays allocated
+    // across gestures and the clipping parent keeps the same pointer coordinates.
+    const setViewport=()=>{
+      const x=Math.round(node.width*(1-resolution)*.5),y=Math.round(node.height*(1-resolution)*.5);
+      const renderWidth=node.width-2*x;
+      renderHeight=node.height-2*y;
+      dpr=renderHeight/height;
+      gl.viewport(x,y,renderWidth,renderHeight);
+      node.style.transform=resolution===1?'':`scale(${node.width/renderWidth},${node.height/renderHeight})`;
+    };
     const sizeBuffer=()=>{
-      const light=effects.current<=.5;
-      dpr=resolution*Math.min(window.devicePixelRatio || 1,light?1:1.35,1950/Math.max(width,height),Math.sqrt((light?1050000:1800000)/(width*height)));
-      const w=Math.round(width*dpr),h=Math.round(height*dpr);
+      deviceDpr=window.devicePixelRatio || 1;
+      const budget=renderBudget[quality];
+      const density=Math.min(deviceDpr,budget.maxDpr,1950/Math.max(width,height),Math.sqrt(budget.pixels/(width*height)));
+      const w=Math.max(1,Math.round(width*density)),h=Math.max(1,Math.round(height*density));
       if(node.width!==w)node.width=w;
       if(node.height!==h)node.height=h;
+      setViewport();
       dirty=true;
     };
     const resize=()=>{
@@ -435,26 +463,32 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
         dirty=true;
       }
       const ease=(from:number,to:number)=>still||Math.abs(to-from)<.0001?to:from+(to-from)*(1-Math.exp(-dt*22));
-      if(view.yaw!==view.shownYaw||view.pitch!==view.shownPitch){
+      const turning=view.yaw!==view.shownYaw||view.pitch!==view.shownPitch;
+      if(turning){
         view.shownYaw=ease(view.shownYaw,view.yaw);
         view.shownPitch=ease(view.shownPitch,view.pitch);
         dirty=true;
       }
-      if(!dirty && progress===oldProgress && fx===oldIntensity){
+      const nextQuality=readQuality();
+      const resizeBuffer=quality!==nextQuality || deviceDpr!==(window.devicePixelRatio || 1);
+      if(!dirty && !resizeBuffer && progress===oldProgress && fx===oldIntensity){
         const interacting=grip || Math.abs(spin)>.01 || hover>.001 || previewTime<1.65 || active;
         if(still || now-previous<(interacting?15:32))return;
       }
-      if(oldIntensity>=0 && (fx<=.5)!==(oldIntensity<=.5))sizeBuffer();
-      // Only trade shader resolution for motion after sustained missed frames.
-      // Leave DOM text and the interaction geometry at full precision.
-      const travelling=!still && progress!==oldProgress && previous>0;
-      if(resolution===1){
-        slowFrames=travelling && dt>.022?slowFrames+1:Math.max(0,slowFrames-1);
-        if(slowFrames>=6){resolution=.8;sizeBuffer();slowFrames=0;}
-      }else{
-        recovery=travelling?0:recovery+dt;
-        if(still || recovery>1.2){resolution=1;sizeBuffer();recovery=0;}
-      }
+      quality=nextQuality;
+      // Ignore the first frame after idle (intentionally drawn at 30 Hz).
+      // Keep one reduced viewport across closely spaced wheel or drag events.
+      const travelling=!still && previous>0 && (progress!==oldProgress || turning || (grip?.active && dirty) || Math.abs(spin)>.1);
+      slowFrames=travelling && movingFor>0 && dt>.022?Math.min(6,slowFrames+1):Math.max(0,slowFrames-1);
+      movingFor=travelling?movingFor+Math.min(.035,dt):0;
+      recovery=travelling?0:recovery+dt;
+      const nextResolution=!previous || still || recovery>1.2 ? 1 : slowFrames>=6 ? .8 :
+        movingFor>.07 ? Math.min(resolution,renderBudget[quality].flight) : resolution;
+      const changed=nextResolution!==resolution;
+      resolution=nextResolution;
+      if(resizeBuffer)sizeBuffer();
+      else if(changed)setViewport();
+      grainMix=still?1:resolution<1?Math.max(0,grainMix-dt*10):Math.min(1,grainMix+dt*5);
       if(!still)clock+=dt*fx;
       previous=now;oldProgress=progress;oldIntensity=fx;dirty=false;
       const aspect=width/height;
@@ -504,7 +538,7 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
         y:target.y*approach-(1-centerY*2)*distance/2.13,
         z:target.z*approach+distance
       };
-      gl!.viewport(0,0,node.width,node.height);gl!.clearColor(0,0,0,0);gl!.clear(gl!.COLOR_BUFFER_BIT);
+      gl!.clearColor(0,0,0,0);gl!.clear(gl!.COLOR_BUFFER_BIT);
       gl!.useProgram(stars);
       gl!.uniform3f(camera,cam.x,cam.y,cam.z);
       gl!.uniform2f(projection,aspect,dpr);
@@ -529,7 +563,7 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
       gl!.uniform1f(markLift,clip.loop ? weight*smooth(Math.min(1,lastTime/.9)) : 0);
       let overSun=false;
       if(pointer && approach<1){
-        const rect=node.getBoundingClientRect();
+        const rect=node.parentElement!.getBoundingClientRect();
         const scale=cam.z/1.065/height/bodies[0].size;
         const x=(pointer.clientX-rect.left-width/2)*scale+cam.x/bodies[0].size;
         const y=(height/2-pointer.clientY+rect.top)*scale+cam.y/bodies[0].size;
@@ -564,9 +598,15 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
         const focus=Math.max(0,1-Math.abs(i-progress));
         const context=1-.86*approach*(1-transit)*(1-focus);
         const opacity=context*nearFade*Math.exp(-.018*Math.max(0,dz-distance))*(i===0?1-smooth(approach):1);
-        const pixels=rad*.5*node.height;
+        const pixels=rad*.5*renderHeight;
         const ring=i!==0 && pixels>=4;
         if(opacity<.001||Math.abs(x)>1+rad*(ring?2:2.25)/aspect || Math.abs(y)>1+rad*(ring?1.4:2.25))continue;
+        if(i!==0){
+          const restPixels=rad*.5*node.height;
+          const detail=smooth(Math.max(0,Math.min(1,(restPixels-(i===6?60:34))/48)));
+          const light=smooth(Math.max(0,Math.min(1,(opacity-.15)/.4)));
+          gl!.uniform1f(fineGrains,detail*light*smooth(grainMix));
+        }
         gl!.uniform2f(uniforms.center,x,y);gl!.uniform2f(uniforms.radius,rad/aspect,rad);
         gl!.uniform3fv(uniforms.tint,body.tint);gl!.uniform1f(uniforms.station,i);gl!.uniform1f(uniforms.pixels,pixels);gl!.uniform1f(uniforms.opacity,opacity);
         gl!.drawArrays(gl!.TRIANGLE_STRIP,0,4);

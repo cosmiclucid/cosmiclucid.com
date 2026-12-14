@@ -72,10 +72,12 @@ void main(){
       .0031*sin(uv.y*39.+uv.x*16.-time*.84) + .0010*crossSea);
     for(int i=0;i<6;i++) {
       vec4 wake = wakes[i];
-      if(wake.w <= 0.) continue;
+      if(wake.w <= 0.) break;
       vec2 delta = (uv - wake.xy) * vec2(1.777, 2.7);
       float dist = length(delta);
       float d = dist - wake.z*.103;
+      // Outside this band the Gaussian contributes less than 0.02% of a crest.
+      if(abs(d) > .075) continue;
       float falloff = exp(-d*d/.00064) * (1.-smoothstep(.1,2.6,wake.z)) * wake.w;
       float slope = sin(d*172.) * falloff;
       shift += vec2(delta.x,delta.y*.42) / max(.004,dist) * slope * .009;
@@ -124,8 +126,14 @@ export function createWaterSurface(canvas: HTMLCanvasElement, image: HTMLImageEl
       gl.uniform4f(rect,frame.left/width,frame.top/height,frame.w/width,frame.h/height);
       gl.uniform1f(eye,frame.eye);
       gl.uniform1f(foreground,frame.foreground/height); gl.uniform1f(time,now);
-      packed.fill(0);
-      wakes.forEach((v,i)=>packed.set([v.u,v.v,now-v.born,v.lensX === undefined ? v.strength : 0],i*4));
+      // Keep active ripples contiguous so an idle surface exits on the first slot.
+      let n=0;
+      for (const wake of wakes) {
+        if(wake.lensX!==undefined || wake.strength<=0)continue;
+        packed[n++]=wake.u; packed[n++]=wake.v;
+        packed[n++]=now-wake.born; packed[n++]=wake.strength;
+      }
+      packed.fill(0,n);
       gl.uniform4fv(impulses,packed); gl.drawArrays(gl.TRIANGLES,0,3);
       return true;
     },

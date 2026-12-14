@@ -13,6 +13,8 @@ type HeaderProps = {
   onFxPreferenceChange: (preference: FxPreference) => void;
   intensity: number;
   onIntensityChange: (intensity: number) => void;
+  automatic: boolean;
+  onAutomaticChange: (value: boolean) => void;
 };
 
 export function Header({
@@ -20,6 +22,8 @@ export function Header({
   onFxPreferenceChange,
   intensity,
   onIntensityChange,
+  automatic,
+  onAutomaticChange,
 }: HeaderProps) {
   const header = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
@@ -82,7 +86,9 @@ export function Header({
             <rect x="2" y="5" width="20" height="14" rx="3"/><path d="m3 7 9 6 9-6"/>
           </svg><span>{action.contact}</span>
         </Link>
-        <WebsiteSettings fxPreference={fxPreference} onFxPreferenceChange={onFxPreferenceChange} intensity={intensity} onIntensityChange={onIntensityChange} />
+        <WebsiteSettings fxPreference={fxPreference} onFxPreferenceChange={onFxPreferenceChange}
+          intensity={intensity} onIntensityChange={onIntensityChange}
+          automatic={automatic} onAutomaticChange={onAutomaticChange} />
       </div>
     </motion.header>
   );

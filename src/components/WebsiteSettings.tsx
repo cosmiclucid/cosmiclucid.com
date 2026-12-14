@@ -2,15 +2,25 @@ import { liveRoomEnabled } from '../hooks/watchPresence';
 import {Account} from './Account';
 import { playAccent } from './experienceSound';
 import { LucidDial } from './LucidDial';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Globe2, Sparkles, Check, Volume2 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useSoundPreferences, setSoundPreferences } from './experienceSound';
 import { LANGUAGES, useLanguage, translate } from '../i18n/LanguageProvider';
 import type { FxPreference } from '../hooks/useFxPreference';
+import { getFxQuality, subscribeFxQuality } from '../hooks/fxQuality';
 import './WebsiteSettings.css';
-type Props={fxPreference:FxPreference;onFxPreferenceChange:(value:FxPreference)=>void;intensity:number;onIntensityChange:(value:number)=>void};
-export function WebsiteSettings({fxPreference,onFxPreferenceChange,intensity,onIntensityChange}:Props){
+type Props = {
+  fxPreference: FxPreference;
+  onFxPreferenceChange: (value: FxPreference) => void;
+  intensity: number;
+  onIntensityChange: (value: number) => void;
+  automatic: boolean;
+  onAutomaticChange: (value: boolean) => void;
+};
+const qualityLabels = {high:'High', balanced:'Balanced', low:'Light'};
+export function WebsiteSettings({fxPreference,onFxPreferenceChange,intensity,onIntensityChange,automatic,onAutomaticChange}:Props){
+  const quality = useSyncExternalStore(subscribeFxQuality, getFxQuality);
   const {language,setLanguage}=useLanguage();const t=(source:string)=>translate(source,language);
   const menu=useRef<HTMLDetailsElement>(null),trigger=useRef<HTMLElement>(null);const [burst,setBurst]=useState(0);
   const sound = useSoundPreferences();
@@ -48,6 +58,13 @@ export function WebsiteSettings({fxPreference,onFxPreferenceChange,intensity,onI
       <label className="site-settings__slider-label" htmlFor="fx-intensity"><span>{t('Intensity')}</span><output htmlFor="fx-intensity">{enabled?intensity:0}%</output></label>
       <input id="fx-intensity" className="site-settings__slider" type="range" min="0" max="100" step="5" value={enabled?intensity:0} aria-valuetext={`${enabled?intensity:0}%`} onChange={event=>{const value=Number(event.target.value);onIntensityChange(value);onFxPreferenceChange(value===0?'off':'on');setBurst(v=>v+1);}}/>
       <div className="site-settings__slider-ends"><span>{t('Subtle')}</span><span>{t('Cosmic')}</span></div>
+      <div className="site-settings__effects-row site-settings__adaptive">
+        <span id="fx-auto-label">{t('Adaptive quality')}</span>
+        {enabled && automatic && <span id="fx-quality">{t(qualityLabels[quality])}</span>}
+        <button type="button" className="site-settings__switch" role="switch" aria-checked={automatic}
+          aria-labelledby="fx-auto-label" aria-describedby={enabled && automatic ? 'fx-quality' : undefined}
+          disabled={!enabled} onClick={() => onAutomaticChange(!automatic)}><span/></button>
+      </div>
       <div className="site-settings__divider"/>
       <div className="site-settings__effects-row">
         <span className="site-settings__section-label"><Volume2 size={15} aria-hidden="true"/>{t('Sound')}</span>

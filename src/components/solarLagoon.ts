@@ -3,6 +3,7 @@ import { horizon, photoFrame, rippleY, sourceY, wakeLifetime, type Frame, type W
 
 type SceneOptions = {
   width: number; height: number; scroll: number; depth: number; time: number;
+  density: number; currentRows: number;
   landing: number; reading: number; bed: HTMLCanvasElement | null;
   globe: CanvasImageSource | null;
   orbit: HTMLCanvasElement | null; lagoon: HTMLImageElement | null;
@@ -15,6 +16,12 @@ const mix = (from: number, to: number, t: number) => from + (to - from) * t;
 export function ramp(a: number, b: number, n: number) {
   const t = Math.max(0, Math.min(1, (n - a) / (b - a)));
   return t * t * (3 - 2 * t);
+}
+
+// Fade a few seeds at the density boundary. All other particles keep their
+// trajectories and callers can stop as soon as the first seed is invisible.
+export function particleAlpha(index:number, count:number, density:number) {
+  return ramp(0, 6, density * (count + 5) - index);
 }
 
 function drawOrb(ctx: CanvasRenderingContext2D, texture: CanvasImageSource | null, x: number, y: number, radius: number) {
@@ -127,7 +134,7 @@ function fallbackWater(ctx:CanvasRenderingContext2D,scene:SceneOptions,frame:Fra
   const sky = ctx.createLinearGradient(0, frame.top - .78 * frame.h, 0, frame.top + .12 * frame.h);
   sky.addColorStop(0, '#2e5c91'); sky.addColorStop(.867, '#7a9ebf'); sky.addColorStop(1, 'rgba(122,158,191,0)');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, width, Math.max(0, frame.top + .12 * frame.h));
-  const strip=Math.max(3,Math.ceil(height/120));
+  const strip=Math.max(3,Math.ceil(height/Math.min(120,scene.currentRows)));
   const waterTop=Math.max(0,frame.top+horizon*frame.h);
   for (let py=waterTop;py<height;py+=strip) {
     const v = sourceY(frame, py), end = sourceY(frame, Math.min(height, py + strip));
@@ -197,7 +204,8 @@ function drawCurrent(ctx: CanvasRenderingContext2D, plate: HTMLImageElement | HT
   projectRow?: (screenY: number) => number) {
   const { height, time } = scene;
   const sourceW = plate.width, sourceH = plate.height;
-  const band = projectRow ? Math.max(3, Math.ceil(height / 140)) : Math.max(8, Math.ceil(height / 48));
+  const rows = projectRow ? scene.currentRows : Math.round(scene.currentRows * 48 / 140);
+  const band = Math.max(projectRow ? 3 : 8, Math.ceil(height / rows));
   const top = Math.max(0, y), bottom = Math.min(height, y + h);
   const phase = time * .82;
   const sampleY = (py: number) => {
@@ -281,13 +289,16 @@ function underwaterAtmosphere(ctx: CanvasRenderingContext2D, scene: SceneOptions
     drawCurrent(ctx, scene.bed, scene, (width - w) / 2, top, w, h, Math.min(3, width * .004));
     ctx.restore();
   }
-  for (const mote of motes) {
+  for (let i=0; i<motes.length; i++) {
+    const alpha=particleAlpha(i,motes.length,scene.density);
+    if(!alpha)break;
+    const mote=motes[i];
     const travel = mote.v - immersion * (.025 + .11 * mote.depth ** 2)
       - depth * (.65 + mote.depth * 2.5) - time * .004 * mote.depth;
     const y = ((travel % 1 + 1) % 1) * (height + 12) - 6;
     const x = width * mote.u + 5 * Math.sin(time * .28 + mote.v * 15);
     ctx.beginPath(); ctx.arc(x, y, .45 + mote.depth * 1.25, 0, tau);
-    ctx.fillStyle = 'rgba(207,252,242,' + (.09 + .42 * mote.depth ** 2) * (1 - .52 * depth) + ')'; ctx.fill();
+    ctx.fillStyle = 'rgba(207,252,242,' + alpha * (.09 + .42 * mote.depth ** 2) * (1 - .52 * depth) + ')'; ctx.fill();
   }
 }
 
@@ -386,6 +397,7 @@ export function drawLagoon(ctx: CanvasRenderingContext2D, scene: SceneOptions, f
     const rise = (m.v + time * .1 + depth * 2.3) % 1;
     const bx = x + (m.u > .5 ? 1 : -1) * r * (.35 + m.depth * .69) + Math.sin(rise * 7 + i) * r * .075;
     const by = y - r * (.30 + rise * 2.4);
+    if (by < -4 || by > height + 4) continue;
     ctx.globalAlpha = (1 - scene.reading) * Math.sin(rise * Math.PI) * (.63 - .33 * depth);
     ctx.beginPath(); ctx.arc(bx,by,.85 + 2.1 * m.depth,0,tau); ctx.strokeStyle='#c2f6f0'; ctx.lineWidth=.85; ctx.stroke();
   }

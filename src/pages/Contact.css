@@ -18,7 +18,7 @@
 }
 .contact-heading{grid-area:heading;align-self:center;hyphens:none}
 .contact-fields{grid-area:fields;min-width:0}
-.contact-sheet{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-areas:"heading portrait" "fields portrait";column-gap:4%;padding:clamp(22px,2.4vw,36px);border:1px solid #d5daff55;border-radius:32px;background:linear-gradient(130deg,#bcc9ff21,#0c1027ab 32%,#0b0c23ae 75%,#9f73ff26);backdrop-filter:blur(19px);box-shadow:inset 1px 1px 3px #bef6ff66,inset -2px -1px 5px #bf89ff55,0 24px 60px #0005}
+.contact-sheet{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-areas:"heading portrait" "fields portrait";column-gap:4%;padding:clamp(22px,2.4vw,36px);border:1px solid #d5daff55;border-radius:32px;background:linear-gradient(130deg,#bcc9ff21,#0c1027ab 32%,#0b0c23ae 75%,#9f73ff26);-webkit-backdrop-filter:blur(var(--glass-panel-blur,19px));backdrop-filter:blur(var(--glass-panel-blur,19px));box-shadow:inset 1px 1px 3px #bef6ff66,inset -2px -1px 5px #bf89ff55,0 24px 60px #0005}
 .contact-window{position:relative;width:min(100%,1150px);margin:auto;container-type:inline-size}
 .contact-intro{max-width:45ch;line-height:1.55;color:#d4d4de;margin:10px 0 18px;font-size:16px}
 .contact-direct a,.contact-calendar a,.contact-modes button {

@@ -28,10 +28,10 @@ export function Guide({children,className,hint}:{hint?:string;children:(open:boo
   const path = useLocation().pathname;
   const drag = useRef<{id:number; x:number; y:number; offsetX:number; offsetY:number; moved:boolean} | null>(null);
   const suppressClick = useRef(false);
-  const tap=useRef<{timer:number;x:number;y:number}>();
+  const tap=useRef<{timer:number;x:number;y:number}>(undefined);
   function clearTap(){clearTimeout(tap.current?.timer);tap.current=undefined;}
   useEffect(()=>()=>clearTap(),[path]);
-  const mockRequest=useRef<AbortController>();
+  const mockRequest=useRef<AbortController>(undefined);
   const attempts=useRef<number[]>([]);
   const [spokenLanguage,setSpokenLanguage]=useState<Language|undefined>(() => {
     try {return LANGUAGES.find(item=>item.id===localStorage.getItem('lucid-dictation-language'))?.id;} catch {return undefined;}

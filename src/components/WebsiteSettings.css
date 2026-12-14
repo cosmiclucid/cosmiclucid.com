@@ -9,6 +9,10 @@ html:not([lang=en]) .hero-headline{font-size:clamp(2rem,4.6vw,3.5rem)!important;
 .site-settings__heading {margin-bottom:5px;}
 .site-settings__hint {margin:0 0 17px;font:400 12px/1.5 system-ui;color:#b9adc9;}
 .site-settings__volume {margin-top:13px;}
+.site-settings__adaptive {gap:8px;margin-top:14px;font-size:12px;color:#e3ddf2;}
+.site-settings__adaptive .site-settings__switch {flex:none;}
+.site-settings__adaptive .site-settings__switch:disabled {opacity:.45;cursor:default;}
+#fx-quality {margin-left:auto;color:#b9daff;font-size:11px;text-align:right;}
 .site-settings__links {display:flex;flex-wrap:wrap;gap:7px 18px;margin-top:14px;padding-top:12px;border-top:1px solid #ffffff20;}
 .site-settings__links :is(a,button) {cursor:pointer;color:#e2d6f5;font-size:12px;text-underline-offset:3px;}
 @media(max-width:720px){.site-settings .site-settings__trigger{height:48px;width:48px;}.site-header .site-header__inner:has(.world-nav){gap:4px;}.site-settings__panel{top:62px;}}

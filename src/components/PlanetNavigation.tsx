@@ -414,7 +414,7 @@ export function ProductionPlanets({ intensity }: { intensity: number }) {
     }
     motion.frame = requestAnimationFrame(advance);
   }
-  const drag = useRef<{ x: number; y: number; id: number }>();
+  const drag = useRef<{ x: number; y: number; id: number }>(undefined);
   const moved = useRef(false);
   // The paths move with camera changes, never with the orbit clock.
   const paths = useMemo(() => studioTracks.map(track => {

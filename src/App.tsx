@@ -36,7 +36,7 @@ const CosmicBackground = lazy(async () => ({
 }));
 
 export default function App() {
-  const { preference, setPreference, intensity, setIntensity } = useFxPreference();
+  const { preference, setPreference, intensity, setIntensity, automatic, setAutomatic } = useFxPreference();
   const fxEnabled = preference === 'on';
   const effects = fxEnabled ? intensity / 100 : 0;
   const location = useLocation();
@@ -78,6 +78,8 @@ export default function App() {
           onFxPreferenceChange={setPreference}
           intensity={intensity}
           onIntensityChange={setIntensity}
+          automatic={automatic}
+          onAutomaticChange={setAutomatic}
         />
         <HudProvider>
         <main>

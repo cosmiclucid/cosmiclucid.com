@@ -49,7 +49,9 @@ export function createGoldDive(onSplash: () => void) {
     const advancing = previousProgress >= 0 && progress >= previousProgress;
     previousProgress = progress;
     if (progress < clipStart + .02) splashArmed = true;
-    if (progress > .8 && !film.hasAttribute('src')) {
+    // Keep the full approach for buffering, but avoid the video request on
+    // deep links to the lower cards. Leave a runway for reverse scrolling.
+    if (progress > .8 && progress < clipEnd + 1 && !film.hasAttribute('src')) {
       film.preload = 'auto';
       const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
       const ultraHD = ctx.canvas.width>2560 && !connection?.saveData &&
