@@ -529,3 +529,9 @@ body:has(.glass-journey[data-clear-pilot]) .louis-companion:not([data-placed],:f
   }
   .glass-journey { overflow-anchor:none; }
 }
+@media (pointer:coarse) {
+  .glass-journey .solar-stage {
+    height:100lvh;
+    margin-bottom:-100lvh;
+  }
+}

@@ -1,6 +1,6 @@
 import { getFxQuality } from '../hooks/fxQuality';
 import {createMarketingGlass, projectGlass} from './marketingGlass';
-import {drawLagoon, featherClouds, flightFrame, particleAlpha, prepareSeabed, ramp, softFocusPlate} from './solarLagoon';
+import {drawLagoon, featherClouds, impactScroll, flightFrame, particleAlpha, prepareSeabed, ramp, softFocusPlate} from './solarLagoon';
 import {createWaterSurface, maxWakes, sourceY, wakeLifetime, type Wake} from './lagoonWater';
 import {createGoldDive, diveHandoff, diveEnd, diveLaunch, diveScrollPerSecond, matchDiveSphere} from './goldDive';
 import {setOverviewHover, setLagoonSound, leaveLagoon, playStoneSplash} from './experienceSound';
@@ -78,7 +78,7 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
   for(const type of ['touchstart','keydown','pointerdown'])window.addEventListener(type,cancel,{signal,passive:true});
   diveButton.addEventListener('click',()=>{
     if(still){stops[0].scrollIntoView();return;}
-    guide(-host.getBoundingClientRect().top/art.clientHeight,performance.now());schedule();
+    guide(-host.getBoundingClientRect().top/intro.clientHeight,performance.now());schedule();
   },{signal});
   let pointer:PointerEvent|null=null, velocity=0, goldActive=false, lastInput=0;
   let previewStart:number|undefined;
@@ -182,8 +182,11 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
     if(!width||!height)return;
     const time=now/1000;
     const top=host.getBoundingClientRect().top;
-    let scroll=Math.max(0,-top/height);
-    const finish=(stops.at(-1)!.getBoundingClientRect().bottom-top)/height;
+    // The background covers the largest viewport. Use the same stable step
+    // as the content tracks even while Safari collapses its toolbars.
+    const step=intro.clientHeight || height;
+    let scroll=Math.max(0,-top/step);
+    const finish=(stops.at(-1)!.getBoundingClientRect().bottom-top)/step;
     if(!touch && !guided && !still && lastScroll>0 && lastScroll<diveLaunch && scroll>=diveLaunch && scroll<diveLaunch+.65){
       guide(scroll,now);
     }
@@ -192,7 +195,7 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
       const approach=Math.max(0,diveLaunch-from);
       const next=seconds<approach?from+seconds:dive.follow(Math.max(from,diveLaunch)+(seconds-approach)*diveScrollPerSecond);
       const goal=7.1;
-      window.scrollBy({top:(Math.min(goal,next)-scroll)*height,behavior:'instant'});
+      window.scrollBy({top:(Math.min(goal,next)-scroll)*step,behavior:'instant'});
       scroll=Math.min(goal,next);
       if(next>=goal)cancel();
     }
@@ -212,7 +215,14 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
       art.width=Math.round(width*ratio);art.height=Math.round(height*ratio);
     }
     ctx.setTransform(ratio,0,0,ratio,0,0);
-    const flight=matchDiveSphere(flightFrame(width,height,scroll),width,height,scroll);
+    const nativeDive=touch && !guided;
+    const base=flightFrame(width,height,scroll);
+    const flight=matchDiveSphere(base,width,height,scroll);
+    if(nativeDive){
+      const blend=ramp(5.85,diveEnd,scroll);
+      flight.y=base.y+(flight.y-base.y)*blend;
+      flight.radius=base.radius+(flight.radius-base.radius)*blend;
+    }
     const depth=ramp(6.6,finish-.7,scroll);
     const landing=ramp(finish-.32,finish+.32,scroll);
     host.toggleAttribute('data-finale',scroll>finish-.6);
@@ -244,12 +254,16 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
     }else stopGold();
     while(wakes.length&&time-wakes[0].born>wakeLifetime)wakes.shift();
     let painted=false;
-    if(still || !dive.opaque(scroll))drawLagoon(ctx,{width,height,time,scroll,depth,landing,reading:0,bed,ocean,softOcean,orbit,lagoon,lensBuffer,wakes,
+    if(nativeDive || still || !dive.opaque(scroll))drawLagoon(ctx,{width,height,time,scroll,depth,landing,reading:0,bed,ocean,softOcean,orbit,lagoon,lensBuffer,wakes,
       density,currentRows:budget.currentRows,
       globe:globe.dataset.ready?globe:null,
       paintWater:f=>painted=water?.paint(f,width,height,time,wakes,ratio)??false},flight);
     surface.toggleAttribute("data-ready",painted);
-    if(!still)dive.paint(ctx,width,height,scroll,guided);
+    if(!still && !nativeDive)dive.paint(ctx,width,height,scroll,guided);
+    else if(nativeDive){
+      dive.pause();
+      if(!still && lastScroll<impactScroll && scroll>=impactScroll)playStoneSplash();
+    }
     setLagoonSound(ramp(1.7,3.8,scroll)*(1-.8*depth),flight.lens,ramp(.5,3.8,scroll)*(1-flight.lens)*.3);
     last=time;lastScroll=scroll;
     if(!still && scroll>.2 && scroll<3.95){

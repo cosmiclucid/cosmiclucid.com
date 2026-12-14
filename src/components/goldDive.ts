@@ -131,6 +131,7 @@ export function createGoldDive(onSplash: () => void) {
   }
 
   return { paint,
+    pause(){if(!film.paused)film.pause();},
     follow(next:number){
       if(next<clipStart || film.paused || film.ended || film.error || film.seeking)return next;
       const actual=clipStart+film.currentTime*diveScrollPerSecond;

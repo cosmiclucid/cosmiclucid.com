@@ -310,7 +310,7 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
     const sizeBuffer=()=>{
       deviceDpr=window.devicePixelRatio || 1;
       const budget=renderBudget[quality];
-      const density=Math.min(deviceDpr,budget.maxDpr,1950/Math.max(width,height),Math.sqrt(budget.pixels/(width*height)));
+      const density=Math.min(deviceDpr,narrow && quality!=='low'?1.65:budget.maxDpr,1950/Math.max(width,height),Math.sqrt(budget.pixels/(width*height)));
       const w=Math.max(1,Math.round(width*density)),h=Math.max(1,Math.round(height*density));
       if(node.width!==w)node.width=w;
       if(node.height!==h)node.height=h;
@@ -330,8 +330,11 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
     const logos=node.closest('.web-tour')!.querySelector<HTMLElement>('.partner-orbit')!;
     let lastReveal=-1,lastWidth=0,uploaded:HTMLCanvasElement|null=null;
     const decals=gl.createTexture();
+    const anisotropy=gl.getExtension('EXT_texture_filter_anisotropic');
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D,decals);
+    if(anisotropy)gl.texParameterf(gl.TEXTURE_2D,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,
+      Math.min(4,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
@@ -482,7 +485,7 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
       slowFrames=travelling && movingFor>0 && dt>.022?Math.min(6,slowFrames+1):Math.max(0,slowFrames-1);
       movingFor=travelling?movingFor+Math.min(.035,dt):0;
       recovery=travelling?0:recovery+dt;
-      const nextResolution=!previous || still || recovery>1.2 ? 1 : slowFrames>=6 ? .8 :
+      const nextResolution=progress>5.85 && quality!=='low' ? 1 : !previous || still || recovery>1.2 ? 1 : slowFrames>=6 ? .8 :
         movingFor>.07 ? Math.min(resolution,renderBudget[quality].flight) : resolution;
       const changed=nextResolution!==resolution;
       resolution=nextResolution;

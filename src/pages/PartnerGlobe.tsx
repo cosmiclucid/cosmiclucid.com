@@ -6,7 +6,7 @@ const tau=Math.PI*2;
 // Longitude and latitude on the same sphere sampled by the planet shader.
 const sites=[[0,0],[-42,36],[42,36],[-112,0],[112,0],[-42,-36],[42,-36],[180,43],[180,-43],[180,0],[-111,32],[111,32]]
   .map(([lon,lat])=>({lon:lon*tau/360,lat:lat*tau/360}));
-const halfWidth=.48, halfHeight=.225;
+const halfWidth=.38, halfHeight=.178;
 const clampPitch=(p:number)=>Math.max(-Math.PI/2,Math.min(Math.PI/2,p));
 
 // Prepare small dark-mode decals once, before projecting them onto the globe.
@@ -38,8 +38,11 @@ function decalFor(image:HTMLImageElement){
 
 function paintMap(images:HTMLImageElement[],caption:string){
   const map=document.createElement('canvas');
-  map.width=2048;map.height=1024;
+  // Supersample the artwork independently of the planet's screen resolution.
+  map.width=matchMedia('(pointer:coarse)').matches ? 2048 : 4096;
+  map.height=map.width/2;
   const ctx=map.getContext('2d')!;
+  ctx.imageSmoothingQuality='high';
   const scale=map.width/tau;
   sites.forEach(({lon,lat},i)=>{
     const image=images[i-1];
@@ -58,13 +61,13 @@ function paintMap(images:HTMLImageElement[],caption:string){
       if(!i)ctx.setLineDash([12,9]);
       ctx.stroke();ctx.clip();
       if(!i){
-        ctx.fillStyle='#edffff';ctx.font='bold 43px system-ui';ctx.textAlign='center';
+        ctx.fillStyle='#edffff';ctx.font='bold '+Math.round(h*.28)+'px system-ui';ctx.textAlign='center';
         const [first,second]=caption.split('|');
-        ctx.fillText(first,0,-8,w-24);ctx.fillText(second,0,44,w-24);
+        ctx.fillText(first,0,-h*.055,w-24);ctx.fillText(second,0,h*.29,w-24);
       }else{
         const zoom=/-Logo\.svg/.test(image.src)?1.11:/seven.png/.test(image.src)?3.4:/deuber.png/.test(image.src)?1.35:1;
-        const k=Math.min(w*.87/image.naturalWidth,h*.82/image.naturalHeight)*zoom;
-        const dx=image.naturalWidth*k*.92,dy=image.naturalHeight*k*.82;
+        const k=Math.min(w*.79/image.naturalWidth,h*.72/image.naturalHeight)*zoom;
+        const dx=image.naturalWidth*k,dy=image.naturalHeight*k;
         ctx.drawImage(decal,-dx/2,-dy/2,dx,dy);
       }
       ctx.restore();
