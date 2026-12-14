@@ -13,7 +13,7 @@ const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 async function loadLouis(loader,signal) {
   if(typeof DecompressionStream==='function'){
     try {
-      const response=await fetch(asset('LUCID-v12-web.bin'),{signal});
+      const response=await fetch(asset('LUCID-v12-lite.bin'),{signal});
       if(!response.ok)throw Error('Missing web rig');
       const decoded=response.body.pipeThrough(new DecompressionStream('gzip'));
       const bytes=await new Response(decoded).arrayBuffer();
@@ -395,7 +395,8 @@ class LouisFloat extends HTMLElement {
       if(covered) {
         // Kick off the shaders before uploading the morph textures. Yield to
         // the loader between the two heavy tasks, even on a cached visit.
-        renderer.compile(scene,camera);
+        if (renderer.compileAsync) await renderer.compileAsync(scene,camera);
+        else renderer.compile(scene,camera);
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
         if(disposed)return;
       }

@@ -5,6 +5,8 @@ const base = (import.meta.env.VITE_LUCID_API_BASE || '').trim();
 export const lucid = base ? new Lucid({base}) : undefined;
 export const demo = !lucid;
 export const origin = 'https://louislucid.com';
+export const fitnessOrigin = 'https://fitness.louislucid.com';
+export const inFitness = location.pathname === '/fitness-guide.html';
 export type Action = {label:string; path:string};
 export function safeActions(items: unknown): Action[] {
   if (!Array.isArray(items)) return [];
@@ -41,6 +43,7 @@ export function englishRequest(question:string) {
 }
 
 export function pageContext() {
+  if(inFitness) return {currentPage:fitnessOrigin+'/', section:'Lucid Fitness'};
   const page=location.pathname.replace(/\/$/,'') || '/';
   const section=worlds.find(w=>w.path===page)?.title ??
     (page==='/'?'LUCIDVERSE':englishNames(document.querySelector('main h1')?.textContent?.trim() || ''));

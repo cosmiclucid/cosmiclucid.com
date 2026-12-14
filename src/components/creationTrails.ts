@@ -8,7 +8,7 @@ export function drawCreationTrails(field:HTMLElement, globes:HTMLElement[], dura
   const ctx=canvas.getContext('2d');
   if(!ctx)return ()=>{};
   const box=field.getBoundingClientRect();
-  const density=Math.min(devicePixelRatio,2);
+  const density=Math.min(devicePixelRatio,1.5,Math.sqrt(1500000 / Math.max(1,box.width*box.height)));
   canvas.width=Math.round(box.width*density);
   canvas.height=Math.round(box.height*density);
   ctx.scale(density,density);
@@ -19,9 +19,11 @@ export function drawCreationTrails(field:HTMLElement, globes:HTMLElement[], dura
     points:[{x:box.width/2,y:box.height/2,time:started}],
     sparks:[] as Spark[], emitted:0
   }));
-  let frame=0;
+  let frame=0, last=0;
   function stop(){cancelAnimationFrame(frame);canvas.remove();}
   function draw(now:number){
+    if(last && now-last < 15){frame=requestAnimationFrame(draw);return;}
+    last=now;
     ctx!.clearRect(0,0,box.width,box.height);
     const age=Math.max(0,now-started);
     const flash=Math.max(0,1-age/290)**2;
@@ -34,8 +36,17 @@ export function drawCreationTrails(field:HTMLElement, globes:HTMLElement[], dura
       while(points.length && now-points[0].time>170)points.shift();
       ctx!.strokeStyle=ctx!.fillStyle=track.color;
       ctx!.lineCap='round';
-      ctx!.shadowColor=track.color;
-      ctx!.shadowBlur=5+13*flash;
+      // One luminous stroke for the whole trail, then sharp tapered segments.
+      if(points.length>1){
+        ctx!.shadowColor=track.color;
+        ctx!.shadowBlur=6+10*flash;
+        ctx!.lineWidth=3+flash*3;
+        ctx!.globalAlpha=.32*Math.max(0,1-progress);
+        ctx!.beginPath();ctx!.moveTo(points[0].x,points[0].y);
+        for(let i=1;i<points.length;i++)ctx!.lineTo(points[i].x,points[i].y);
+        ctx!.stroke();
+        ctx!.shadowBlur=0;
+      }
       for(let i=1;i<points.length;i++){
         const a=points[i-1],b=points[i], strength=Math.max(0,1-(now-b.time)/170);
         ctx!.globalAlpha=strength*.85*Math.max(0,1-progress*.85);

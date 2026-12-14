@@ -32,7 +32,7 @@ class FitnessGalaxy extends HTMLElement {
     function run(now){
       frame=0;if(!active()||!draw)return;
       let elapsed=last?now-last:0;
-      if(last&&elapsed<(small?31:15)){frame=requestAnimationFrame(run);return}
+      if(last&&elapsed<(!small&&(inside||focused)?15:31)){frame=requestAnimationFrame(run);return}
       phase=(phase+Math.min(elapsed,100)/8000)%1;last=now;
       let k=1-Math.exp(-elapsed*.006);
       hover+=((inside||focused?1:0)-hover)*k;
@@ -67,6 +67,14 @@ class FitnessGalaxy extends HTMLElement {
       }else if(draw){
         if(!frame)frame=requestAnimationFrame(run)
       }else if(!busy)init();
+    }
+    // Prepare GPU resources while the film is playing. Do not animate behind it.
+    const uncover=()=>{paused=false;sync()};
+    if(document.querySelector('#studio-intro:not([data-ink-released])')){
+      paused=true;
+      on(window,'lucid-creation-impact',uncover);
+      on(window,'lucid-intro-end',uncover);
+      if(!calm() && mode==='auto')init();
     }
     this.play=()=>{requested=true;paused=false;sync()};
     this.pause=()=>{paused=true;sync()};

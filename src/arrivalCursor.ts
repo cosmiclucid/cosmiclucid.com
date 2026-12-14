@@ -23,8 +23,8 @@ class LoadingInk extends HTMLElement {
       const canvas = document.createElement('canvas');
       this.append(canvas);
       this.stop = engine.attachFluidInk(canvas, this, {
-        simulationResolution: 96, dyeResolution: 768, densityDissipation: 2.4,
-        velocityDissipation: 1.9, pressure: .12, pressureIterations: 18,
+        simulationResolution: 80, dyeResolution: innerWidth < 760 ? 384 : 512, densityDissipation: 2.4,
+        velocityDissipation: 1.9, pressure: .12, pressureIterations: 10, pixelRatioCap: 1.25, idleMs: 2600,
         curl: 12, splatForce: 4200, colorUpdateSpeed: 2.6,
         backgroundColor: { r: .02, g: .03, b: .08 },
       }, event);

@@ -154,7 +154,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
         }
       </style>
       <template id="arrival-template">
-        <div id="studio-intro"><lucid-loading-ink aria-hidden="true"></lucid-loading-ink><lucid-stardust class="arrival-logo" aria-hidden="true"><img src="/stardust/poster.webp" width="100%" alt=""></lucid-stardust><div class="arrival-status"><span>Loading LUCIDVERSE</span><div class="arrival-control"><div class="arrival-track" role="progressbar" aria-label="Loading Lucidverse" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><output aria-hidden="true">0%</output><button type="button" class="enter-lucidverse" hidden><span><small>enter the</small><br>LUCIDVERSE</span></button></div><p class="arrival-sound-tip">Turn on your sound for the full experience.</p></div><dialog class="arrival-cinema" aria-label="LUCIDVERSE intro"><canvas class="arrival-bleed" width="192" height="108" aria-hidden="true"></canvas><video playsinline preload="auto" aria-label="LUCIDVERSE intro film"></video><button class="arrival-skip" type="button" aria-label="Skip intro">Skip ↗</button></dialog></div>
+        <div id="studio-intro"><lucid-loading-ink aria-hidden="true"></lucid-loading-ink><lucid-stardust class="arrival-logo" aria-hidden="true"><img src="/stardust/poster.webp" width="100%" alt=""></lucid-stardust><div class="arrival-status"><span>Loading LUCIDVERSE</span><div class="arrival-control"><div class="arrival-track" role="progressbar" aria-label="Loading Lucidverse" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><output aria-hidden="true">0%</output><button type="button" class="enter-lucidverse" hidden><span><small>enter the</small><br>LUCIDVERSE</span></button></div><p class="arrival-sound-tip">Turn on your sound for the full experience.</p></div><dialog class="arrival-cinema" aria-label="LUCIDVERSE intro"><canvas class="arrival-bleed" width="96" height="54" aria-hidden="true"></canvas><video playsinline preload="auto" aria-label="LUCIDVERSE intro film"></video><button class="arrival-skip" type="button" aria-label="Skip intro">Skip ↗</button></dialog></div>
       </template>
       <script>
         function playStudioArrival() {
@@ -181,7 +181,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           let playing = false;
           const events = new AbortController();
           const listeners = {signal: events.signal};
-          const bleed=cinema.querySelector('.arrival-bleed').getContext('2d',{alpha:false,willReadFrequently:true});
+          const bleed=cinema.querySelector('.arrival-bleed').getContext('2d',{alpha:false});
           let previousSample=-1;
           function paintFilm(time){
             if(time>=impactSeconds){
@@ -193,17 +193,9 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
               const progress=Math.min(1,(time-impactSeconds)/(revealSeconds-impactSeconds));
               root.style.setProperty('--film-opacity',String(1-progress));
             }
-            if(bleed && time-previousSample>=1/18 && video.readyState>=2){
-              bleed.drawImage(video,0,0,192,108);
-              // Refract the red and blue channels in the low-resolution peripheral image.
-              const image=bleed.getImageData(0,0,192,108);
-              const pixels=image.data;
-              for(let y=0;y<108;y++){
-                const row=y*192*4;
-                for(let x=0;x<190;x++) pixels[row+x*4]=pixels[row+(x+2)*4];
-                for(let x=191;x>=2;x--) pixels[row+x*4+2]=pixels[row+(x-2)*4+2];
-              }
-              bleed.putImageData(image,0,0);
+            // The blurred outer edge can stay entirely on the graphics pipeline.
+            if(bleed && time-previousSample>=1/12 && video.readyState>=2){
+              bleed.drawImage(video,0,0,bleed.canvas.width,bleed.canvas.height);
               previousSample=time;
             }
           }
@@ -247,9 +239,16 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           video.addEventListener('error',()=>{if(playing) finished?dispose():finish();},listeners);
           const compactFilm = matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 600px)').matches || navigator.connection?.saveData;
           const constrained = navigator.connection?.saveData || ['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType);
-          const ultraHD = Math.min(innerWidth,innerHeight*16/9)>=3000 && !constrained;
-          const edition = compactFilm || constrained ? 'mobile' : ultraHD ? 'final' : 'hd';
+          const edition = compactFilm || constrained ? 'mobile' : 'hd';
           video.src = '/lucidverse/lucidverse-intro-'+edition+'.mp4?v=upscaled1';
+          if (!constrained && typeof DecompressionStream === 'function') {
+            const rig = document.createElement('link');
+            rig.rel = 'preload';
+            rig.as = 'fetch';
+            rig.crossOrigin = 'anonymous';
+            rig.href = '/louis/LUCID-v12-lite.bin';
+            document.head.append(rig);
+          }
           const enter = intro.querySelector('.enter-lucidverse');
           const status = intro.querySelector('.arrival-status');
           const track = status.querySelector('.arrival-track');
@@ -271,8 +270,10 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             const playable = video.readyState >= 3 || video.error || constrained ||
               (video.readyState >= 1 && video.networkState === video.NETWORK_IDLE);
             const surfaces = document.querySelectorAll('.lv-scene canvas[data-surface]');
-            return root.hasAttribute('data-intro-audio-ready') && intro.hasAttribute('data-routes-ready')
-              && playable && ['ready','fallback'].includes(actor?.dataset.state)
+            // The rig can finish streaming during the twelve-second film.
+            const rigReady = ['ready','fallback'].includes(actor?.dataset.state) || now-started >= 4300;
+            return root.hasAttribute('data-intro-audio-ready')
+              && playable && rigReady
               && surfaces.length && Array.from(surfaces).every(surface=>surface.dataset.ready || surface.dataset.fallback);
           }
           function loadFrame(now) {
@@ -365,7 +366,10 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
         import('/src/main.tsx');
         // The page can start while Three.js and the character loader arrive.
-        import('/src/character/louis-float.js');
+        // Let the first logo frame paint before setting up the actor's WebGL context.
+        if (document.querySelector('#studio-intro')) {
+          requestAnimationFrame(() => requestAnimationFrame(() => import('/src/character/louis-float.js')));
+        } else import('/src/character/louis-float.js');
       </script>
 </body>
   </html>

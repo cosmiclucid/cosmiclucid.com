@@ -42,7 +42,7 @@ jobs:
       - name: Verify build output
         run: |
           set -eu
-          for file in index.html production.html portfolio/audio.html live-room/index.html amnesia-art/index.html louis/LUCID-v12-web.bin lucidverse/audio/preview-meditation.m4a; do
+          for file in index.html fitness-guide.html production.html portfolio/audio.html live-room/index.html amnesia-art/index.html louis/LUCID-v12-lite.bin lucidverse/audio/preview-meditation.m4a; do
             test -s "build/$file"
           done
           test -z "$(find build -type l -print -quit)"

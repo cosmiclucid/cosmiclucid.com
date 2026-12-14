@@ -54,7 +54,7 @@ export function Lucidverse({ intensity }: { intensity: number }) {
   // while Stardust or the opening film covers the overview.
   const [covered,setCovered]=useState(()=>!!document.querySelector('#studio-intro:not([data-ink-released])'));
   useEffect(() => {
-    if (still || covered) return;
+    if (still) return;
     // Load the standalone public module as-is, including on the Vite dev server.
     // Its custom element upgrades the linked poster when ready.
     if (customElements.get('lucid-fitness') || document.querySelector('script[data-fitness-galaxy]')) return;
@@ -63,7 +63,12 @@ export function Lucidverse({ intensity }: { intensity: number }) {
     script.src = '/fitness-galaxy/lucid-fitness.js';
     script.dataset.fitnessGalaxy = '';
     script.onerror = () => script.remove();
-    document.head.append(script);
+    const install=()=>document.head.append(script);
+    if (!covered) install();
+    else {
+      window.addEventListener('lucid-enter',install,{once:true});
+      return ()=>window.removeEventListener('lucid-enter',install);
+    }
   }, [still, covered]);
   useLayoutEffect(()=>{
     const cover=()=>setCovered(true);
@@ -312,30 +317,13 @@ export function Lucidverse({ intensity }: { intensity: number }) {
       window.removeEventListener('keydown', skipOnEscape);
     };
   }, []);
-  useEffect(() => {
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-    const intro = document.querySelector('#studio-intro');
-    if (connection?.saveData || ['slow-2g','2g','3g'].includes(connection?.effectiveType ?? '')) {
-      intro?.setAttribute('data-routes-ready','');
-      return;
-    }
-    if (intro) {
-      let cancelled = false;
-      // Prioritize the character, film and visible surfaces. Stage route imports
-      // in pairs instead of competing with dozens of gallery image decodes.
-      void (async () => {
-        for (let i=0; i<worlds.length; i+=2) {
-          await new Promise(resolve=>setTimeout(resolve,200));
-          if (cancelled) return;
-          await Promise.allSettled(worlds.slice(i,i+2).map(prepareWorld));
-        }
-        if (!cancelled) intro.setAttribute('data-routes-ready','');
-      })();
-      return () => { cancelled = true; };
-    }
-    // Warm gallery artwork on focus, hover or flight so entering the overview
-    // doesn't decode all three collections alongside the planet animation.
-  }, []);
+  // Warm only the selected destination. A flight leaves time to load its artwork.
+  function warmDestination(world: World) {
+    if (covered || travelling.current) return;
+    if (['photography','film','audio'].includes(world.id)) warmGallery(world.id);
+    else void prepareWorld(world).catch(() => {});
+  }
+
   useEffect(() => {
     if (still && travelling.current) skipFlight.current?.();
     if (still && !travelling.current) {
@@ -382,6 +370,12 @@ export function Lucidverse({ intensity }: { intensity: number }) {
     const photoFlight = ['photography', 'film', 'audio'].includes(world.id);
     const fitness = world.id === 'fitness';
     if (!fitness) warmGallery(world.id);
+    else {
+      const connection = document.createElement('link');
+      connection.rel = 'preconnect';
+      connection.href = new URL(world.path).origin;
+      document.head.append(connection);
+    }
     let routeReady = false, routeFailed = false;
     const routeLoad = fitness ? undefined : world.load();
     void routeLoad?.then(() => { routeReady = true; }, () => { routeFailed = true; });
@@ -423,7 +417,7 @@ export function Lucidverse({ intensity }: { intensity: number }) {
     const above = descending && dy > radius + (from.height * landingScale * .52 + 20) / zoomEnd;
     const landX = above ? dx : dx - side * (radius + (from.width * landingScale * .5 + 22) / zoomEnd);
     const landY = above ? dy - radius - (from.height * landingScale * .52 + 20) / zoomEnd : dy;
-    const duration = fitness ? 3060 : descending ? 3000 + gateMs : 3600;
+    const duration = descending || fitness ? 3000 + gateMs : 3600;
     type FlightStep=(seconds:number)=>{x:number;y:number}|null;
     const actor=character.querySelector<HTMLElement & {depart?:()=>boolean;startPlanetFlight?:(x:number,y:number,landX:number,landY:number)=>FlightStep|undefined}>('louis-float');
     const advanceFlight=actor?.startPlanetFlight?.(dx,dy,landX,landY);
@@ -447,7 +441,11 @@ export function Lucidverse({ intensity }: { intensity: number }) {
       skipFlight.current = null;
       if (skip) { gate?.abort();journey.dismiss(); }
       if (fitness || (photoFlight && routeFailed)) {
-        window.location.assign(world.path);
+        // A restored document would otherwise retain the end-of-flight camera and hidden pilot.
+        if (fitness) window.addEventListener('pageshow', event => {
+          if (event.persisted) window.location.reload();
+        }, {once:true});
+        window.location.assign(fitness && !skip ? world.path + '#lucid-arrival' : world.path);
         return;
       }
       if (photoFlight && !skip && surface) {
@@ -476,7 +474,7 @@ export function Lucidverse({ intensity }: { intensity: number }) {
         frame.current=requestAnimationFrame(fly);
         return;
       }
-      if(!fitness && !gate && elapsed>=duration-gateMs){
+      if(!gate && elapsed>=duration-gateMs){
         gate=new AbortController();
         actor?.depart?.();
         openPlanetGate(gate.signal);
@@ -551,7 +549,7 @@ export function Lucidverse({ intensity }: { intensity: number }) {
               } as CSSProperties}/>)}
             </span>}
           <Guide className="lv-pilot-trigger" hint={welcoming ? greeting : tip>=0 && !destination ? guideTips[tip] : undefined}>
-            {open => <LucidPilot hint={!open && !welcoming && tip>=0 && !destination} transmitting={arrival.phase==='teleport'} cursorLocked={open} still={Boolean(still)} />}
+            {open => <LucidPilot hint={!open && !welcoming && tip>=0 && !destination} transmitting={arrival.phase==='teleport'} cursorLocked={open} still={Boolean(still) || (!destination && (arrival.phase==='hidden' || arrival.phase==='charging'))} />}
           </Guide>
 
 
@@ -561,13 +559,13 @@ export function Lucidverse({ intensity }: { intensity: number }) {
         ))}
         {worlds.map(world => (
           <Link className="lv-destination" key={world.id} data-world={world.id} to={world.path} onClick={event => travel(event, world)}
-            onFocus={() => warmGallery(world.id)}
+            onFocus={() => warmDestination(world)}
             onPointerEnter={event => {
               if (event.pointerType === 'mouse' && !travelling.current) {
                 if (world.id !== 'websites') setOverviewHover(world.id);
                 if (world.id !== 'websites' && world.id !== 'production' && world.id !== 'marketing') playOrbitCue('pop');
               }
-              warmGallery(world.id);
+              warmDestination(world);
             }}
             onPointerLeave={() => setOverviewHover()}
             onPointerCancel={() => setOverviewHover()}

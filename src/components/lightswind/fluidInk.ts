@@ -5,6 +5,8 @@ interface ColorRGB {
 }
 
 export interface FluidOptions {
+  pixelRatioCap?: number;
+  idleMs?: number;
   simulationResolution?: number;
   dyeResolution?: number;
   captureResolution?: number;
@@ -81,6 +83,8 @@ function toneBurstColor(color: ColorRGB) {
 }
 
 export function attachFluidInk(canvas: HTMLCanvasElement, input: HTMLElement | Window, {
+  pixelRatioCap = 2,
+  idleMs = 6000,
   simulationResolution = 128,
   dyeResolution = 1440,
   captureResolution = 512,
@@ -1023,7 +1027,7 @@ export function attachFluidInk(canvas: HTMLCanvasElement, input: HTMLElement | W
   }
 
   function scaleByPixelRatio(input: number, floorValue = true) {
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, pixelRatioCap);
     const value = input * pixelRatio;
     return floorValue ? Math.floor(value) : value;
   }
@@ -1046,7 +1050,7 @@ export function attachFluidInk(canvas: HTMLCanvasElement, input: HTMLElement | W
       return;
     }
     // Let the ink dissipate, then stop the simulation and its full-screen GPU passes.
-    if (now-lastInput > 6000) {
+    if (now-lastInput > idleMs) {
       rafId = null;
       renderingStarted = false;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);

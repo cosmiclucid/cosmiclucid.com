@@ -16,11 +16,13 @@ export function usePilotArrival(still:boolean, departing:boolean) {
     let timer:number;
     let pendingModel:AbortController|undefined;
     function spawn(){
+      if(settled.current)return;
       settled.current=true;
       window.dispatchEvent(new Event('lucid-pilot-spawn'));
       setPhase(still?'ready':'teleport');
     }
     async function buildUp(){
+      clearTimeout(timer);
       const signal=pendingModel!.signal;
       const fallbackStart=performance.now();
       const onset=await startTeleportSound(signal);
@@ -50,6 +52,11 @@ export function usePilotArrival(still:boolean, departing:boolean) {
         const options={once:true,signal:pendingModel.signal};
         actor.addEventListener('louis-ready',buildUp,options);
         actor.addEventListener('louis-error',buildUp,options);
+        // A slow connection must not keep the poster and chat hidden forever.
+        timer = window.setTimeout(() => {
+          pendingModel?.abort();
+          spawn();
+        }, 3200);
       },Math.max(0,spawnDelay-impactMs-elapsed));
     }
     if(departing){settled.current=true;setPhase('ready');}

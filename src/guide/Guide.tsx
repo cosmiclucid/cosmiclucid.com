@@ -4,7 +4,7 @@ import {createPortal} from 'react-dom';
 import {Link,useLocation} from 'react-router-dom';
 import {useVoiceInput} from './useVoiceInput';
 import {Mic, Send, Square, Volume2, VolumeX, X} from 'lucide-react';
-import {lucid,demo,demoAnswer,englishNames,englishRequest,replyLinks,pageContext,safeActions,type Action} from './client';
+import {lucid,demo,demoAnswer,englishNames,englishRequest,replyLinks,pageContext,safeActions,inFitness,type Action} from './client';
 import './guide.css';
 
 // Only interpret a complete request from the user, never generated text.
@@ -72,10 +72,12 @@ export function Guide({children,className,hint}:{hint?:string;children:(open:boo
     if(client) {
       setConnection('Connecting');
       const timeout=window.setTimeout(()=>probe.abort('timeout'),5000);
-      void fetch(client.base+'/health',{signal:probe.signal,cache:'no-store'}).then(r=>{
-        setConnection(r.ok?'Online':'Offline');
-        if(!r.ok)fail(asleep);
-        else if(r.ok)fail(previous=>previous===asleep?'':previous);
+      void fetch(client.base+'/health',{signal:probe.signal,cache:'no-store'}).then(async r=>{
+        const ready = r.ok && r.headers.get('content-type')?.includes('application/json') && (await r.json())?.ok === true;
+        if (probe.signal.aborted) return;
+        setConnection(ready?'Online':'Offline');
+        if(!ready)fail(asleep);
+        else fail(previous=>previous===asleep?'':previous);
       }).catch(()=>{if(!probe.signal.aborted || probe.signal.reason==='timeout'){setConnection('Offline');fail(asleep);}})
         .finally(()=>{clearTimeout(timeout);if (!probe.signal.aborted || probe.signal.reason==='timeout') status(previous=>previous==='verbindet …'?'bereit':previous);});
     }
@@ -260,7 +262,7 @@ export function Guide({children,className,hint}:{hint?:string;children:(open:boo
       {(answer||busy||error||actions.length>0) && <div ref={bubble} lang="en" translate="no" className="lucid-guide-answer"><div className="lucid-guide-answer-scroll">
         <p aria-live="polite" aria-busy={busy}>{reply || (busy?'LUCID is thinking …':'')}</p>
         {error && <p role="alert">{t(error)}</p>}
-        {replyLinks(reply,actions).map(a=><Link key={a.path+a.label} to={a.path} onClick={close}>{a.label} ↗</Link>)}
+        {replyLinks(reply,actions).map(a=><Link key={a.path+a.label} to={a.path} target={inFitness?'_top':undefined} onClick={close}>{a.label} ↗</Link>)}
       </div></div>}
     </>,document.body)}</>;
 }

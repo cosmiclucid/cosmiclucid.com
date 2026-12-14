@@ -60,6 +60,12 @@ export default defineConfig({
     },
   },
   build: {
+    rollupOptions: {
+      input: {
+        index: path.resolve(__dirname, 'index.html'),
+        fitnessGuide: path.resolve(__dirname, 'fitness-guide.html'),
+      },
+    },
     copyPublicDir: false,
     target: 'esnext',
     outDir: 'build',

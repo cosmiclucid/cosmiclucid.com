@@ -261,14 +261,20 @@ export async function createGalaxy(canvas,{transparent=true,small=false,capture=
  if(!g)throw Error('WebGL2 unavailable');
  let objects=[];
  function keep(kind){let obj=g['create'+kind]();objects.push(()=>g['delete'+kind](obj));return obj}
- function program(vert,frag){
+ const parallel=g.getExtension('KHR_parallel_shader_compile');
+ async function program(vert,frag){
   const prog=keep('Program');
   for(const [k,s] of [[g.VERTEX_SHADER,vert],[g.FRAGMENT_SHADER,frag]]){
    const shader=g.createShader(k);g.shaderSource(shader,s);g.compileShader(shader);
-   if(!g.getShaderParameter(shader,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(shader));
    g.attachShader(prog,shader);g.deleteShader(shader);
   }
-  g.linkProgram(prog);if(!g.getProgramParameter(prog,g.LINK_STATUS))throw Error(g.getProgramInfoLog(prog));
+  g.linkProgram(prog);
+  // Only query link status once the driver has finished its background work.
+  do {
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    if(g.isContextLost())throw Error('Galaxy context lost');
+  } while(parallel&&!g.getProgramParameter(prog,parallel.COMPLETION_STATUS_KHR));
+  if(!g.getProgramParameter(prog,g.LINK_STATUS))throw Error(g.getProgramInfoLog(prog));
   const loc={};for(const k of ['time','focus','zoom','size','mouse','group','image','clear','noiseMap','logo'])loc[k]=g.getUniformLocation(prog,k);
   g.useProgram(prog);g.uniform1i(loc.noiseMap,0);g.uniform1i(loc.logo,1);g.uniform1i(loc.image,2);g.uniform1i(loc.clear,+transparent);
   return {prog,loc}
@@ -282,7 +288,7 @@ export async function createGalaxy(canvas,{transparent=true,small=false,capture=
    g.texParameteri(T,g.TEXTURE_MIN_FILTER,mip?g.LINEAR_MIPMAP_LINEAR:g.LINEAR);g.texParameteri(T,g.TEXTURE_MAG_FILTER,g.LINEAR);
    return tex;
  }
- const skyP=program(quad,sky),dustP=program(points,pointFrag),diskP=program(quad,disk),pass=program(quad,finish);
+ const [skyP,dustP,diskP,pass]=await Promise.all([program(quad,sky),program(points,pointFrag),program(quad,disk),program(quad,finish)]);
  const noise=new Uint8Array(512*512);for(let i=0;i<noise.length;i++)noise[i]=rnd()*256;
  texture(0,false,true);g.texImage2D(T,0,g.R8,512,512,0,g.RED,g.UNSIGNED_BYTE,noise);
  const art=document.createElement('canvas');art.width=art.height=1024;
@@ -291,8 +297,9 @@ export async function createGalaxy(canvas,{transparent=true,small=false,capture=
  texture(1,true);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,true);g.texImage2D(T,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,art);g.generateMipmap(T);
  const fb=keep('Framebuffer'),tex=texture(2,true);
  const hdr=g.getExtension('EXT_color_buffer_float')&&g.getExtension('EXT_float_blend');
- const counts=small?[25400,9800,1600]:[81000,24300,4100],pts=new Float32Array(7*counts.reduce((a,b)=>a+b));
+ const counts=small?[25400,9800,1600]:[48000,16500,3000],pts=new Float32Array(7*counts.reduce((a,b)=>a+b));
  for(let i=0;i<pts.length;i+=7){
+   if(i%(7*16000)===0)await new Promise(resolve=>requestAnimationFrame(resolve));
    if(i<counts[0]*7){
     let x,y;
     do{x=.22+.58*rnd();y=.11+.78*rnd()}while(data[4*(Math.floor(x*1024)+1024*Math.floor(y*1024))+3]<120);
