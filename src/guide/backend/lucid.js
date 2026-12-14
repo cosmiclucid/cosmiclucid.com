@@ -6,7 +6,30 @@ export class Lucid extends EventTarget {
  constructor({base='https://api.louislucid.com',voice}={}){super();this.base=base.replace(/\/$/,'');this.voice=voice===undefined?approvedVoiceAdapter({base:this.base,getSession:()=>this.session}):voice;this.muted=false;this.speechSupported=null;this.epoch=0;this.queue=[];this.pending='';this.session=null;this.playing=false;this.generating=false;this.onPageHide=()=>{void this.stop()};globalThis.addEventListener?.('pagehide',this.onPageHide);}
  emit(type,detail){this.dispatchEvent(new CustomEvent(type,{detail}))}
  state(){this.emit('state',this.playing?'speaking':(this.generating||(this.draining&&!this.voiceAbort?.signal.aborted&&!this.muted))?'thinking':'ready')}
- async init(){if(!this.session){let r=await fetch(this.base+'/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw Error('Sitzung konnte nicht erstellt werden');this.session=await r.json()}return this}
+ async init(){
+  if(this.session)return this;
+  if(!this.initializing){
+   this.initializing=(async()=>{
+    for(let attempt=0;attempt<2;attempt++){
+     const controller=new AbortController();
+     const timer=setTimeout(()=>controller.abort(),8000);
+     let response;
+     try{
+      response=await fetch(this.base+'/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:controller.signal});
+      if(!response.ok)throw Error('Sitzung konnte nicht erstellt werden');
+      const session=await response.json();
+      if(!session?.sessionId || !session.token)throw Error('Ungültige Sitzung');
+      this.session=session;
+      return this;
+     }catch(error){
+      if(attempt || (response && response.status<500))throw error;
+     }finally{clearTimeout(timer)}
+     await new Promise(resolve=>setTimeout(resolve,700));
+    }
+   })().finally(()=>{this.initializing=null});
+  }
+  return this.initializing;
+ }
  async stop(){
   this.epoch++;
   this.generating=false;

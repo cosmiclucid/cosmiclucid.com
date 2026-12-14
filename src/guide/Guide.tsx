@@ -95,15 +95,35 @@ export function Guide({children,className,hint:tip}:{hint?:string;children:(open
     const probe=new AbortController();
     if(client) {
       setConnection('Connecting');
-      const timeout=window.setTimeout(()=>probe.abort('timeout'),5000);
-      void fetch(client.base+'/health',{signal:probe.signal,cache:'no-store'}).then(async r=>{
-        const ready = r.ok && r.headers.get('content-type')?.includes('application/json') && (await r.json())?.ok === true;
-        if (probe.signal.aborted) return;
-        setConnection(ready?'Online':'Offline');
-        if(!ready)fail(asleep);
-        else fail(previous=>previous===asleep?'':previous);
-      }).catch(()=>{if(!probe.signal.aborted || probe.signal.reason==='timeout'){setConnection('Offline');fail(asleep);}})
-        .finally(()=>{clearTimeout(timeout);if (!probe.signal.aborted || probe.signal.reason==='timeout') status(previous=>previous==='verbindet …'?'bereit':previous);});
+      const version=serial.current;
+      const active=()=>!probe.signal.aborted && version===serial.current;
+      async function connect(){
+        if(!client)return;
+        if(!client.session)await client.init();
+        else {
+          for(let attempt=0;attempt<2;attempt++){
+            const timeout=new AbortController();
+            const cancel=()=>timeout.abort();
+            probe.signal.addEventListener('abort',cancel);
+            const timer=window.setTimeout(cancel,8000);
+            try {
+              const r=await fetch(client.base+'/health',{signal:timeout.signal,cache:'no-store'});
+              if(r.ok && (await r.json())?.ok===true)break;
+              throw Error('Health check failed');
+            }catch(error){
+              if(attempt || !active())throw error;
+            }finally{
+              clearTimeout(timer);
+              probe.signal.removeEventListener('abort',cancel);
+            }
+          }
+        }
+      }
+      void connect().then(()=>{
+        if(!active())return;
+        setConnection('Online');
+        fail(previous=>previous===asleep?'':previous);
+      }).catch(()=>{if(active()){setConnection('Offline');fail(asleep);}});
     }
     const handlers:Record<string,(e:CustomEvent)=>void>={
       text:e=>{setConnection('Online');if(typeof e.detail==='string')setAnswer(previous=>previous+e.detail);},
