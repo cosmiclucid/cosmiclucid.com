@@ -24,7 +24,8 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
   const {signal}=events;
   const diveButton=host.querySelector<HTMLButtonElement>('.dive-button')!;
   const stops=Array.from(host.querySelectorAll<HTMLElement>('.glass-stop'));
-  const glass=still?undefined:createMarketingGlass();
+  const touch=matchMedia('(pointer: coarse)').matches;
+  const glass=still || touch?undefined:createMarketingGlass();
   const cards=Array.from(host.querySelectorAll<HTMLElement>('.sky-pass>div,.marketing-bubble'));
   const copy=cards.map(card=>Array.from(card.querySelectorAll<HTMLElement>("small,h2,p")));
   const sky=cards.filter(card=>!card.classList.contains('marketing-bubble'));
@@ -130,7 +131,7 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
     intro.style.setProperty('--intro',String(1-ramp(.05,.52,scroll)));
     positions.forEach((t,index)=>{
       const z=-880*(1-ramp(-.26,.39,t))+70*ramp(.28,.65,t)+340*ramp(.65,1.25,t);
-      sky[index].style.transform='translateX(-50%) perspective(1000px) translateZ('+z.toFixed(2)+'px)';
+      sky[index].style.transform='translateX(-50%) perspective(1000px) translateZ('+(touch?Math.min(35,z):z).toFixed(2)+'px)';
       sky[index].style.opacity=String(ramp(-.23,.12,t)*(1-ramp(.86,1.22,t)));
     });
     // Measure the newly transformed cards in one pass before writing copy styles.
@@ -183,8 +184,8 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
     const top=host.getBoundingClientRect().top;
     let scroll=Math.max(0,-top/height);
     const finish=(stops.at(-1)!.getBoundingClientRect().bottom-top)/height;
-    if(!guided && !still && lastScroll>0 && lastScroll<diveLaunch && scroll>=diveLaunch && scroll<diveLaunch+.65){
-      guide(diveLaunch,now);
+    if(!touch && !guided && !still && lastScroll>0 && lastScroll<diveLaunch && scroll>=diveLaunch && scroll<diveLaunch+.65){
+      guide(scroll,now);
     }
     if(guided){
       const seconds=(now-start)/1000;
@@ -199,7 +200,8 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
     speed+=(Math.min(1,Math.abs(scroll-lastScroll)/dt*.7)-speed)*(1-Math.exp(-dt*8));
     // Hysteresis keeps the lens from toggling with individual wheel events.
     moving=speed>(moving ? .18 : .5);
-    const budget=budgets[light?'low':getFxQuality()];
+    const quality=getFxQuality();
+    const budget=budgets[light?'low':touch && quality==='high'?'balanced':quality];
     const target=light ? .5 : budget.particles;
     density=last ? density+(target-density)*(1-Math.exp(-dt*4)) : target;
     // Only the stable quality tier can resize the full-screen buffers. Copy,

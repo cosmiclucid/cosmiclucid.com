@@ -202,6 +202,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           function dispose(){
             events.abort();
             video.pause();
+            if (filmURL) URL.revokeObjectURL(filmURL);
             video.removeAttribute('src');
             video.load();
             intro.remove();
@@ -240,7 +241,17 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           const compactFilm = matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 600px)').matches || navigator.connection?.saveData;
           const constrained = navigator.connection?.saveData || ['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType);
           const edition = compactFilm || constrained ? 'mobile' : 'hd';
-          video.src = '/lucidverse/lucidverse-intro-'+edition+'.mp4?v=upscaled1';
+          const film = '/lucidverse/lucidverse-intro-'+edition+'.mp4?v=upscaled1';
+          let filmURL;
+          // Mobile browsers may defer a media element's download until play().
+          fetch(film,{signal:events.signal}).then(response=>{
+            if (!response.ok) throw Error('Intro unavailable');
+            return response.blob();
+          }).then(blob=>{
+            if (finished) return;
+            filmURL = URL.createObjectURL(blob);
+            video.src = filmURL;
+          }).catch(()=>{ if (!finished) video.src = film; });
           if (!constrained && typeof DecompressionStream === 'function') {
             const rig = document.createElement('link');
             rig.rel = 'preload';
@@ -258,24 +269,29 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           const started = performance.now();
           // Allow the brand entrance and initial GPU setup to run before counting.
           const countFrom = started + (reduced ? 0 : 1000);
-          const fallbackAt = started + 12000;
+          const fallbackAt = started + 35000;
           let progress = 0, percent = 0, last = countFrom, completeAt = 0;
-          let rate = 1, loaded = false, nextCheck = 0;
+          let loaded = false, nextCheck = 0;
+          let target = 0;
           function ready(now) {
-            // The navigation and overview must actually exist. Images and the
-            // pilot have posters if WebGL or the network can't keep up.
-            if (!document.querySelector('.lv-scene') || !document.querySelector('.lucid-hud summary')) return false;
-            if (now >= fallbackAt) return true;
-            const actor = document.querySelector('.lv-pilot louis-float');
-            const playable = video.readyState >= 3 || video.error || constrained ||
-              (video.readyState >= 1 && video.networkState === video.NETWORK_IDLE);
-            const surfaces = document.querySelectorAll('.lv-scene canvas[data-surface]');
-            // The rig can finish streaming during the twelve-second film.
-            const rigReady = ['ready','fallback'].includes(actor?.dataset.state) || now-started >= 4300;
-            return root.hasAttribute('data-intro-audio-ready')
-              && (constrained || intro.hasAttribute('data-welcome-ready') || now-started >= 4300)
-              && playable && rigReady
-              && surfaces.length && Array.from(surfaces).every(surface=>surface.dataset.ready || surface.dataset.fallback);
+            const scene = document.querySelector('.lv-scene');
+            const shell = scene && document.querySelector('.lucid-hud summary');
+            const actor = scene?.querySelector('.lv-pilot louis-float');
+            const rig = ['ready','fallback'].includes(actor?.dataset.state);
+            const surfaces = Array.from(scene?.querySelectorAll('canvas[data-surface]') || []);
+            const painted = surfaces.filter(c=>c.dataset.ready || c.dataset.fallback).length;
+            const planets = painted / (surfaces.length || 1);
+            const playable = !!video.error || video.readyState >= 3 ||
+              (filmURL && now-started >= 5000);
+            const audio = root.hasAttribute('data-intro-audio-ready') &&
+              (constrained || intro.hasAttribute('data-welcome-ready') || now-started >= 6000);
+            const galaxy = scene?.querySelector('lucid-fitness');
+            const galaxyReady = !galaxy || galaxy.hasAttribute('data-prepared') || reduced ||
+              navigator.connection?.saveData || now-started >= 9000;
+            const done = shell && ((rig && planets===1 && playable && audio && galaxyReady) || now>=fallbackAt);
+            target = done ? 100 : Math.min(99, (shell?15:0) + 30*planets +
+              (rig?30:0) + (playable?15:0) + (audio?5:0) + (galaxyReady?5:0));
+            return !!done;
           }
           function loadFrame(now) {
             if (finished || location.pathname !== '/') return finish();
@@ -292,19 +308,15 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
                 return;
               }
             } else {
-              // 4.8 seconds minimum. Never catch up by skipping a displayed integer.
+              // Never catch up by skipping a displayed integer.
               // Ease into the remaining work instead of stopping at a fixed milestone.
               const dt = Math.max(0,Math.min(48,now-last));
               if (!loaded && now >= nextCheck) {
                 loaded = ready(now);
                 nextCheck = now + 100;
               }
-              // If large assets are still arriving, spread the remaining steps
-              // over the loading window. Accelerate gently once they're ready.
-              const waiting = progress>=42 && !loaded;
-              const targetRate = waiting ? Math.min(1,(99-progress)*48/Math.max(100,fallbackAt-now)) : 1;
-              rate += (targetRate-rate)*(1-Math.exp(-dt/180));
-              progress = Math.min(waiting ? 99 : 100,progress + dt*rate/48);
+              // Smooth measured milestones without running ahead of the assets.
+              progress = Math.max(progress, Math.min(target,progress + dt/32));
               fill.style.transform = 'scaleX('+(progress/100)+')';
               if (Math.floor(progress) > percent) {
                 percent++;

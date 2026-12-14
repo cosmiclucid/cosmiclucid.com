@@ -2,6 +2,7 @@
 const src = file => new URL(file,import.meta.url).href;
 class FitnessGalaxy extends HTMLElement {
   connectedCallback(){
+    const thisElement=this;
     if(this.detach)return;
     const root=this.shadowRoot||this.attachShadow({mode:'open'});
     root.innerHTML=`<style>
@@ -54,7 +55,7 @@ class FitnessGalaxy extends HTMLElement {
         const d=await createGalaxy(canvas,{small});
         if(stopped||mode==='video'){d.dispose();return}
         draw=d;busy=false;sync()
-      }catch(e){fallback()}
+      }catch(e){fallback()}finally{if(!stopped)thisElement.dataset.prepared="true"}
     }
     function sync(){
       if(stopped)return;

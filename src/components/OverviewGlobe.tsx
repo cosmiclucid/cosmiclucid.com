@@ -14,12 +14,7 @@ export function useFitnessGalaxy(still: boolean, covered = false) {
     script.src = '/fitness-galaxy/lucid-fitness.js';
     script.dataset.fitnessGalaxy = '';
     script.onerror = () => script.remove();
-    const install=()=>document.head.append(script);
-    if (!covered) install();
-    else {
-      window.addEventListener('lucid-enter',install,{once:true});
-      return ()=>window.removeEventListener('lucid-enter',install);
-    }
+    document.head.append(script);
   }, [still, covered]);
 }
 

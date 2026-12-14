@@ -519,3 +519,13 @@ body:has(.glass-journey[data-clear-pilot]) .louis-companion:not([data-placed],:f
     translate:0 calc((1 - var(--copy-progress,1))*8px);
   }
 }
+
+@media (pointer:coarse) {
+  .glass-journey .sky-pass>div {
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+    background-color:#061c3333;
+    width:min(86vw,42rem);
+  }
+  .glass-journey { overflow-anchor:none; }
+}
