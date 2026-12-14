@@ -70,9 +70,9 @@
 .studio-system h1 small {display:block;margin-bottom:.65em;font-size:.42em;letter-spacing:.2em;color:#e8c994}
 .studio-stage {position:absolute;inset:30% 0 18%;touch-action:none;user-select:none;cursor:grab}
 .studio-stage:active {cursor:grabbing}
-.louis-companion[data-section="system"]:not([data-placed]){right:max(4vw,env(safe-area-inset-right));bottom:max(4dvh,env(safe-area-inset-bottom));--companion-height:clamp(94px,17dvh,190px)}
+.louis-companion[data-section="system"]:not([data-placed]){right:max(26px,4vw,env(safe-area-inset-right));bottom:max(4svh,env(safe-area-inset-bottom));--companion-height:clamp(108px,22svh,225px)}
 @media(max-width:480px){
-  .louis-companion[data-section="system"]:not([data-placed]){--companion-height:clamp(90px,14dvh,113px)}
+  .louis-companion[data-section="system"]:not([data-placed]){--companion-height:clamp(105px,18svh,148px)}
   .studio-stage {inset-inline:5%}
   .studio-moon {font-size:clamp(10px,2.7vw,12px)}
 }

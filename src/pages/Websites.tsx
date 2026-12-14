@@ -1,4 +1,5 @@
 import Contact from './Contact';
+import { Footer } from '../components/Footer';
 import { OutfitReveal } from '../components/OutfitReveal';
 import {PartnerGlobe, type GlobeView} from './PartnerGlobe';
 import { StoryPanel } from './StoryPanel';
@@ -79,7 +80,7 @@ export default function Websites({intensity = 1}:{intensity?:number}) {
     const cards=Array.from(node.querySelectorAll<HTMLElement>('.web-copy,.partner-copy'));
     let offsets:number[]=[], finaleAt=0;
     let bounds:{top:number,bottom:number,left:number,right:number}[]=[];
-    let pilot:DOMRect|undefined, hud:DOMRect|undefined;
+    let pilot:DOMRect|undefined;
     // Measure document coordinates when the layout changes. The scroll event
     // only publishes the next camera target, before WebGL draws this frame.
     const paint=()=>{
@@ -88,12 +89,11 @@ export default function Websites({intensity = 1}:{intensity?:number}) {
       while(index<chapters.length-1 && scroll>=offsets[index+1])index++;
       const span=offsets[index+1]-offsets[index];
       const part=span>0?Math.max(0,(scroll-offsets[index])/span):0;
-      const overlaps=(box:DOMRect|undefined,above:number)=>box && bounds.some(card=>
+      const overlapsPilot=(box:DOMRect|undefined)=>box && bounds.some(card=>
         card.right+32>box.left && card.left-32<box.right &&
-        card.top < scroll+box.bottom+24 && card.bottom > scroll+box.top-above);
+        card.top < scroll+box.bottom+24 && card.bottom > scroll+box.top-90);
       node.toggleAttribute('data-finale',scroll>finaleAt);
-      node.toggleAttribute('data-clear-pilot',!!overlaps(pilot,90));
-      node.toggleAttribute('data-clear-hud',!!overlaps(hud,40));
+      node.toggleAttribute('data-clear-pilot',!!overlapsPilot(pilot));
       const next=index+part;
       if(next===progress.current && progressBar.current!.style.transform)return;
       if(Math.round(next)!==Math.round(progress.current))setActive(Math.round(next));
@@ -106,7 +106,6 @@ export default function Websites({intensity = 1}:{intensity?:number}) {
       offsets=chapters.map(el=>el.getBoundingClientRect().top+y);
       finaleAt=contact.current!.getBoundingClientRect().top+y-innerHeight*.72;
       pilot=document.querySelector('.louis-companion')?.getBoundingClientRect();
-      hud=document.querySelector('.lucid-hud')?.getBoundingClientRect();
       bounds=cards.map(card=>{
         const box=card.getBoundingClientRect();
         return {top:box.top+y,bottom:box.bottom+y,left:box.left,right:box.right};
@@ -140,7 +139,7 @@ export default function Websites({intensity = 1}:{intensity?:number}) {
     };
     measure();
     const observer=new ResizeObserver(measure);
-    [...chapters,...cards,...document.querySelectorAll('.louis-companion,.lucid-hud')].forEach(el=>observer.observe(el));
+    [...chapters,...cards,...document.querySelectorAll('.louis-companion')].forEach(el=>observer.observe(el));
     if (hasScrollEnd) document.addEventListener('scrollend',settle);
     window.addEventListener('scroll',scroll,{passive:true});
     window.addEventListener('resize',measure);
@@ -149,7 +148,7 @@ export default function Websites({intensity = 1}:{intensity?:number}) {
 
   useEffect(()=>{
     const root=page.current!;
-    if(!fx)return;
+    if(fx<=.5)return;
     let frame=0, energy=0, lastX=0,lastY=0,lastTime=0, previous=0;
     let title:HTMLElement|null=null;
     function stop(){
@@ -303,5 +302,6 @@ export default function Websites({intensity = 1}:{intensity?:number}) {
   </div>
   <div ref={contact} tabIndex={-1} id="web-contact" className="web-finale inline-contact">
     <div className="meet-contact-window"><Contact embedded intensity={intensity}/></div>
+    <Footer/>
   </div></>;
 }

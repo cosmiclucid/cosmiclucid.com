@@ -22,6 +22,8 @@ export function SolarJourney({ intensity }: { intensity: number }) {
   const { language } = useLanguage();
   const { prefersReducedMotion } = useClientEnv();
   const still = prefersReducedMotion || intensity <= 0;
+  const effects = useRef(intensity);
+  const planet = useRef<ReturnType<typeof attachPlanet> | null>(null);
   const text = marketingCopy[language];
   const faq=useRef<HTMLDialogElement>(null);
   const [faqOpen,setFaqOpen]=useState(false);
@@ -31,13 +33,19 @@ export function SolarJourney({ intensity }: { intensity: number }) {
   const links=meetCopy[language];
   const scrollLabel={en:'Scroll to explore',de:'Zum Erkunden scrollen',es:'Desplázate para explorar',ru:'Прокрутите вниз'}[language];
 
+  // Slider changes should not rebuild the lagoon, its shaders and the dive video.
+  useEffect(()=>{
+    effects.current=intensity;
+    planet.current?.update({intensity});
+  },[intensity]);
   useEffect(() => {
     const host = root.current!;
-    const planet = !still && globe.current ? attachPlanet(globe.current, 'marketing') : null;
-    planet?.update({ intensity });
-    const dispose=marketingFlight(host,globe.current!,still,intensity,planet?.setGoldTouch);
-    return ()=>{dispose();planet?.dispose();};
-  }, [still, intensity, language]);
+    const surface = !still && globe.current ? attachPlanet(globe.current, 'marketing') : null;
+    planet.current=surface;
+    surface?.update({ intensity:effects.current });
+    const dispose=marketingFlight(host,globe.current!,still,()=>effects.current,surface?.setGoldTouch);
+    return ()=>{dispose();surface?.dispose();planet.current=null;};
+  }, [still, language]);
 
   return <section ref={root} className="solar-journey glass-journey">
     <div className="solar-stage" aria-hidden="true">

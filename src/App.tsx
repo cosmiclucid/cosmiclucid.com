@@ -41,6 +41,7 @@ export default function App() {
   const effects = fxEnabled ? intensity / 100 : 0;
   const location = useLocation();
   const route = location.pathname.replace(/\/$/, '') || '/';
+  const immersiveTour = route === '/websites' || route === '/portfolio/marketing';
   const planetView = ['/', '/production', '/portfolio', '/portfolio/film', '/portfolio/audio', '/portfolio/photography'].includes(route);
   const { language } = useLanguage();
   useEffect(() => selectSiteTheme(location.pathname), [location.pathname]);
@@ -68,7 +69,7 @@ export default function App() {
       <LogoCursor intensity={effects} />
       <div className={planetView ? "planet-viewport" : "relative min-h-screen overflow-x-hidden"} style={{ isolation: 'isolate' }}>
         <Suspense fallback={null}>
-          {location.pathname !== '/' && !/^\/websites\/?$/.test(location.pathname) && <CosmicBackground pointerLight={effects} />}
+          {route !== '/' && !immersiveTour && <CosmicBackground pointerLight={effects} />}
         </Suspense>
 
         {/* Main content */}
@@ -120,7 +121,7 @@ export default function App() {
         </main>
         {location.pathname !== '/' && <LouisCompanion still={effects === 0} />}
         </HudProvider>
-        {!planetView && route !== '/portfolio/marketing' && <Footer />}
+        {!planetView && !immersiveTour && <Footer />}
         <CookieBanner />
       </div>
     </PlanetJourney>

@@ -1,8 +1,8 @@
 .louis-companion {
   position: fixed;
-  right: max(18px, 8vw, env(safe-area-inset-right));
-  bottom: max(78px, 13dvh, env(safe-area-inset-bottom));
-  --companion-height: min(32dvh, clamp(158px, 24vw, 260px));
+  right: max(28px, 6vw, env(safe-area-inset-right));
+  bottom: max(78px, 10svh, env(safe-area-inset-bottom));
+  --companion-height: min(37svh, clamp(180px, 28vw, 312px));
   height: min(68dvh, 105vw, calc(var(--companion-height) * var(--lucid-body-scale,1)));
   pointer-events: none;
   aspect-ratio: 2 / 3;
@@ -38,7 +38,7 @@
 }
 .louis-companion :focus-visible { outline: 2px solid #ccaeff; border-radius: 12px }
 @media (max-width: 640px) {
-  .louis-companion {right:max(5vw,env(safe-area-inset-right));bottom:max(15dvh,100px)}
+  .louis-companion {right:max(28px,5vw,env(safe-area-inset-right));bottom:max(15svh,100px,env(safe-area-inset-bottom))}
 }
 
 .pilot-contact {
@@ -63,7 +63,7 @@ body:has([data-diving]) .louis-companion .pilot-contact {visibility:hidden}
 @media(prefers-reduced-motion:reduce){.pilot-contact{animation:none}}
 @media(max-width:640px){
   .louis-companion[data-section="gallery"]:not([data-placed]){
-    bottom:max(22px,env(safe-area-inset-bottom));--companion-height:min(16dvh,136px)
+    bottom:max(22px,env(safe-area-inset-bottom));--companion-height:min(21svh,44vw,174px)
   }
 }
 

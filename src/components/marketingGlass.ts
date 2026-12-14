@@ -69,14 +69,16 @@ export function createMarketingGlass(){
   const crop=document.createElement('canvas');
   const source=crop.getContext('2d')!;
   return {
-    paint(ctx:CanvasRenderingContext2D,card:HTMLElement,stage:DOMRect,amount:number){
+    paint(ctx:CanvasRenderingContext2D,card:HTMLElement,box:DOMRect,stage:DOMRect,amount:number){
       if(gl.isContextLost())return;
-      const box=card.getBoundingClientRect();
       const x=box.left-stage.left,y=box.top-stage.top,w=box.width,h=box.height;
       const scale=ctx.getTransform().a;
       // Project the same buffers as the card grows, without resizing each frame.
-      const width=Math.min(1100,Math.ceil(card.offsetWidth*scale));
-      const height=Math.min(1100,Math.ceil(card.offsetHeight*scale));
+      const cssWidth=card.offsetWidth,cssHeight=card.offsetHeight;
+      const detail=Math.min(scale,768/Math.max(cssWidth,cssHeight));
+      const width=Math.ceil(cssWidth*detail);
+      const height=Math.ceil(cssHeight*detail);
+      if(width<1||height<1)return;
       if(output.width!==width||output.height!==height){
         output.width=crop.width=width;output.height=crop.height=height;
         gl.viewport(0,0,width,height);
@@ -91,8 +93,8 @@ export function createMarketingGlass(){
       const css=getComputedStyle(card);
       function corner(value:string){
         const [a,b=a]=value.split(' ');
-        return {x:parseFloat(a)*(a.endsWith('%')?w/100:w/card.offsetWidth),
-          y:parseFloat(b)*(b.endsWith('%')?h/100:h/card.offsetHeight)};
+        return {x:parseFloat(a)*(a.endsWith('%')?w/100:w/cssWidth),
+          y:parseFloat(b)*(b.endsWith('%')?h/100:h/cssHeight)};
       }
       ctx.save();
       ctx.beginPath();

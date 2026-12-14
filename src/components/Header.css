@@ -4,6 +4,12 @@
   -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px);
   mask-image:linear-gradient(to bottom,#000 20%,transparent);
 }
+/* Keep moving text and bright ring particles clear of the planet controls. */
+body:has(.glass-journey,.web-tour) .site-header::before {
+  bottom:-18px;
+  background:linear-gradient(#050610fa,#050610d9 62%,transparent);
+  mask-image:linear-gradient(#000 60%,transparent);
+}
 .site-header .site-header__inner {
   display:grid; grid-template-columns: minmax(44px,1fr) minmax(0,28rem) minmax(44px,1fr);
   align-items:center; gap:clamp(6px,2vw,28px); height:76px; padding:0 clamp(16px,4vw,70px);

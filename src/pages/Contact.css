@@ -46,7 +46,7 @@
 .contact-sheet .contact-field :is(input,textarea)::placeholder{color:#c3c4cd}
 .contact-space[data-arrival] .contact-window{animation:contact-open .7s ease-out both}
 @keyframes contact-open{from{opacity:0;transform:translateY(25px);filter:blur(8px)}}
-body:has(.contact-space):not(:has(.web-finale)) .louis-companion{right:1vw;bottom:6vh;--companion-height:125px}
+body:has(.contact-space[data-standalone]) .louis-companion{right:max(1vw,env(safe-area-inset-right));bottom:max(6svh,env(safe-area-inset-bottom));--companion-height:clamp(125px,21svh,180px)}
 @container (max-width:740px){
  .contact-sheet{grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);grid-template-areas:"heading portrait" "fields fields";padding:clamp(12px,4cqw,24px);column-gap:2%}
  .contact-portrait{min-height:clamp(160px,48cqw,315px)}

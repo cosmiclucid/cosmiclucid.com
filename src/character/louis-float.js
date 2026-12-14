@@ -245,7 +245,7 @@ class LouisFloat extends HTMLElement {
       };
     };
     let covered=!!this.closest('.lv-pilot') && !!document.querySelector('#studio-intro:not([data-ink-released])');
-    let checkVisibilityAt=0, concealed=false;
+    let checkVisibilityAt=0, concealed=false, lastSteer=-Infinity;
     const draw=time=>{
       frame=0;
       if(disposed||!model||!visible||document.hidden||covered)return;
@@ -267,8 +267,16 @@ class LouisFloat extends HTMLElement {
         return;
       }
       arrivalVeil=null;
-      const dt=previous?clamp((time-previous)/1000,0,.05):0;previous=time;
       const hint=this.hasAttribute('data-hint');
+      // Only the small corner guide idles at 30 Hz. Respond immediately
+      // to input and keep flight, speech and the button reveal at full rate.
+      if(companion&&!shore&&!flight&&!departure&&!dragging&&!pendingFlip&&!speaking&&!hint&&
+        !this.userPaused && time-lastSteer>350 && time-previous<32 &&
+        (motion.state==='Schweben'||motion.buttonReady)){
+        frame=requestAnimationFrame(draw);
+        return;
+      }
+      const dt=previous?clamp((time-previous)/1000,0,.05):0;previous=time;
       const quietHands=hint||speaking||this.hasAttribute('data-cursor-locked')||departure;
       let buttonStarted=false;
       if(energyLink){
@@ -359,6 +367,7 @@ class LouisFloat extends HTMLElement {
     const observer=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;previous=0;if(visible)wake();});observer.observe(this);
     const steer=ev=>{
       if(this.hasAttribute('data-cursor-locked')||this.userPaused||!visible||(ev.pointerType!=='mouse'||flight))return;
+      lastSteer=performance.now();
       const r=this.getBoundingClientRect();
       target.set(clamp((ev.clientX-r.left-r.width/2)*2/innerWidth,-1,1),clamp((r.top+r.height/2-ev.clientY)*2/innerHeight,-1,1));wake();
     };

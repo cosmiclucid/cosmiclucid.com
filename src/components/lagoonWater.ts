@@ -116,9 +116,8 @@ export function createWaterSurface(canvas: HTMLCanvasElement, image: HTMLImageEl
   const eye=location('eye');
   const packed=new Float32Array(maxWakes*4);
   return {
-    paint(frame:Frame,width:number,height:number,now:number,wakes:Wake[]) {
+    paint(frame:Frame,width:number,height:number,now:number,wakes:Wake[],ratio:number) {
       if (gl.isContextLost()) return false;
-      const ratio=Math.min(window.devicePixelRatio || 1,1.35);
       const w=Math.round(width*ratio), h=Math.round(height*ratio);
       if (canvas.width!==w || canvas.height!==h) { canvas.width=w; canvas.height=h; gl.viewport(0,0,w,h); }
       gl.uniform2f(resolution,w,h);

@@ -102,8 +102,12 @@ void main() {
     return;
   }
   float r = length(p);
-  // Skip transparent corners before shading and sampling the ring.
-  if(r>1.36 && pixels>=4. && abs(p.y)>1.14) discard;
+  // Outside the halo, only ring fragments can pass the alpha cutoff.
+  vec2 tilted=turn(.39*sin(station*1.6)+.06*sin(time*.24+station))*p;
+  float spread=.31+.055*sin(station);
+  if(station==6.){tilted=turn(.045)*p;spread=.253+.079*smoothstep(.72,1.52,abs(partnerView.y));}
+  float ringR=length(vec2(tilted.x,tilted.y/spread));
+  if(r>1.36 && pixels>=4. && ringR>=1.98) discard;
   float mask = 1.-smoothstep(1.-1./pixels,1.+1./pixels,r);
   float halo = .18 * exp(-max(0.,r-1.)*10.);
   vec3 col = tint*halo;
@@ -153,10 +157,6 @@ void main() {
     }
     col=mix(col,base,mask);alpha=mix(alpha,1.,mask);
   }
-  vec2 tilted=turn(.39*sin(station*1.6)+.06*sin(time*.24+station))*p;
-  float spread=.31+.055*sin(station);
-  if(station==6.){tilted=turn(.045)*p;spread=.253+.079*smoothstep(.72,1.52,abs(partnerView.y));}
-  float ringR=length(vec2(tilted.x,tilted.y/spread));
   float ringZ=-tilted.y*sqrt(1.-spread*spread)/spread;
   if((r>1. || ringZ>z) && ringR>1.04 && ringR<1.98){
     float angle=atan(tilted.y/spread,tilted.x);
@@ -269,7 +269,10 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
     for(const target of targets){target.style.left='0';target.style.top='0';}
     let previewTime=0;
     let hover=0, pointer:PointerEvent|null=null, localX=0, localY=0;
-    const trackSun=(event:PointerEvent)=>{if(motion.matches || effects.current<=0)dirty=true;pointer=event.pointerType==='touch'?null:event;};
+    const trackSun=(event:PointerEvent)=>{
+      if(oldProgress<1 && !motion.matches && effects.current>0)dirty=true;
+      pointer=event.pointerType==='touch'?null:event;
+    };
     const resetSun=()=>{previewTime=Infinity;pointer=null;setNeonSunHover(false)};
     document.addEventListener('pointermove',trackSun,{passive:true});
     document.addEventListener('pointerleave',resetSun);
@@ -279,7 +282,8 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
     let resolution=1,slowFrames=0,recovery=0;
     const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
     const sizeBuffer=()=>{
-      dpr=resolution*Math.min(window.devicePixelRatio || 1,1.35,1950/Math.max(width,height),Math.sqrt(1800000/(width*height)));
+      const light=effects.current<=.5;
+      dpr=resolution*Math.min(window.devicePixelRatio || 1,light?1:1.35,1950/Math.max(width,height),Math.sqrt((light?1050000:1800000)/(width*height)));
       const w=Math.round(width*dpr),h=Math.round(height*dpr);
       if(node.width!==w)node.width=w;
       if(node.height!==h)node.height=h;
@@ -436,13 +440,17 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
         view.shownPitch=ease(view.shownPitch,view.pitch);
         dirty=true;
       }
-      if(!dirty && progress===oldProgress && fx===oldIntensity && (motion.matches||fx<=0||now-previous<15))return;
+      if(!dirty && progress===oldProgress && fx===oldIntensity){
+        const interacting=grip || Math.abs(spin)>.01 || hover>.001 || previewTime<1.65 || active;
+        if(still || now-previous<(interacting?15:32))return;
+      }
+      if(oldIntensity>=0 && (fx<=.5)!==(oldIntensity<=.5))sizeBuffer();
       // Only trade shader resolution for motion after sustained missed frames.
       // Leave DOM text and the interaction geometry at full precision.
       const travelling=!still && progress!==oldProgress && previous>0;
       if(resolution===1){
         slowFrames=travelling && dt>.022?slowFrames+1:Math.max(0,slowFrames-1);
-        if(slowFrames>=10){resolution=.8;sizeBuffer();slowFrames=0;}
+        if(slowFrames>=6){resolution=.8;sizeBuffer();slowFrames=0;}
       }else{
         recovery=travelling?0:recovery+dt;
         if(still || recovery>1.2){resolution=1;sizeBuffer();recovery=0;}
@@ -556,9 +564,11 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
         const focus=Math.max(0,1-Math.abs(i-progress));
         const context=1-.86*approach*(1-transit)*(1-focus);
         const opacity=context*nearFade*Math.exp(-.018*Math.max(0,dz-distance))*(i===0?1-smooth(approach):1);
-        if(opacity===0||Math.abs(x)>1+rad*2.25/aspect || Math.abs(y)>1+rad*2.25)continue;
+        const pixels=rad*.5*node.height;
+        const ring=i!==0 && pixels>=4;
+        if(opacity<.001||Math.abs(x)>1+rad*(ring?2:2.25)/aspect || Math.abs(y)>1+rad*(ring?1.4:2.25))continue;
         gl!.uniform2f(uniforms.center,x,y);gl!.uniform2f(uniforms.radius,rad/aspect,rad);
-        gl!.uniform3fv(uniforms.tint,body.tint);gl!.uniform1f(uniforms.station,i);gl!.uniform1f(uniforms.pixels,rad*.5*node.height);gl!.uniform1f(uniforms.opacity,opacity);
+        gl!.uniform3fv(uniforms.tint,body.tint);gl!.uniform1f(uniforms.station,i);gl!.uniform1f(uniforms.pixels,pixels);gl!.uniform1f(uniforms.opacity,opacity);
         gl!.drawArrays(gl!.TRIANGLE_STRIP,0,4);
       }
       gl!.disableVertexAttribArray(corner);

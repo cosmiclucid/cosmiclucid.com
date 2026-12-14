@@ -4,8 +4,10 @@ import {createWaterSurface, maxWakes, sourceY, wakeLifetime, type Wake} from './
 import {createGoldDive, diveHandoff, diveEnd, diveLaunch, diveScrollPerSecond, matchDiveSphere} from './goldDive';
 import {setOverviewHover, setLagoonSound, leaveLagoon, playStoneSplash} from './experienceSound';
 
-export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still:boolean, intensity:number, goldTouch?:(x:number,y:number,speed:number)=>void) {
+export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still:boolean, getIntensity:()=>number, goldTouch?:(x:number,y:number,speed:number)=>void) {
   const art=host.querySelector<HTMLCanvasElement>('.solar-art')!;
+  const intro=host.querySelector<HTMLElement>('.glass-intro')!;
+  const backdrop=art.parentElement!;
   const ctx=art.getContext('2d')!;
   const surface=host.querySelector<HTMLCanvasElement>('.solar-water')!;
   const lensBuffer=document.createElement('canvas');
@@ -19,14 +21,20 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
   const cards=Array.from(host.querySelectorAll<HTMLElement>('.sky-pass>div,.marketing-bubble'));
   const copy=cards.map(card=>Array.from(card.querySelectorAll<HTMLElement>("small,h2,p")));
   const sky=cards.filter(card=>!card.classList.contains('marketing-bubble'));
+  const companion=document.querySelector<HTMLElement>('.louis-companion');
   let lagoon:HTMLImageElement|null=null, ocean:HTMLImageElement|null=null;
   let orbit:HTMLCanvasElement|null=null, bed:HTMLCanvasElement|null=null, softOcean:HTMLCanvasElement|null=null;
   let water:ReturnType<typeof createWaterSurface>=null;
-  let frame=0, guided=false, start=0, from=0, last=0, lastScroll=0, speed=0;
+  let frame=0, guided=false, start=0, from=0, last=0, lastScroll=0, speed=0, scrollPending=true;
   let geometry:ReturnType<typeof positionCards>|undefined;
   function load(file:string,ready:(image:HTMLImageElement)=>void){
     const image=new Image();
-    image.onload=()=>{if(!signal.aborted){ready(image);schedule();}};
+    image.decoding='async';
+    image.onload=async()=>{
+      // Decode the underwater plates before the first frame that needs them.
+      try {await image.decode();} catch {if(!image.naturalWidth)return;}
+      if(!signal.aborted){ready(image);schedule();}
+    };
     image.src='/lucidverse/marketing-'+file;
   }
   load('orbit.jpg',image=>orbit=featherClouds(image));
@@ -63,7 +71,7 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
     if(still){stops[0].scrollIntoView();return;}
     guide(-host.getBoundingClientRect().top/art.clientHeight,performance.now());schedule();
   },{signal});
-  let pointer:PointerEvent|null=null, velocity=0, goldActive=false;
+  let pointer:PointerEvent|null=null, velocity=0, goldActive=false, lastInput=0;
   let previewStart:number|undefined;
   function stopGold(){
     if(!goldActive)return;
@@ -81,6 +89,7 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
   host.addEventListener('pointerleave',resetGold,{signal});
   host.addEventListener('pointercancel',resetGold,{signal});
   host.addEventListener('pointermove',e=>{
+    lastInput=performance.now();
     if(e.pointerType==='mouse'){
       const elapsed=pointer ? e.timeStamp-pointer.timeStamp : 0;
       velocity=elapsed>0 && elapsed<180 ? Math.hypot(e.movementX,e.movementY)/elapsed : 0;
@@ -109,16 +118,28 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
     const lift=still?0:(.16-lead)*(1-reading)+.22*(1-arrival);
     stops[0].style.translate=lift?'0 '+height*lift+'px':'none';
     stops[0].style.opacity=String(arrival);
-    host.style.setProperty('--landing',String(landing));
-    host.style.setProperty('--intro',String(1-ramp(.05,.52,scroll)));
+    backdrop.style.setProperty('--landing',String(landing));
+    intro.style.setProperty('--intro',String(1-ramp(.05,.52,scroll)));
     positions.forEach((t,index)=>{
       const z=-880*(1-ramp(-.26,.39,t))+70*ramp(.28,.65,t)+340*ramp(.65,1.25,t);
-      sky[index].style.setProperty('--travel-z',z.toFixed(2)+'px');
-      sky[index].style.setProperty('--travel-alpha',String(ramp(-.23,.12,t)*(1-ramp(.86,1.22,t))));
+      sky[index].style.transform='translateX(-50%) perspective(1000px) translateZ('+z.toFixed(2)+'px)';
+      sky[index].style.opacity=String(ramp(-.23,.12,t)*(1-ramp(.86,1.22,t)));
     });
     // Measure the newly transformed cards in one pass before writing copy styles.
     const boxes=cards.map(card=>card.getBoundingClientRect());
-    let activeGlass:HTMLElement|undefined, crossing=0;
+    // Reserve room for the raised button while a line of copy passes through
+    // the corner. Use text bounds so an empty bubble rim never hides LUCID.
+    if(companion && stage.width<=1050){
+      const pilot=companion.getBoundingClientRect();
+      const left=pilot.left-pilot.width*.25, top=pilot.top-pilot.height*.16;
+      const conflict=boxes.some((box,i)=>box.right>left && box.bottom>top && box.top<pilot.bottom &&
+        copy[i].some(line=>{
+          const r=line.getBoundingClientRect();
+          return r.bottom>top && r.top<pilot.bottom && r.right>left;
+        }));
+      host.toggleAttribute('data-clear-pilot',conflict);
+    }else host.removeAttribute('data-clear-pilot');
+    let activeGlass:{card:HTMLElement,box:DOMRect}|undefined, crossing=0;
     for(const [index,card] of cards.entries()){
       const box=boxes[index];
       const entry=1-(box.top-stage.top)/height;
@@ -134,12 +155,17 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
       const y=stage.top+flight.y;
       const overlap=Math.min(y+flight.radius-box.top,box.bottom-y+flight.radius);
       const contact=still?0:ramp(0,flight.radius*.66,overlap);
-      if(contact>crossing){crossing=contact;activeGlass=card;}
+      if(contact>crossing){crossing=contact;activeGlass={card,box};}
     }
     return {stage,crossing,activeGlass};
   }
   function draw(now:number){
     frame=0;
+    const intensity=getIntensity();
+    const light=intensity<=.5;
+    const idle=!guided && !goldActive && now-lastInput>150 && geometry && !still;
+    if(idle && now-last*1000<32 && !scrollPending){schedule();return;}
+    scrollPending=false;
     const width=art.clientWidth,height=art.clientHeight;
     if(!width||!height)return;
     const time=now/1000;
@@ -158,7 +184,10 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
       scroll=Math.min(goal,next);
       if(next>=goal)cancel();
     }
-    const ratio=Math.min(devicePixelRatio,1.4,2048/width);
+    // Keep the text at screen resolution. Limit only the water and artwork
+    // buffers, especially on high-DPI displays and at low FX settings.
+    const ratio=Math.min(devicePixelRatio,light?1:1.35,2048/Math.max(width,height),
+      Math.sqrt((light?1050000:1800000)/(width*height)));
     if(art.width!==Math.round(width*ratio)||art.height!==Math.round(height*ratio)){
       art.width=Math.round(width*ratio);art.height=Math.round(height*ratio);
     }
@@ -196,7 +225,7 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
     let painted=false;
     if(still || !dive.opaque(scroll))drawLagoon(ctx,{width,height,time,scroll,depth,landing,reading:0,bed,ocean,softOcean,orbit,lagoon,lensBuffer,wakes,
       globe:globe.dataset.ready?globe:null,
-      paintWater:f=>painted=water?.paint(f,width,height,time,wakes)??false},flight);
+      paintWater:f=>painted=water?.paint(f,width,height,time,wakes,ratio)??false},flight);
     surface.toggleAttribute("data-ready",painted);
     if(!still)dive.paint(ctx,width,height,scroll,guided);
     setLagoonSound(ramp(1.7,3.8,scroll)*(1-.8*depth),flight.lens,ramp(.5,3.8,scroll)*(1-flight.lens)*.3);
@@ -208,7 +237,7 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
       ctx.translate(width/2,flight.y);
       ctx.globalCompositeOperation='lighter';
       ctx.globalAlpha=ramp(.2,.8,scroll)*(1-ramp(3.35,3.95,scroll))*intensity;
-      for(let i=0;i<78;i++){
+      for(let i=0;i<(light?39:78);i++){
         const t=(i*.618+time*.12+scroll*.67)%1;
         const x=Math.sin(i*37.4)*(1.08+t*1.6)*flight.radius;
         const y=(.44-t*2.7)*flight.radius;
@@ -219,7 +248,7 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
     }
     if(reading>0 && !still){
       ctx.save();
-      for(let i=0;i<42;i++){
+      for(let i=0;i<(light?21:42);i++){
         const t=(i*.618+time*(.052+.021*(i%4))+scroll*.26)%1;
         const x=width*(.5+(i%2?1:-1)*(.28+.19*Math.sin(i*53.6)))+Math.sin(7*t+i)*12;
         const y=height*(1-t), r=(2+7*(.5+.5*Math.sin(i*13.8)))*(1+.23*crossing);
@@ -231,11 +260,15 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
       }
       ctx.restore();
     }
-    if(activeGlass)glass?.paint(ctx,activeGlass,stage,crossing);
+    if(activeGlass&&!light)glass?.paint(ctx,activeGlass.card,activeGlass.box,stage,crossing);
     if(!still)schedule();
   }
   const observer=new ResizeObserver(()=>{geometry=undefined;schedule();});
   [art,host,...cards,...stops].forEach(el=>observer.observe(el));
-  window.addEventListener('scroll',schedule,{signal,passive:true});schedule();
-  return ()=>{stopGold();events.abort();observer.disconnect();cancelAnimationFrame(frame);glass?.dispose();water?.dispose();dive.dispose();leaveLagoon();};
+  window.addEventListener('scroll',()=>{scrollPending=true;schedule();},{signal,passive:true});schedule();
+  return ()=>{
+    stopGold();events.abort();observer.disconnect();cancelAnimationFrame(frame);
+    for(const card of sky){card.style.removeProperty('transform');card.style.removeProperty('opacity');}
+    glass?.dispose();water?.dispose();dive.dispose();leaveLagoon();
+  };
 }
