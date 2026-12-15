@@ -274,7 +274,7 @@ export function Guide({children,className,hint:tip}:{hint?:string;children:(open
       if(last && e.detail && Math.hypot(last.x-e.clientX,last.y-e.clientY)<32){
         character()?.backflip?.();return;
       }
-      const openChat=()=>{tap.current=undefined;if(!open)welcome.start(muted);show(true);input.current?.focus();};
+      const openChat=()=>{tap.current=undefined;if(!open && className!=='lv-pilot-trigger')welcome.start(muted);show(true);input.current?.focus();};
       if(!e.detail)openChat();
       else tap.current={timer:window.setTimeout(openChat,330),x:e.clientX,y:e.clientY};
     }}>{children(open)}</button>

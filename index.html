@@ -284,7 +284,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             const playable = !!video.error || video.readyState >= 3 ||
               (filmURL && now-started >= 5000);
             const audio = root.hasAttribute('data-intro-audio-ready') &&
-              (constrained || intro.hasAttribute('data-welcome-ready') || now-started >= 6000);
+              (intro.hasAttribute('data-welcome-ready') || now>=fallbackAt);
             const galaxy = scene?.querySelector('lucid-fitness');
             const galaxyReady = !galaxy || galaxy.hasAttribute('data-prepared') || reduced ||
               navigator.connection?.saveData || now-started >= 9000;

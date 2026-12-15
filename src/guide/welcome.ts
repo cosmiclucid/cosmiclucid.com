@@ -1,17 +1,19 @@
 import {useLayoutEffect, useRef, useState} from 'react';
 import {setNarrating, soundEnabled, subscribeSound} from '../components/experienceSound';
+import {welcomeLevel} from './welcomeLevels';
 import {lucid} from './client';
 
 // Shared by the overview and companion. A reload creates a fresh module.
 let consumed = false;
-let recording: HTMLAudioElement | undefined;
-function preload() {
-  if (!recording) {
-    recording = new Audio();
-    recording.preload = 'auto';
-    recording.src = '/audio/lucid-welcome.wav';
+const url='/audio/lucid-welcome.wav';
+let decoded:AudioBuffer|undefined;
+let entryContext:AudioContext|undefined;
+function unlockWelcome() {
+  if (lucid) void lucid.unlockAudio().catch(()=>{});
+  else if (window.AudioContext) {
+    entryContext ??= new AudioContext();
+    void entryContext.resume().catch(()=>{});
   }
-  return recording;
 }
 
 const intro = document.querySelector('#studio-intro');
@@ -23,13 +25,14 @@ if (intro) {
     link.href = new URL(lucid.base, location.href).origin;
     document.head.append(link);
   }
-  const audio = preload();
-  const ready = () => intro.setAttribute('data-welcome-ready','');
-  audio.addEventListener('canplaythrough', ready, {once:true});
-  audio.addEventListener('error', ready, {once:true});
-  // Prepare the existing voice worklet under the entry gesture.
+  // Decode before Enter, without needing permission to play audio.
+  void fetch(url).then(async response=>{
+    if(!response.ok) return;
+    const bytes=await response.arrayBuffer();
+    decoded=await new OfflineAudioContext(1,1,44100).decodeAudioData(bytes);
+  }).catch(()=>{}).finally(()=>intro.setAttribute('data-welcome-ready',''));
   window.addEventListener('lucid-enter', () => {
-    if (!lucid?.muted) void lucid?.unlockAudio().catch(()=>{});
+    if (!lucid?.muted) unlockWelcome();
   }, {once:true});
 }
 
@@ -50,29 +53,31 @@ export function useWelcome(path:string, level:(rms:number)=>void) {
     consumed = true;
     stop();
     if (muted || lucid?.muted || lucid?.playing || !soundEnabled()) return;
-    const audio = preload();
-    if (audio.error) return;
+    const context:AudioContext|undefined=lucid?.audio ?? entryContext;
+    let source:AudioBufferSourceNode|undefined;
+    let audio:HTMLAudioElement|undefined;
     let frame = 0;
-    let source: MediaElementAudioSourceNode | undefined;
-    let meter: AnalyserNode | undefined;
     function finish() {
       if (current.current !== finish) return;
       current.current = null;
       clearTimeout(timeout);
-      audio.ontimeupdate = null;
+      if(source){
+        source.onended=null;
+        source.stop();
+        source.disconnect();
+      }
+      if(audio){
+        audio.onended = audio.onerror = audio.onpause = null;
+        audio.pause();
+      }
       setCaption('');
-      audio.onended = audio.onerror = audio.onpause = null;
-      audio.pause();
       cancelAnimationFrame(frame);
-      source?.disconnect();
-      meter?.disconnect();
       setNarrating(false);
       setState('idle');
       level(0);
     }
     const timeout = window.setTimeout(finish,20000);
     current.current = finish;
-    audio.onended = audio.onerror = audio.onpause = finish;
     setState('playing');
     function failed(error:unknown) {
       if (current.current !== finish) return;
@@ -82,37 +87,37 @@ export function useWelcome(path:string, level:(rms:number)=>void) {
         setState('blocked');
       }
     }
+    function animate(clock:()=>number) {
+      if(current.current!==finish)return;
+      setNarrating(true);
+      let last='';
+      function tick(){
+        if(current.current!==finish)return;
+        const t=clock();
+        const line=t < 2.45 ? 'What’s up? I am LUCID,' :
+          t < 4.65 ? 'your guide through the LUCIDVERSE.' :
+          t < 6.55 ? 'You can ask me anything,' :
+          t < 8.15 ? 'or just type your question.' : 'I am happy to help.';
+        if(last!==line){last=line;setCaption(line);}
+        level(welcomeLevel(t));
+        frame=requestAnimationFrame(tick);
+      }
+      tick();
+    }
     try {
-      void audio.play().then(()=>{
-        if (current.current !== finish) return;
-        setNarrating(true);
-        const updateCaption = () => {
-          const t = audio.currentTime;
-          setCaption(t < 2.45 ? 'What’s up? I am LUCID,' :
-            t < 4.65 ? 'your guide through the LUCIDVERSE.' :
-            t < 6.55 ? 'You can ask me anything,' :
-            t < 8.15 ? 'or just type your question.' : 'I am happy to help.');
-        };
-        audio.ontimeupdate = updateCaption;
-        updateCaption();
-        const context = lucid?.audio;
-        if (context?.state !== 'running') return;
-        // Unity gain to the speakers. The analyser only reads the signal.
-        const analyser:AnalyserNode = context.createAnalyser();
-        meter = analyser;
-        analyser.fftSize = 512;
-        const node:MediaElementAudioSourceNode = context.createMediaElementSource(audio);
-        source = node;
-        node.connect(context.destination);
-        node.connect(analyser);
-        const samples = new Float32Array(analyser.fftSize);
-        function tick() {
-          analyser.getFloatTimeDomainData(samples);
-          level(Math.sqrt(samples.reduce((sum,x)=>sum+x*x,0)/samples.length));
-          frame = requestAnimationFrame(tick);
-        }
-        tick();
-      }).catch(failed);
+      if(decoded && context?.state==='running'){
+        source=context.createBufferSource();
+        source.buffer=decoded;
+        source.connect(context.destination);
+        source.onended=finish;
+        const onset=context.currentTime;
+        source.start(onset);
+        animate(()=>context.currentTime-onset);
+      }else{
+        const element=audio=new Audio(url);
+        element.onended=element.onerror=element.onpause=finish;
+        void element.play().then(()=>animate(()=>element.currentTime)).catch(failed);
+      }
     } catch (error) { failed(error); }
   }
   return {state,start,stop,caption};

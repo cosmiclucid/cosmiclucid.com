@@ -1,4 +1,4 @@
-import { createElement, useEffect, useRef } from 'react';
+import { createElement, useLayoutEffect, useRef } from 'react';
 import './LucidPilot.css';
 
 interface FloatElement extends HTMLElement {
@@ -8,7 +8,7 @@ interface FloatElement extends HTMLElement {
 
 export function LucidPilot({ still = false, cursorLocked = false, transmitting = false, hint = false, arriving = false }: { still?: boolean; cursorLocked?: boolean; transmitting?: boolean; hint?:boolean; arriving?:boolean }) {
   const ref = useRef<FloatElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const actor = ref.current;
     let active = true;
     void customElements.whenDefined('louis-float').then(() => {

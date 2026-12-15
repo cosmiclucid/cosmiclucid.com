@@ -506,7 +506,7 @@ export function Lucidverse({ intensity }: { intensity: number }) {
               } as CSSProperties}/>)}
             </span>}
           <Guide className="lv-pilot-trigger" hint={tip>=0 && !destination ? guideTips[tip] : undefined}>
-            {open => <LucidPilot hint={!open && tip>=0 && !destination} transmitting={arrival.phase==='teleport'} cursorLocked={open} still={Boolean(still) || (!destination && (arrival.phase==='hidden' || arrival.phase==='charging'))} />}
+            {open => <LucidPilot hint={!open && tip>=0 && !destination} transmitting={arrival.phase==='teleport'} cursorLocked={open} still={Boolean(still)} />}
           </Guide>
 
 

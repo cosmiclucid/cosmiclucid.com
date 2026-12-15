@@ -12,13 +12,23 @@ type Phase='charging'|'hidden'|'teleport'|'ready';
 export function usePilotArrival(still:boolean, departing:boolean) {
   const [phase,setPhase]=useState<Phase>(()=>document.querySelector('#studio-intro')?'hidden':'ready');
   const settled=useRef(false);
+  const announce=useRef(false);
+  // Start speech after the visible pilot has committed and resumed its mixer.
+  useEffect(()=>{
+    if(!announce.current || (phase!=='teleport' && phase!=='ready'))return;
+    const frame=requestAnimationFrame(()=>{
+      announce.current=false;
+      window.dispatchEvent(new Event('lucid-pilot-spawn'));
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[phase]);
   useLayoutEffect(()=>{
     let timer:number;
     let pendingModel:AbortController|undefined;
     function spawn(){
       if(settled.current)return;
       settled.current=true;
-      window.dispatchEvent(new Event('lucid-pilot-spawn'));
+      announce.current=true;
       setPhase(still?'ready':'teleport');
     }
     async function buildUp(){
@@ -33,6 +43,7 @@ export function usePilotArrival(still:boolean, departing:boolean) {
     function waiting(){
       pendingModel?.abort();
       clearTimeout(timer);
+      announce.current=false;
       settled.current=false;
       setPhase('hidden');
     }
@@ -61,6 +72,22 @@ export function usePilotArrival(still:boolean, departing:boolean) {
     }
     if(departing){settled.current=true;setPhase('ready');}
     else if(document.documentElement.dataset.lucidRevealedAt)revealed();
+    else if(!document.querySelector('#studio-intro')){
+      // A reload in the same tab skips the intro and its reveal event.
+      const actor=document.querySelector<HTMLElement>('.lv-pilot louis-float');
+      function greetOnReload(){
+        if(!settled.current){
+          settled.current=true;
+          window.dispatchEvent(new Event('lucid-pilot-spawn'));
+        }
+      }
+      pendingModel=new AbortController();
+      if(actor && !['ready','fallback'].includes(actor.dataset.state ?? '')){
+        const options={once:true,signal:pendingModel.signal};
+        actor.addEventListener('louis-ready',greetOnReload,options);
+        actor.addEventListener('louis-error',greetOnReload,options);
+      }else timer=window.setTimeout(greetOnReload,0);
+    }
     window.addEventListener('lucid-intro-start',waiting);
     window.addEventListener('lucid-universe-revealed',revealed);
     return ()=>{
