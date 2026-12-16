@@ -27,11 +27,7 @@ const compactLabels = {
   es:['Orbit','Diseño','Rapidez','Autor','Servicios','Obras','Socios'],
   ru:['Орбита','Дизайн','Скорость','Автор','Услуги','Работы','Партнёры'],
 };
-const clientSites = [
-  { title:'Hey Regensburg', type:'Media agency', path:'https://www.heyregensburg.de/',logo:'hey.avif',img:'/lucidverse/web-studio/work0.jpg' },
-  { title:'Rossmanith',type:'Heating & plumbing',path:'https://rossmanith-steinheim.de/',logo:'ross.png',img:'/lucidverse/web-studio/work1.jpg' },
-  { title:'Mannheims Lange Nacht der Clubs & Bars',type:'Event guide',path:'https://mannheimslangenachtderclubs.de/',logo:'clubs.png',img:'/lucidverse/web-studio/work2.jpg' },
-];
+import {clientSites,defaults} from './portfolioDefaults';
 const partners = [
   clientSites[0],
   {title:'Hiryze',logo:'hiryze.png'},
@@ -44,12 +40,6 @@ const partners = [
   {title:'ON MPU',logo:'on-mpu.png',path:'https://www.on-mpu.de/'},
   {title:'BEVOR',logo:'BEVOR-Logo.svg'},
   {title:'SOMOVEA',logo:'SOMOVEA-Logo.svg'},
-];
-const work = [
-  {title:'Lucid Fitness',type:'Fitness & coaching',path:'https://fitness.louislucid.com/',img:'/lucidverse/web-studio/work3.jpg'},
-  ...clientSites,
-  {title:'Louis Lucid Weddings',type:'Wedding films & photography',path:'https://weddings.louislucid.com/',img:'/lucidverse/web-studio/work4.jpg'},
-  {title:'Amnesia',type:'Interactive anime',path:'/amnesia',img:'/amnesia-art/amnesia.webp'},
 ];
 const website = serviceContent.websites;
 
@@ -87,7 +77,16 @@ export default function Websites({intensity = 1}:{intensity?:number}) {
   const [hoverService,setHoverService] = useState<number|null>(null);
   const [project,setProject] = useState(0);
   const [narrow,setNarrow] = useState(false);
-  const featured = work[project];
+  const [work,setWork]=useState(defaults);
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch('/live-room/cms/public',{signal:controller.signal,cache:'no-store'})
+      .then(r=>r.ok?r.json():null).then(data=>{
+        if(data?.items?.length){setWork(data.items);setProject(i=>i%data.items.length)}
+      }).catch(()=>{ /* The bundled projects remain available offline. */ });
+    return ()=>controller.abort();
+  },[]);
+  const featured = work[project] ?? work[0];
   const text = (en:string,german:string)=>de ? german : translate(en,language);
 
   useEffect(()=>{

@@ -1,0 +1,66 @@
+dialog.lcc {
+  --edge:#ccbaff38;
+  position:fixed;inset:0;margin:auto;padding:0;width:min(940px,96vw);max-width:96vw;
+  height:min(820px,94dvh);max-height:94dvh;color:#f6f4ff;
+  background:radial-gradient(ellipse at 12% -15%,#6238b369,transparent 58%),radial-gradient(ellipse at 100% 100%,#1d4b814a,transparent 50%),#0a0a1bee;
+  border:1px solid #c9adff66;border-radius:28px;backdrop-filter:blur(32px);
+  box-shadow:inset 0 1px 14px #cdd7ff24,0 30px 100px #000b,0 0 48px #8f45ff26;
+  font:15px/1.4 system-ui;text-align:left;overflow:hidden;color-scheme:dark;pointer-events:auto;
+}
+.lcc[open],.lcc fieldset{display:flex;flex-direction:column}
+.lcc::backdrop{background:#03031288;backdrop-filter:blur(6px)}
+.lcc,.lcc *{cursor:auto!important;box-sizing:border-box}
+.lcc :is(button,button *,input[type=file],.lcc-upload){cursor:pointer!important}
+.lcc header,.lcc footer,.lcc nav,.lcc-actions,.lcc button,.lcc-upload{display:flex;align-items:center;gap:10px}
+.lcc header,.lcc footer,.lcc nav{padding:18px 26px;flex-shrink:0}
+.lcc header>div,.lcc footer span,.lcc-actions button:first-child{margin-right:auto}
+.lcc header h2{font:500 clamp(20px,3vw,31px)/1.3 system-ui;letter-spacing:-.04em;margin:4px 0 0}
+.lcc small{font-size:11px;color:#c7bcf8;letter-spacing:.1em;text-transform:uppercase;overflow-wrap:anywhere}
+.lcc-status{color:#97eeec;font-size:12px}
+.lcc svg{width:18px;height:18px;flex:none}
+.lcc button,.lcc-upload{border:1px solid var(--edge);background:#ffffff07;color:inherit;padding:10px 13px;border-radius:14px;font:inherit;min-height:44px;justify-content:center;transition:background .18s}
+.lcc button:hover,.lcc-upload:hover,.lcc button[aria-pressed=true]{background:#9473ff30;border-color:#b699ff99}
+.lcc button:disabled{opacity:.42}
+.lcc :focus-visible,.lcc-upload:focus-within{outline:2px solid #95e9ff;outline-offset:1px}
+.lcc fieldset{border:0;padding:0;margin:0;min-width:0;min-height:0;flex:1}
+.lcc nav{padding-top:0;border-bottom:1px solid var(--edge)}
+.lcc nav b{font-weight:400;color:#beb0df;font-size:12px}
+.lcc section{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:22px 26px;flex:1;min-height:0}
+.lcc-grid{display:grid;grid-template-columns:30% 1fr;gap:26px}
+.lcc aside,.lcc-editor{min-width:0;display:flex;gap:10px;flex-direction:column}
+.lcc aside button{justify-content:flex-start;text-align:left;padding:8px;font-size:14px}
+.lcc aside img{width:54px;height:40px;object-fit:cover;border-radius:8px;flex:none}
+.lcc button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lcc-preview{height:clamp(140px,24vh,240px);border:1px solid var(--edge);border-radius:18px;overflow:hidden;background:#050613;position:relative;display:flex;align-items:center;justify-content:center}
+.lcc-preview img{width:100%;height:100%;object-fit:cover}
+.lcc-preview div{position:absolute;inset:auto 0 0;padding:45px 52px 16px 18px;background:linear-gradient(transparent,#030317f5)}
+.lcc-preview strong{display:block;font-size:clamp(16px,2vw,24px);overflow-wrap:anywhere}
+.lcc-preview>svg:last-child{position:absolute;right:18px;bottom:22px}
+.lcc-editor label,.lcc footer span{font-size:13px;color:#cdc6e5}
+.lcc input{width:100%;border:1px solid var(--edge);border-radius:11px;background:#03041575;padding:10px;color:white;font:16px system-ui;margin-top:4px}
+.lcc footer{border-top:1px solid var(--edge);background:#100d204d;flex-wrap:wrap}
+.lcc footer span{max-width:42%}
+.lcc button.lcc-primary{background:linear-gradient(115deg,#4046bb99,#8627b5a6);border-color:#c49aff;box-shadow:0 0 18px #8040fc55}
+.lcc-upload{position:relative;margin:16px 0;border-style:dashed}
+.lcc-upload input{position:absolute;inset:0;height:100%;opacity:0}
+.lcc-library{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(180px,100%),1fr));gap:12px}
+.lcc-library button{display:grid;grid-template-columns:100%;font-size:13px}
+.lcc-library img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px}
+.lcc-version{margin-top:12px}
+@media(max-width:680px){
+  .lcc header,.lcc footer,.lcc section,.lcc nav{padding:12px;gap:6px}
+  .lcc button{font-size:13px;padding:8px;gap:5px}
+  .lcc nav{padding-top:0}
+  .lcc nav button,.lcc footer button{flex:1}
+  .lcc nav svg,.lcc nav b{display:none}
+  .lcc small{font-size:10px;letter-spacing:.04em}
+  .lcc-grid{display:block}
+  .lcc aside{flex-direction:row;overflow-x:auto;padding:3px 0 12px;touch-action:pan-x}
+  .lcc section{touch-action:auto}
+  .lcc aside button{flex:none;max-width:165px}
+  .lcc aside img{width:34px;height:30px}
+  .lcc footer span{min-width:100%}
+  .lcc footer span:empty{display:none}
+  .lcc-actions{gap:4px}
+  .lcc-library{grid-template-columns:1fr 1fr}
+}

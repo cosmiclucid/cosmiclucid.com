@@ -1,8 +1,9 @@
-import {useEffect,useState,useRef} from 'react';
+import {lazy,Suspense,useEffect,useState,useRef} from 'react';
 import {Link} from 'react-router-dom';
 import {useLanguage,type Language} from '../i18n/LanguageProvider';
 import {setSoundPreferences,useSoundPreferences} from './experienceSound';
 
+const ControlCenter=lazy(()=>import('../control/ControlCenter'));
 const labels={
  en:['Account','Sign in','Create account','Username','Password','Email','Sign out','Open my room','Check your details or try again later.','12 characters minimum','Preferences saved','Save preferences'],
  de:['Konto','Anmelden','Konto erstellen','Nutzername','Passwort','E-Mail','Abmelden','Meinen Raum betreten','Prüfe deine Angaben oder versuche es später erneut.','Mindestens 12 Zeichen','Einstellungen gespeichert','Einstellungen speichern'],
@@ -61,6 +62,7 @@ export function Account({fx,intensity,apply}:{fx:'on'|'off';intensity:number;app
   const {language,setLanguage}=useLanguage();
   const t=labels[language];
   const sound=useSoundPreferences();
+  const [center,showCenter]=useState(false);
   const [name,setName]=useState('');
   const [register,setRegister]=useState(false);
   const [google,setGoogle]=useState(false);
@@ -101,6 +103,10 @@ export function Account({fx,intensity,apply}:{fx:'on'|'off';intensity:number;app
   return <details className="lucid-account">
     <summary>{name ? `@${name}` : t[0]}</summary>
     {name ? <>
+      {name==='louislucid' && <>
+        <button onClick={()=>showCenter(true)}>✦ Control Center</button>
+        {center && <Suspense fallback={<span>…</span>}><ControlCenter close={()=>showCenter(false)}/></Suspense>}
+      </>}
       {name==='louislucid' && <Link to="/about/live#host">{t[7]} ↗</Link>}
       <button disabled={busy} onClick={()=>submit('save',{prefs:{language,fx,intensity,...sound}})}>{t[11]}</button>
       <button disabled={busy} onClick={()=>submit('logout')}>{t[6]}</button>

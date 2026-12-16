@@ -78,7 +78,7 @@ jobs:
         run: |
           set -euo pipefail
           node --test scripts/live-room/*.test.mjs
-          tar -czf /tmp/callroom.tgz scripts/live-room/{accounts,admin,google,init,server,signaling}.mjs scripts/live-room/package*.json ops/live-room.nginx.conf ops/lucid-callroom.service
+          tar -czf /tmp/callroom.tgz scripts/live-room/{accounts,admin,cms,google,init,server,signaling}.mjs scripts/live-room/package*.json ops/live-room.nginx.conf ops/lucid-callroom.service
           scp /tmp/callroom.tgz "$VPS_USER@$VPS_HOST:$DEPLOY_ROOT/callroom-$GITHUB_SHA.tgz"
 
       - name: Back up and publish website

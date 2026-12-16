@@ -1,3 +1,4 @@
+import { createCMS } from './cms.mjs';
 import { accounts } from './accounts.mjs';
 import { WebSocketServer, WebSocket } from 'ws';
 import { randomBytes, createHmac } from 'node:crypto';
@@ -25,6 +26,7 @@ function joinGroup(room, ws, send) {
 }
 export function attachCallRoom(server) {
   const users = accounts();
+  const cms = createCMS(users.admin);
   const sockets = new WebSocketServer({noServer:true,maxPayload:65536});
   const rooms = new Map();
   const waiting = new Map();
@@ -206,7 +208,8 @@ export function attachCallRoom(server) {
       (role==='host'?room.guest:room.host)?.close(1000,'Call ended');
     });
   });
-  server.once('close',()=>{users.close();clearInterval(heartbeat);sockets.clients.forEach(ws=>ws.terminate());sockets.close();});
+  server.once('close',()=>{cms.close();users.close();clearInterval(heartbeat);sockets.clients.forEach(ws=>ws.terminate());sockets.close();});
+  return cms.handle;
 }
 export function liveRoomPlugin() {
   const install = server => {
@@ -215,7 +218,10 @@ export function liveRoomPlugin() {
       if (req.url === '/live-room/') req.url = '/live-room/index.html';
       next();
     });
-    if(server.httpServer) attachCallRoom(server.httpServer);
+    if(server.httpServer) {
+      const handle=attachCallRoom(server.httpServer);
+      server.middlewares.use((req,res,next)=>req.url.startsWith('/live-room/cms/')?handle(req,res):next());
+    }
   };
   return { name:'lucid-live-room',configureServer:install,configurePreviewServer:install };
 }
