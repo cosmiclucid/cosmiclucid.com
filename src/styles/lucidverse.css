@@ -283,6 +283,18 @@
 @media(max-width:680px) { .lv-destination[data-world=audio] { left:12%; top:54% } }
 
 /* The tracks and planet centres share the same projected ellipse. */
+/* The intro hides the unpainted canvas. Fetch its poster only if WebGL
+   fails or the scene becomes visible before the first frame. */
+.lv-stage[data-covered] .lv-destination:not([data-world=about]) .lv-globe-body:has(canvas[data-surface]:not([data-fallback])),
+.lv-stage .lv-destination:not([data-world=about]) .lv-globe-body:has(canvas[data-surface][data-ready]) {
+  background-image:none;
+}
+
+/* Orbit intermediates belong to the moving node, never its entire subtree. */
+@property --lv-theta { syntax:'<angle>'; inherits:false; initial-value:0deg; }
+@property --lv-u { syntax:'<length>'; inherits:false; initial-value:0px; }
+@property --lv-v { syntax:'<length>'; inherits:false; initial-value:0px; }
+.lv-stage[data-covered] :is(.lv-destination,.lv-globe,.lv-satellite,.lv-caption em,#lucidverse-controls) {animation-play-state:paused!important}
 @property --lv-anomaly { syntax:'<angle>'; inherits:false; initial-value:0deg; }
 .lv-scene { --system-x:24%; --system-y:51%; --orbit-unit:min(15.6vw,23.5vh); }
 .lv-scene [data-world=production],.lv-orbit-track,.lv-scene .lv-destination:is([data-world=film],[data-world=audio],[data-world=photography]) {
@@ -295,10 +307,10 @@
 .lv-scene :is([data-orbiter=photography],[data-world=photography]) {--radius:var(--orbit-unit);--tilt:-76deg;--phase-angle:2deg;--cycle:87s;}
 .lv-orbit-track {position:absolute;width:calc(2 * var(--radius));height:calc(.83 * var(--radius));transform:translate(-50%,-50%) rotate(var(--tilt));border:1px solid #e8c79c36;border-radius:50%;pointer-events:none;}
 .lv-scene .lv-destination:is([data-world=audio],[data-world=film],[data-world=photography]) {
-  --theta:calc(var(--lv-anomaly) + var(--phase-angle));
-  --u:calc(var(--radius) * cos(var(--theta)));--v:calc(.415 * var(--radius) * sin(var(--theta)));
+  --lv-theta:calc(var(--lv-anomaly) + var(--phase-angle));
+  --lv-u:calc(var(--radius) * cos(var(--lv-theta)));--lv-v:calc(.415 * var(--radius) * sin(var(--lv-theta)));
   --diameter:clamp(35px,5.15vw,81px);
-  translate:calc(var(--u)*cos(var(--tilt)) - var(--v)*sin(var(--tilt))) calc(var(--u)*sin(var(--tilt)) + var(--v)*cos(var(--tilt)));
+  translate:calc(var(--lv-u)*cos(var(--tilt)) - var(--lv-v)*sin(var(--tilt))) calc(var(--lv-u)*sin(var(--tilt)) + var(--lv-v)*cos(var(--tilt)));
   animation:lv-revolve var(--cycle) linear infinite;
 }
 @keyframes lv-revolve {to{--lv-anomaly:360deg}}
@@ -325,10 +337,10 @@
 .lv-satellite-orbit:nth-last-child(2) {--inclination:28deg;--start:146deg;--period:52s;--moon-size:.13;width:174%;height:69%;}
 .lv-satellite-orbit:last-child {--inclination:-48deg;--start:243deg;--period:65s;--moon-size:.11;width:191%;height:78%;}
 .lv-satellite {
-  --theta:calc(var(--start) + var(--lv-anomaly));
-  position:absolute;left:calc(50% + 50% * cos(var(--theta)));top:calc(50% + 50% * sin(var(--theta)));
+  --lv-theta:calc(var(--start) + var(--lv-anomaly));
+  position:absolute;left:calc(50% + 50% * cos(var(--lv-theta)));top:calc(50% + 50% * sin(var(--lv-theta)));
   width:calc(var(--diameter) * var(--moon-size));aspect-ratio:1;border-radius:50%;
-  transform:translate(-50%,-50%) rotate(calc(-1 * var(--inclination))) scale(calc(.95 + .13 * sin(var(--theta))));
+  transform:translate(-50%,-50%) rotate(calc(-1 * var(--inclination))) scale(calc(.95 + .13 * sin(var(--lv-theta))));
   background:radial-gradient(circle at 30% 23%,#a2c2ff,#4969ee 28%,#2545be 48%,#101a59 77%,#080b22);
   box-shadow:inset 0 0 1px #bbcaff,0 0 7px #3545e14d;
 }
@@ -338,7 +350,7 @@
   .lv-satellite-orbit {container-type:size}
   .lv-satellite {
     left:50%; top:50%;
-    translate:calc(50cqw * cos(var(--theta))) calc(50cqh * sin(var(--theta)));
+    translate:calc(50cqw * cos(var(--lv-theta))) calc(50cqh * sin(var(--lv-theta)));
   }
 }
 .lv-scene [data-world=websites] .lv-globe-body {overflow:visible;box-shadow:0 0 22px #7736ff85}
@@ -348,7 +360,7 @@
 .lv-destination[data-world=websites] .lv-satellite-orbit {width:190%;height:124%;--inclination:0deg;border-color:#938cff36}
 .lv-destination[data-world=websites] .lv-satellite {
   --period:160s;--moon-size:.16;
-  transform:translate(-50%,-50%) scale(calc(1 + .30 * sin(var(--theta))));
+  transform:translate(-50%,-50%) scale(calc(1 + .30 * sin(var(--lv-theta))));
   background:radial-gradient(circle at 30% 20%,#fff,var(--moon) 28%,#130e33 77%);
   box-shadow:inset 0 0 2px var(--moon),0 0 6px var(--moon);
 }
@@ -397,8 +409,8 @@
   border-top-color:#a7907026; border-bottom-color:#f5dcad73;
 }
 .lv-scene .lv-destination:is([data-world=audio],[data-world=film],[data-world=photography]) {
-  --v:calc(var(--orbit-aspect) * var(--radius) * sin(var(--theta)));
-  scale:calc(1 + .13 * sin(var(--theta)));
+  --lv-v:calc(var(--orbit-aspect) * var(--radius) * sin(var(--lv-theta)));
+  scale:calc(1 + .13 * sin(var(--lv-theta)));
 }
 
 html:has(.lv-stage),body:has(.lv-stage){overflow:hidden;overscroll-behavior:none}
@@ -455,12 +467,13 @@ html:has(.lv-stage),body:has(.lv-stage){overflow:hidden;overscroll-behavior:none
 
 @media (prefers-reduced-motion:no-preference) {
   .lv-stage:not([data-still]) #lucidverse-controls {
+    text-shadow:0 0 8px #a970ff91;
     animation:lv-choose-pulse 2.4s ease-in-out infinite;
   }
 }
 @keyframes lv-choose-pulse {
-  0%,100% {opacity:.54;text-shadow:0 0 2px #5940df40}
-  48%,60% {opacity:1;text-shadow:0 0 9px #a970ff9c}
+  0%,100% {opacity:.54}
+  48%,60% {opacity:1}
 }
 
 

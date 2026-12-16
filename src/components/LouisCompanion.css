@@ -80,3 +80,13 @@ body:has([data-diving]) .louis-companion .pilot-contact {visibility:hidden}
     display:block;bottom:100%;right:0;white-space:nowrap;background:#231951;padding:12px;border-radius:24px;
   }
 }
+
+/* Keep the measured outer box stable for overlap detection. */
+body:is([data-web-station="Partners"],:has(:is(.web-tour,.glass-journey):is([data-clear-pilot],[data-finale])))
+.louis-companion:not([data-placed]):not(:has([aria-expanded=true])) .companion-pilot {
+  position:fixed;
+  inset:auto max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) auto;
+  width:clamp(48px,7vw,86px);
+  height:auto;
+  aspect-ratio:2/3;
+}

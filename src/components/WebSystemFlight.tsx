@@ -26,13 +26,21 @@ const renderBudget={
 const vertex = `
 attribute vec2 corner;
 uniform vec2 center, radius;
-uniform float station, pixels;
+uniform float station, pixels, time;
+uniform vec2 partnerView;
 varying vec2 disc;
+varying vec3 ringPosition;
 void main(){
   // The inclined rings end at radius 1.98 (vertical extent < 1.1).
   // Beyond 1.36 the globe halo is below the fragment alpha cutoff.
   vec2 extent = station > .5 && pixels >= 4. ? vec2(2.,1.4) : vec2(2.25);
   disc = corner * extent;
+  // The inclined ring plane is affine, so four vertices suffice for its
+  // rotation, flattening and depth. Keep only the radius test per fragment.
+  float tilt=station==6. ? .045 : .39*sin(station*1.6)+.06*sin(time*.24+station);
+  float spread=station==6. ? .253+.079*smoothstep(.72,1.52,abs(partnerView.y)) : .31+.055*sin(station);
+  vec2 tilted=mat2(cos(tilt),-sin(tilt),sin(tilt),cos(tilt))*disc;
+  ringPosition=vec3(tilted.x,tilted.y/spread,-tilted.y*sqrt(1.-spread*spread)/spread);
   gl_Position = vec4(center + disc * radius, 0., 1.);
 }`;
 
@@ -41,6 +49,7 @@ void main(){
 const material = `
 precision highp float;
 varying vec2 disc;
+varying vec3 ringPosition;
 uniform float time, station, pixels, opacity, fineGrains;
 uniform vec2 partnerView;
 uniform sampler2D partnerMap, louisLogo, fitnessLogo, louisFilm;
@@ -116,10 +125,7 @@ void main() {
   }
   float r = length(p);
   // Outside the halo, only ring fragments can pass the alpha cutoff.
-  vec2 tilted=turn(.39*sin(station*1.6)+.06*sin(time*.24+station))*p;
-  float spread=.31+.055*sin(station);
-  if(station==6.){tilted=turn(.045)*p;spread=.253+.079*smoothstep(.72,1.52,abs(partnerView.y));}
-  float ringR=length(vec2(tilted.x,tilted.y/spread));
+  float ringR=length(ringPosition.xy);
   if(r>1.36 && pixels>=4. && ringR>=1.98) discard;
   float mask = 1.-smoothstep(1.-1./pixels,1.+1./pixels,r);
   float halo = .18 * exp(-max(0.,r-1.)*10.);
@@ -127,7 +133,8 @@ void main() {
   float alpha = halo;
   float z = sqrt(max(0.,1.-r*r));
   if (mask > 0.) {
-    vec3 n = normalize(vec3(p,z));
+    vec3 normal=normalize(vec3(p,z));
+    vec3 n=normal;
     if(station==6.){
       n.yz=turn(partnerView.y)*n.yz;
       n.xz=turn(partnerView.x)*n.xz;
@@ -140,7 +147,6 @@ void main() {
     vec2 uv=vec2(lon,lat);
     float relief=texture2D(clouds,uv).g;
     float mineral=texture2D(clouds,uv*2.+relief*.09).r;
-    vec3 normal=normalize(vec3(p,z));
     float l=max(dot(normal,normalize(vec3(-.64,.74,.43))),0.);
     float edge=pow(1.-z,2.1);
     float cloud=smoothstep(.22,.82,relief)*(.4+.6*mineral);
@@ -158,8 +164,9 @@ void main() {
     base+=tint*(gridInk*(.055+.16*l) + etching*(.07+.22*l)) * smoothstep(13.,72.,pixels);
     base+=mix(vec3(.48,.22,.93),tint,smoothstep(-.8,.65,p.y))*(edge*.84+pow(1.-z,7.)*.48);
     base+=vec3(.58,.78,.96)*pow(max(0.,dot(normal,normalize(vec3(-.60,.62,.47)))),38.)*(.25+.8*cloud);
-    if(station==6.){
-      if(abs(n.y)>.83)base=polarMark(base,n,z);
+    if(station==6. && abs(n.y)>.83){
+      base=polarMark(base,n,z);
+    }else if(station==6.){
       // Longitude wraps by one full turn at the rear. Sample a continuous
       // coordinate there so mip selection never blurs a vertical row of pixels.
       float rearLon=atan(-n.x,-n.z)/TAU;
@@ -170,9 +177,8 @@ void main() {
     }
     col=mix(col,base,mask);alpha=mix(alpha,1.,mask);
   }
-  float ringZ=-tilted.y*sqrt(1.-spread*spread)/spread;
-  if((r>1. || ringZ>z) && ringR>1.04 && ringR<1.98){
-    float angle=atan(tilted.y/spread,tilted.x);
+  if((r>1. || ringPosition.z>z) && ringR>1.04 && ringR<1.98){
+    float angle=atan(ringPosition.y,ringPosition.x);
     if(station==6.){
       vec4 rings=saturn(ringR,angle);
       col=col*(1.-rings.a)+rings.rgb;
@@ -283,6 +289,7 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
     for(const target of targets){target.style.left='0';target.style.top='0';}
     let previewTime=0;
     let hover=0, pointer:PointerEvent|null=null, localX=0, localY=0;
+    let stageLeft=0,stageTop=0;
     const trackSun=(event:PointerEvent)=>{
       if(oldProgress<1 && !motion.matches && effects.current>0)dirty=true;
       pointer=event.pointerType==='touch'?null:event;
@@ -317,7 +324,12 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
       setViewport();
       dirty=true;
     };
+    const measureOrigin=()=>{
+      const rect=node.parentElement!.getBoundingClientRect();
+      stageLeft=rect.left;stageTop=rect.top;
+    };
     const resize=()=>{
+      measureOrigin();
       width=Math.max(1,node.clientWidth);height=Math.max(1,node.clientHeight);
       narrow=width<=560 || (width<=720 && height>=width);
       compact=!narrow && height<=520;
@@ -328,7 +340,7 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
     };
     const observer=new ResizeObserver(resize);observer.observe(node);resize();
     const logos=node.closest('.web-tour')!.querySelector<HTMLElement>('.partner-orbit')!;
-    let lastReveal=-1,lastWidth=0,uploaded:HTMLCanvasElement|null=null;
+    let lastReveal=-1,lastWidth=0;
     const decals=gl.createTexture();
     const anisotropy=gl.getExtension('EXT_texture_filter_anisotropic');
     gl.activeTexture(gl.TEXTURE1);
@@ -394,11 +406,16 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
     }
     const layer=targets[0].parentElement!;
     let offset=0, spin=0;
+    let gripLeft=0,gripTop=0;
     let grip:{id:number,x:number,y:number,time:number,active:boolean,slide:number}|null=null;
     const grab=(e:PointerEvent)=>{
       if(!e.isPrimary || e.button!==0)return;
       if(grip)release();
       spin=0;
+      // The layer is sticky for the entire drag. Measure it once, before
+      // pointer capture or style changes, not at every high-rate pointer sample.
+      const bounds=layer.getBoundingClientRect();
+      gripLeft=bounds.left;gripTop=bounds.top;
       grip={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,active:false,slide:0};
     };
     const drag=(e:PointerEvent)=>{
@@ -416,9 +433,8 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
         grip.active=true;
       }
       // Project movement onto the tangent of the flattened orbit.
-      const rect=layer.getBoundingClientRect();
-      const x=(grip.x-rect.left-width*orbitX)/Math.min(width*.33,height*.445);
-      const y=(height*orbitY-grip.y+rect.top)/(height*.18);
+      const x=(grip.x-gripLeft-width*orbitX)/Math.min(width*.33,height*.445);
+      const y=(height*orbitY-grip.y+gripTop)/(height*.18);
       if(!grip.slide && (e.pointerType==='touch' || Math.hypot(x,y)<.32 ||
         (Math.abs(y)<.35 && Math.abs(dx)>Math.abs(dy)*2))){
         grip.slide=y>.12?-1:1;
@@ -456,13 +472,19 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
       // Ease wheel steps without delaying the initial frame or restored scroll position.
       const progress=still?Math.round(limited):!previous||Math.abs(oldProgress-limited)<.001
         ?limited:limited+(oldProgress-limited)*Math.exp(-dt*18);
+      // After a resize at the footer, the sticky layer can be above the
+      // viewport. Refresh its origin once when the sun comes back into view.
+      if(progress<1 && (oldProgress>=1 || !previous))measureOrigin();
       const view=rotation.current;
-      if(view.map && view.map!==uploaded){
+      if(view.map){
         gl!.activeTexture(gl!.TEXTURE1);
         gl!.texImage2D(gl!.TEXTURE_2D,0,gl!.RGBA,gl!.RGBA,gl!.UNSIGNED_BYTE,view.map);
         gl!.generateMipmap(gl!.TEXTURE_2D);
         gl!.activeTexture(gl!.TEXTURE0);
-        uploaded=view.map;
+        // texImage2D copies its source. Drop the decoded atlas and its
+        // backing store (32 MiB at 4096 × 2048) until the artwork changes.
+        view.map.width=0;
+        view.map=null;
         dirty=true;
       }
       const ease=(from:number,to:number)=>still||Math.abs(to-from)<.0001?to:from+(to-from)*(1-Math.exp(-dt*22));
@@ -566,10 +588,9 @@ export function WebSystemFlight({progress:scrollProgress,intensity,rotation}: Fl
       gl!.uniform1f(markLift,clip.loop ? weight*smooth(Math.min(1,lastTime/.9)) : 0);
       let overSun=false;
       if(pointer && approach<1){
-        const rect=node.parentElement!.getBoundingClientRect();
         const scale=cam.z/1.065/height/bodies[0].size;
-        const x=(pointer.clientX-rect.left-width/2)*scale+cam.x/bodies[0].size;
-        const y=(height/2-pointer.clientY+rect.top)*scale+cam.y/bodies[0].size;
+        const x=(pointer.clientX-stageLeft-width/2)*scale+cam.x/bodies[0].size;
+        const y=(height/2-pointer.clientY+stageTop)*scale+cam.y/bodies[0].size;
         overSun=x*x+y*y<=1;
         if(overSun){localX=x;localY=y;}
       }

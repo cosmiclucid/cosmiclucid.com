@@ -11,11 +11,12 @@ export function readPreference(): FxPreference {
 }
 
 export function readIntensity(): number {
+  const preset = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse), (max-width: 760px)").matches ? 65 : 100;
   try {
     const stored = localStorage.getItem('louislucid-fx-intensity');
-    const value = stored === null ? 100 : Number(stored);
-    return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 100;
+    const value = stored === null ? preset : Number(stored);
+    return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : preset;
   } catch {
-    return 100;
+    return preset;
   }
 }

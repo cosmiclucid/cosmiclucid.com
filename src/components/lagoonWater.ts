@@ -117,11 +117,21 @@ export function createWaterSurface(canvas: HTMLCanvasElement, image: HTMLImageEl
   const resolution=location('resolution'), rect=location('rect'), foreground=location('foreground'), time=location('time'), impulses=location('wakes[0]');
   const eye=location('eye');
   const packed=new Float32Array(maxWakes*4);
+  let skyTop:number|undefined;
   return {
     paint(frame:Frame,width:number,height:number,now:number,wakes:Wake[],ratio:number) {
-      if (gl.isContextLost()) return false;
+      if (gl.isContextLost()) { skyTop=undefined; return false; }
       const w=Math.round(width*ratio), h=Math.round(height*ratio);
-      if (canvas.width!==w || canvas.height!==h) { canvas.width=w; canvas.height=h; gl.viewport(0,0,w,h); }
+      if (canvas.width!==w || canvas.height!==h) {
+        canvas.width=w; canvas.height=h; gl.viewport(0,0,w,h);
+        skyTop=undefined;
+      }
+      // The sky and distant cliffs do not depend on time. Keep their composited
+      // frame while the horizon is below the screen; the foreground animates
+      // independently. Repaint when the camera moves or the layer reappears.
+      const skyOnly=frame.top+horizon*frame.h>=height;
+      if(skyOnly && skyTop===frame.top && canvas.hasAttribute('data-ready'))return true;
+      skyTop=skyOnly?frame.top:undefined;
       gl.uniform2f(resolution,w,h);
       gl.uniform4f(rect,frame.left/width,frame.top/height,frame.w/width,frame.h/height);
       gl.uniform1f(eye,frame.eye);

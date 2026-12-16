@@ -16,7 +16,7 @@ function decalFor(image:HTMLImageElement){
   const scale=Math.min(1,600/image.naturalWidth,280/image.naturalHeight);
   tile.width=Math.round(image.naturalWidth*scale);
   tile.height=Math.round(image.naturalHeight*scale);
-  const ctx=tile.getContext('2d')!;
+  const ctx=tile.getContext('2d',{willReadFrequently:true})!;
   ctx.drawImage(image,0,0,tile.width,tile.height);
   const pixels=ctx.getImageData(0,0,tile.width,tile.height);
   const data=pixels.data;
@@ -36,7 +36,8 @@ function decalFor(image:HTMLImageElement){
   return tile;
 }
 
-function paintMap(images:HTMLImageElement[],caption:string){
+type Decal = {image:HTMLImageElement; pixels:HTMLImageElement|HTMLCanvasElement};
+function paintMap(images:(Decal|undefined)[],caption:string){
   const map=document.createElement('canvas');
   // Supersample the artwork independently of the planet's screen resolution.
   map.width=matchMedia('(pointer:coarse)').matches ? 2048 : 4096;
@@ -45,9 +46,8 @@ function paintMap(images:HTMLImageElement[],caption:string){
   ctx.imageSmoothingQuality='high';
   const scale=map.width/tau;
   sites.forEach(({lon,lat},i)=>{
-    const image=images[i-1];
-    if(i && !image?.naturalWidth)return;
-    const decal=image && decalFor(image);
+    const decal=images[i-1];
+    if(i && !decal)return;
     ctx.save();
     ctx.translate((Math.PI+lon)*scale,(Math.PI/2-lat)*scale);
     ctx.scale(1/Math.cos(lat),1);
@@ -64,11 +64,12 @@ function paintMap(images:HTMLImageElement[],caption:string){
         ctx.fillStyle='#edffff';ctx.font='bold '+Math.round(h*.28)+'px system-ui';ctx.textAlign='center';
         const [first,second]=caption.split('|');
         ctx.fillText(first,0,-h*.055,w-24);ctx.fillText(second,0,h*.29,w-24);
-      }else{
+      }else if(decal){
+        const {image}=decal;
         const zoom=/-Logo\.svg/.test(image.src)?1.11:/seven.png/.test(image.src)?3.4:/deuber.png/.test(image.src)?1.35:1;
         const k=Math.min(w*.79/image.naturalWidth,h*.72/image.naturalHeight)*zoom;
         const dx=image.naturalWidth*k,dy=image.naturalHeight*k;
-        ctx.drawImage(decal,-dx/2,-dy/2,dx,dy);
+        ctx.drawImage(decal.pixels,-dx/2,-dy/2,dx,dy);
       }
       ctx.restore();
     }
@@ -80,7 +81,7 @@ function paintMap(images:HTMLImageElement[],caption:string){
 export function PartnerGlobe({partners,rotation,label,caption,onContact}:{
   partners:Partner[];rotation:RefObject<GlobeView>;label:string;caption:string;onContact:()=>void;
 }){
-  const grip=useRef<{el:HTMLDivElement;id:number;x:number;y:number;yaw:number;pitch:number;drag:boolean}|null>(null);
+  const grip=useRef<{el:HTMLDivElement;id:number;x:number;y:number;yaw:number;pitch:number;radius:number;drag:boolean}|null>(null);
   const links=useRef<HTMLDivElement>(null);
   const release=useCallback((pointerId?:number)=>{
     const g=grip.current;
@@ -107,11 +108,28 @@ export function PartnerGlobe({partners,rotation,label,caption,onContact}:{
   },[release]);
   useEffect(()=>{
     let live=true;
-    const images=partners.map(p=>{
-      const img=new Image();img.src='/lucidverse/web-studio/'+p.logo;return img;
-    });
-    Promise.allSettled(images.map(img=>img.decode())).then(()=>{
-      if(live)rotation.current.map=paintMap(images,caption);
+    // A cached page can decode all logos at once. Separate the matte pixel
+    // scans and atlas composition so they never share a single long microtask.
+    const schedule=(work:()=>void)=>{
+      if(window.requestIdleCallback)window.requestIdleCallback(work,{timeout:350});
+      else window.setTimeout(work,0);
+    };
+    const decals:(Decal|undefined)[]=new Array(partners.length);
+    let remaining=partners.length;
+    partners.forEach((partner,index)=>{
+      const image=new Image();
+      image.decoding='async';
+      image.src='/lucidverse/web-studio/'+partner.logo;
+      void image.decode().catch(()=>{}).then(()=>{
+        if(!live)return;
+        schedule(()=>{
+          if(!live)return;
+          if(image.naturalWidth)decals[index]={image,pixels:decalFor(image)};
+          if(--remaining===0)schedule(()=>{
+            if(live)rotation.current.map=paintMap(decals,caption);
+          });
+        });
+      });
     });
     return ()=>{live=false};
   },[partners,rotation,caption]);
@@ -141,7 +159,7 @@ export function PartnerGlobe({partners,rotation,label,caption,onContact}:{
       const {yaw,pitch}=rotation.current;
       release();
       e.currentTarget.setPointerCapture(e.pointerId);
-      grip.current={el:e.currentTarget,id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch,drag:false};
+      grip.current={el:e.currentTarget,id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch,radius:Math.max(1,e.currentTarget.clientWidth/2),drag:false};
     }}
     onPointerMove={e=>{
       const g=grip.current;
@@ -151,17 +169,20 @@ export function PartnerGlobe({partners,rotation,label,caption,onContact}:{
       }
       if(!g||e.pointerId!==g.id){
         const i=hit(e.currentTarget,e.clientX,e.clientY);
-        e.currentTarget.style.cursor=i===0||partners[i-1]?.path?'pointer':'grab';
-        e.currentTarget.title=i===0?caption.replace('|',' '):partners[i-1]?.title??'';
+        const cursor=i===0||partners[i-1]?.path?'pointer':'grab';
+        const title=i===0?caption.replace('|',' '):partners[i-1]?.title??'';
+        if(e.currentTarget.style.cursor!==cursor)e.currentTarget.style.cursor=cursor;
+        if(e.currentTarget.title!==title)e.currentTarget.title=title;
         return;
       }
       const dx=e.clientX-g.x,dy=e.clientY-g.y;
-      if(!g.drag && Math.hypot(dx,dy)<5)return;
-      g.drag=true;
-      e.currentTarget.dataset.dragging='';
-      const r=e.currentTarget.clientWidth/2;
-      rotation.current.yaw=g.yaw-dx/r;
-      rotation.current.pitch=clampPitch(g.pitch+dy/r);
+      if(!g.drag){
+        if(Math.hypot(dx,dy)<5)return;
+        g.drag=true;
+        e.currentTarget.dataset.dragging='';
+      }
+      rotation.current.yaw=g.yaw-dx/g.radius;
+      rotation.current.pitch=clampPitch(g.pitch+dy/g.radius);
     }}
     onLostPointerCapture={e=>release(e.pointerId)}
     onPointerCancel={e=>release(e.pointerId)}

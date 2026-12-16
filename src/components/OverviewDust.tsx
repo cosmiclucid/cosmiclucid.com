@@ -1,3 +1,4 @@
+import { getFxQuality } from '../hooks/fxQuality';
 import { useEffect, useRef } from 'react';
 
 export function OverviewDust({ intensity }: { intensity: number }) {
@@ -132,12 +133,12 @@ export function OverviewDust({ intensity }: { intensity: number }) {
       const expanding=fx>0 && waveAge<1;
       // Only the very slow twinkle is running at rest. Keep hover, trails and
       // particle bursts at the full display rate, including on 120 Hz screens.
-      if(fx && last && now-last<32 && !expanding && !sparks.length &&
+      if(fx && last && now-last<(getFxQuality()==='low'?48:32) && !expanding && !sparks.length &&
           activity<.002 && now-waveStart>850 && now-moved>90){
         frame=requestAnimationFrame(draw);
         return;
       }
-      const dt=Math.min(.05,Math.max(0,(now-last)/1000));
+      const dt=Math.min(.08,Math.max(0,(now-last)/1000));
       last=now;
       clock+=dt*fx;
       if(now-moved>90) activity*=Math.exp(-dt*3.6);
@@ -176,7 +177,13 @@ export function OverviewDust({ intensity }: { intensity: number }) {
         }
         ctx!.globalAlpha=Math.min(.96,.14+depth*.16+shine*(.20+.22*twinkle)+light*.52+pulse*.22);
         ctx!.fillStyle=light>.22?'#dfebff':star.color;
-        ctx!.beginPath();ctx!.arc(px,py,size,0,Math.PI*2);ctx!.fill();
+        // Match the disc area for sub-pixel stars without allocating a path.
+        if (size < .65) {
+          const side=size*Math.sqrt(Math.PI);
+          ctx!.fillRect(px-side/2,py-side/2,side,side);
+        } else {
+          ctx!.beginPath();ctx!.arc(px,py,size,0,Math.PI*2);ctx!.fill();
+        }
       }
       if(expanding && planetTrails.length)drawPlanetTrails(now,waveAge);
       else if(planetTrails.length)planetTrails.length=0;
@@ -218,9 +225,13 @@ export function OverviewDust({ intensity }: { intensity: number }) {
     }
     function wake(){if(!frame&&!document.hidden)frame=requestAnimationFrame(draw);}
     function resize(){
-      width=window.innerWidth;height=window.innerHeight;
-      const scale=Math.min(devicePixelRatio||1,1.6);
-      canvas!.width=Math.round(width*scale);canvas!.height=Math.round(height*scale);
+      const w=window.innerWidth,h=window.innerHeight;
+      const scale=Math.min(devicePixelRatio||1,1.6,Math.sqrt(4_000_000/(w*h)));
+      const pixelsW=Math.round(w*scale), pixelsH=Math.round(h*scale);
+      if (width===w && height===h && canvas!.width===pixelsW && canvas!.height===pixelsH) return;
+      width=w;height=h;
+      if(canvas!.width!==pixelsW) canvas!.width=pixelsW;
+      if(canvas!.height!==pixelsH) canvas!.height=pixelsH;
       ctx!.setTransform(scale,0,0,scale,0,0);last=0;wake();
     }
     resize();

@@ -24,7 +24,8 @@ export function useClientEnv(): ClientEnv {
       const isSmallScreen = width < 900;
       const isMobile = isMobileUA || isSmallScreen;
       const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-      setEnv({ isMobile, isSmallScreen, prefersReducedMotion });
+      setEnv(prev => prev.isMobile === isMobile && prev.isSmallScreen === isSmallScreen &&
+        prev.prefersReducedMotion === prefersReducedMotion ? prev : { isMobile, isSmallScreen, prefersReducedMotion });
     };
 
     compute();

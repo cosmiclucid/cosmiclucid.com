@@ -22,7 +22,7 @@ function publish(next: FxQuality) {
 
 // Measure browser frames, independent of the lower update rates of individual
 // shaders. One stall may spoil a good window but cannot cause a downgrade.
-export function createFxSampler(initial: FxQuality, change: (next: FxQuality) => void) {
+export function createFxSampler(initial: FxQuality, change: (next: FxQuality) => void, ceiling: FxQuality = 'high') {
   let index = levels.indexOf(initial);
   let elapsed = 0, frames = 0, late = 0;
   let strained = 0, stable = 0;
@@ -49,16 +49,16 @@ export function createFxSampler(initial: FxQuality, change: (next: FxQuality) =>
       recovery = sinceUpgrade <= 6 ? Math.min(40, recovery * 2) : 10;
       strained = 0;
       change(levels[--index]);
-    } else if (index < levels.length - 1 && stable >= recovery) {
+    } else if (index < levels.indexOf(ceiling) && stable >= recovery) {
       stable = sinceUpgrade = 0;
       change(levels[++index]);
     }
   };
 }
 
-export function monitorFxQuality(automatic: boolean, light: boolean) {
-  publish(light ? 'low' : 'high');
-  if (light || !automatic) return;
+export function monitorFxQuality(ceiling: FxQuality) {
+  publish(ceiling);
+  if (ceiling === 'low') return;
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let frame = 0, previous = 0;
@@ -72,7 +72,7 @@ export function monitorFxQuality(automatic: boolean, light: boolean) {
     cancelAnimationFrame(frame);
     if (document.hidden || reduced.matches) return;
     previous = 0;
-    sample = createFxSampler(quality, publish);
+    sample = createFxSampler(quality, publish, ceiling);
     frame = requestAnimationFrame(tick);
   }
   visibility();

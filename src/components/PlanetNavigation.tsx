@@ -1,3 +1,4 @@
+import { setOverviewHover } from './experienceSound';
 import {leavePlanet} from './planetTeleport';
 import { projectTrack, studioTracks, studioView } from './studioOrbits';
 import { playAccent, playOrbitCue } from './experienceSound';
@@ -378,6 +379,7 @@ function zoomPercent(logDistance: number) {
 }
 
 export function ProductionPlanets({ intensity }: { intensity: number }) {
+  useEffect(()=>()=>setOverviewHover(),[]);
   const [camera, setCamera] = useState(() => ({ yaw: studioView.yaw, pitch: studioView.pitch, distance: studioView.distance }));
   const hud = useHudZoomSlot();
   const zoom = useRef({ position: Math.log(camera.distance), target: Math.log(camera.distance), velocity: 0, frame: 0, last: 0 });
@@ -571,7 +573,13 @@ export function ProductionPlanets({ intensity }: { intensity: number }) {
     <svg className="studio-tracks" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       {paths}
     </svg>
-    <div className="studio-sun" data-motion={intensity > 0} style={{transform: `translate(-50%,-50%) scale(${1/camera.distance})`}}><PlanetSurface world="production" intensity={intensity} /></div>
+    <div className="studio-sun"
+      onPointerEnter={()=>setOverviewHover('production')}
+      onPointerDown={()=>setOverviewHover('production')}
+      onPointerLeave={()=>setOverviewHover()}
+      onPointerCancel={()=>setOverviewHover()}
+      onPointerUp={e=>{if(e.pointerType!=='mouse')setOverviewHover();}}
+      data-motion={intensity > 0} style={{transform: `translate(-50%,-50%) scale(${1/camera.distance})`}}><PlanetSurface world="production" intensity={intensity} /></div>
     <nav aria-label="Audiovisual Production">
       {studioTracks.map(track => {
         const {id} = track;

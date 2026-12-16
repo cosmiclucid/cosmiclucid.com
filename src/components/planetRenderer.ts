@@ -216,6 +216,9 @@ interface Surface {
   landingWidth?: number;
   visible: boolean;
   dirty: boolean;
+  overview: boolean;
+  lastPaint?: number;
+  lastSlot?: number;
   texture?: WebGLTexture;
   angle: number;
   view?: { yaw: number; pitch: number };
@@ -263,32 +266,59 @@ function createRenderer() {
   const viewBasis = gl.getUniformLocation(program, 'viewBasis');
   const atlasTexel = gl.getUniformLocation(program, 'atlasTexel');
   const surfaces = new Set<Surface>();
+  const uploads = new Map<Surface,HTMLImageElement>();
   let frame = 0;
-  let previous = 0;
   let lost = false;
 
   function schedule() {
     if (!frame && !lost && !document.hidden) frame = requestAnimationFrame(draw);
   }
 
+  // Decodes often complete in one batch on a warm cache. Mipmap creation
+  // is expensive, so upload at most one texture per animation frame.
+  const upload = (s: Surface, img: HTMLImageElement) => {
+    const texture = gl.createTexture();
+    if (!texture) { s.canvas.dataset.fallback = 'true'; return; }
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, s.world === 'production' ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    s.texture = texture;
+  };
+
   function draw(now: number) {
     frame = 0;
+    if(document.hidden || lost)return;
+    const pending=uploads.entries().next().value;
+    if(pending){
+      uploads.delete(pending[0]);
+      upload(pending[0],pending[1]);
+      if(uploads.size)schedule();
+    }
     const visible = [...surfaces].filter(s => s.visible && s.texture);
-    if (document.hidden || !visible.length || lost) { previous = 0; return; }
-    const activeGold = visible.length === 1 && visible[0].world === 'marketing'
-      && (visible[0].hover?.strength ?? 0) > .001;
-    const interval = activeGold ? 1000 / 60 : visible.some(s => s.options.approaching || s.world === 'production') ? 1000 / 30 : 1000 / 24;
-    // Keep the ocean and the island on the same rotation during a gesture.
-    const turning = visible.some(s => s.world === 'about' && s.view && s.dirty);
-    if (!turning && previous && now - previous < interval - 1) { schedule(); return; }
-    const dt = previous ? Math.min((now - previous) / 1000, .1) : 0;
-    previous = now;
+    if (!visible.length) return;
     const quality = getFxQuality();
     const scale = quality === 'low' ? .76 : quality === 'balanced' ? .88 : 1;
     for (const s of visible) {
       if (!s.dirty && s.options.intensity === 0) continue;
+      // Split the seven texture copies across display frames. The sun and
+      // web globe are the two costliest shaders, so give them opposite slots.
+      // CSS orbits, pointer tracking and the flight camera remain continuous.
+      const interactive = s.options.approaching || (s.hover?.target ?? 0)>0 || (s.hover?.strength ?? 0)>.01;
+      const hz = interactive && quality!=='low' ? 60
+        : s.overview ? (quality==='low' && !interactive ? 20 : 30)
+        : s.world==='production' || s.options.approaching ? 30 : 24;
+      const offset = s.overview && (s.world==='websites' || s.world==='audio' || s.world==='about') ? .5 : 0;
+      const slot = Math.floor(now*hz/1000+offset);
+      if (!s.dirty && s.lastSlot===slot) continue;
+      const dt = s.lastPaint===undefined ? 0 : Math.min((now-s.lastPaint)/1000,.1);
+      s.lastPaint=now;
+      s.lastSlot=slot;
       // ResizeObserver reports layout pixels independently of hover and camera transforms.
-      const overviewRing = s.world === 'about' && !!s.canvas.closest('.lv-globe-body');
+      const overviewRing = s.world === 'about' && s.overview;
       const density = overviewRing ? 3 : Math.min(devicePixelRatio, 2);
       const size = s.view ? 1024 : s.landingWidth
         ? Math.min(1024, Math.max(512, Math.ceil(s.landingWidth * Math.max(1.5, density))))
@@ -341,19 +371,21 @@ function createRenderer() {
       s.dirty = false;
     }
     if (visible.some(s => s.options.intensity > 0)) schedule();
-    else previous = 0;
+    else for (const s of visible) s.lastPaint=undefined;
   }
 
   function onVisibilityChange() {
-    previous = 0;
+    for (const s of surfaces) s.lastPaint=undefined;
     if (!document.hidden) schedule();
   }
   buffer.addEventListener('webglcontextlost', () => {
     lost = true;
+    uploads.clear();
     cancelAnimationFrame(frame);
     surfaces.forEach(s => {
       s.context.clearRect(0, 0, s.canvas.width, s.canvas.height);
       delete s.canvas.dataset.ready;
+      s.canvas.dataset.fallback = 'true';
     });
   });
   document.addEventListener('visibilitychange', onVisibilityChange);
@@ -361,26 +393,16 @@ function createRenderer() {
   return {
     add(s: Surface) {
       surfaces.add(s);
-      const img = new Image();
-      img.onerror = () => { if (surfaces.has(s)) s.canvas.dataset.fallback = 'true'; };
-      img.onload = () => {
+      if (lost) { s.canvas.dataset.fallback = 'true'; return; }
+      void textureImage(s.world).then(img=>{
         if (!surfaces.has(s) || lost) return;
-        const texture = gl.createTexture();
-        if (!texture) { s.canvas.dataset.fallback = 'true'; return; }
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, s.world === 'production' ? gl.REPEAT : gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.generateMipmap(gl.TEXTURE_2D);
-        s.texture = texture;
+        uploads.set(s,img);
         schedule();
-      };
-      img.src = s.world === 'production' ? '/lucidverse/solar-convection.png' : '/lucidverse/' + s.world + '-surface.webp';
+      }).catch(()=>{if(surfaces.has(s))s.canvas.dataset.fallback='true';});
     },
     schedule,
     remove(s: Surface) {
+      uploads.delete(s);
       surfaces.delete(s);
       if (s.texture) gl.deleteTexture(s.texture);
       if (surfaces.size) return;
@@ -394,6 +416,19 @@ function createRenderer() {
   };
 }
 
+const textures=new Map<PlanetWorld,Promise<HTMLImageElement>>();
+function textureImage(world:PlanetWorld){
+  const cached=textures.get(world);
+  if(cached)return cached;
+  const image=new Image();
+  image.decoding='async';
+  image.src=world==='production'?'/lucidverse/solar-convection.png':'/lucidverse/'+world+'-surface.webp';
+  const task=image.decode().then(()=>image);
+  textures.set(world,task);
+  void task.catch(()=>textures.delete(world));
+  return task;
+}
+
 let renderer: ReturnType<typeof createRenderer>;
 export function attachPlanet(canvas: HTMLCanvasElement, world: PlanetWorld) {
   const context = canvas.getContext('2d');
@@ -402,7 +437,7 @@ export function attachPlanet(canvas: HTMLCanvasElement, world: PlanetWorld) {
   if (!engine) { canvas.dataset.fallback = 'true'; return; }
   const surface: Surface = {
     canvas, context, world, width: canvas.clientWidth, visible: true, dirty: true,
-    angle: orbit[world].phase, options: { intensity: 0 },
+    overview: !!canvas.closest('.lv-scene'), angle: orbit[world].phase, options: { intensity: 0 },
   };
   const hit = canvas.closest('.lv-destination, .studio-sun') ?? canvas;
   function setGoldTouch(aimX:number, aimY:number, speed:number) {
@@ -461,6 +496,7 @@ export function attachPlanet(canvas: HTMLCanvasElement, world: PlanetWorld) {
   resize.observe(canvas);
   const observer = new IntersectionObserver(([entry]) => {
     surface.visible = entry.isIntersecting;
+    if (!surface.visible) surface.lastPaint=undefined;
     engine.schedule();
   });
   observer.observe(canvas);

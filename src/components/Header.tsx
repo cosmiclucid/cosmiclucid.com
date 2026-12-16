@@ -13,8 +13,6 @@ type HeaderProps = {
   onFxPreferenceChange: (preference: FxPreference) => void;
   intensity: number;
   onIntensityChange: (intensity: number) => void;
-  automatic: boolean;
-  onAutomaticChange: (value: boolean) => void;
 };
 
 export function Header({
@@ -22,14 +20,15 @@ export function Header({
   onFxPreferenceChange,
   intensity,
   onIntensityChange,
-  automatic,
-  onAutomaticChange,
 }: HeaderProps) {
   const header = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
   const action = useContactAction();
   const currentWorld = worlds.find(world => world.path === pathname.replace(/\/$/, ''));
+  const hasPlanetNavigation = !!currentWorld;
   useEffect(() => {
+    // The full-size transfer posters are only used by interplanetary links.
+    if (!hasPlanetNavigation) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (connection?.saveData || connection?.effectiveType?.includes('2g')) return;
     const timer = window.setTimeout(() => {
@@ -40,7 +39,7 @@ export function Header({
       }
     }, 750);
     return () => clearTimeout(timer);
-  }, []);
+  }, [hasPlanetNavigation]);
   useEffect(() => {
     const node = header.current!;
     let fade = -1;
@@ -88,7 +87,7 @@ export function Header({
         </Link>
         <WebsiteSettings fxPreference={fxPreference} onFxPreferenceChange={onFxPreferenceChange}
           intensity={intensity} onIntensityChange={onIntensityChange}
-          automatic={automatic} onAutomaticChange={onAutomaticChange} />
+          />
       </div>
     </motion.header>
   );

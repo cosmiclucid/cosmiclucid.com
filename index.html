@@ -160,7 +160,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
         function playStudioArrival() {
           if(document.querySelector('#studio-intro')) return;
           const key = 'studio-arrival-stardust';
-          try { if(sessionStorage.getItem(key)) return; } catch {}
+          let replay=false;
+          try { replay=!!sessionStorage.getItem(key); } catch {}
           const intro = document.querySelector('#arrival-template').content.firstElementChild.cloneNode(true);
           document.documentElement.classList.remove('arrival-reveal');
           document.documentElement.classList.add('arrival-active');
@@ -244,7 +245,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           const film = '/lucidverse/lucidverse-intro-'+edition+'.mp4?v=upscaled1';
           let filmURL;
           // Mobile browsers may defer a media element's download until play().
-          fetch(film,{signal:events.signal}).then(response=>{
+          if(!replay) fetch(film,{signal:events.signal}).then(response=>{
             if (!response.ok) throw Error('Intro unavailable');
             return response.blob();
           }).then(blob=>{
@@ -252,7 +253,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             filmURL = URL.createObjectURL(blob);
             video.src = filmURL;
           }).catch(()=>{ if (!finished) video.src = film; });
-          if (!constrained && typeof DecompressionStream === 'function') {
+          if (typeof DecompressionStream === 'function') {
             const rig = document.createElement('link');
             rig.rel = 'preload';
             rig.as = 'fetch';
@@ -269,7 +270,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           const started = performance.now();
           // Allow the brand entrance and initial GPU setup to run before counting.
           const countFrom = started + (reduced ? 0 : 1000);
-          const fallbackAt = started + 35000;
+          const fallbackAt = started + 60000;
           let progress = 0, percent = 0, last = countFrom, completeAt = 0;
           let loaded = false, nextCheck = 0;
           let target = 0;
@@ -281,10 +282,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             const surfaces = Array.from(scene?.querySelectorAll('canvas[data-surface]') || []);
             const painted = surfaces.filter(c=>c.dataset.ready || c.dataset.fallback).length;
             const planets = painted / (surfaces.length || 1);
-            const playable = !!video.error || video.readyState >= 3 ||
+            const playable = replay || !!video.error || video.readyState >= 3 ||
               (filmURL && now-started >= 5000);
             const audio = root.hasAttribute('data-intro-audio-ready') &&
-              (intro.hasAttribute('data-welcome-ready') || now>=fallbackAt);
+              (intro.hasAttribute('data-welcome-ready') || now>=fallbackAt) &&
+              (root.hasAttribute('data-orbit-audio-ready') || now-started >= 12000);
             const galaxy = scene?.querySelector('lucid-fitness');
             const galaxyReady = !galaxy || galaxy.hasAttribute('data-prepared') || reduced ||
               navigator.connection?.saveData || now-started >= 9000;
@@ -363,7 +365,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             logo.remove();
             cinema.showModal();
             window.dispatchEvent(new CustomEvent('lucid-enter',{detail:{video}}));
-            if (video.error) return finish();
+            if (replay || video.error) return finish();
             // Start the soundtrack in the original click gesture on mobile Safari.
             video.play().catch(()=>finish());
             if (video.requestVideoFrameCallback) movieFrame=video.requestVideoFrameCallback(watchFrame);

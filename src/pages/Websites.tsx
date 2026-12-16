@@ -53,15 +53,24 @@ const work = [
 ];
 const website = serviceContent.websites;
 
+// Do not mount and animate a second fullscreen canvas during the final
+// approach to Partners. The footer has a 14svh fade at its leading edge.
+function FooterStars({intensity}:{intensity:number}){
+  const host=useRef<HTMLDivElement>(null);
+  const [visible,setVisible]=useState(false);
+  useEffect(()=>{
+    const observer=new IntersectionObserver(([entry])=>setVisible(entry.isIntersecting),{rootMargin:'0px 0px -2px'});
+    observer.observe(host.current!);
+    return ()=>observer.disconnect();
+  },[]);
+  return <div ref={host} className="web-finale-stars" aria-hidden="true">
+    {visible && <CosmicBackground pointerLight={intensity}/>}
+  </div>;
+}
+
 export default function Websites({intensity = 1}:{intensity?:number}) {
   const rotation=useRef<GlobeView>({yaw:0,pitch:0,shownYaw:0,shownPitch:0,map:null});
   const contact=useRef<HTMLDivElement>(null);
-  const [showStars,setShowStars]=useState(false);
-  useEffect(()=>{
-    const observer=new IntersectionObserver(([entry])=>setShowStars(entry.isIntersecting),{rootMargin:'240px 0px'});
-    observer.observe(contact.current!);
-    return ()=>observer.disconnect();
-  },[]);
   const page = useRef<HTMLDivElement>(null);
   const story = useRef<HTMLDialogElement>(null);
   const lens = useRef<SVGFEDisplacementMapElement>(null);
@@ -308,7 +317,7 @@ export default function Websites({intensity = 1}:{intensity?:number}) {
     </div></section>
   </div>
   <div ref={contact} tabIndex={-1} id="web-contact" className="web-finale inline-contact">
-    {showStars && <div className="web-finale-stars" aria-hidden="true"><CosmicBackground pointerLight={fx}/></div>}
+    <FooterStars intensity={fx}/>
     <div className="meet-contact-window"><Contact embedded intensity={intensity}/></div>
     <Footer/>
   </div></>;

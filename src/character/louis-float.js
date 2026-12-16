@@ -1,3 +1,4 @@
+import {modelBlob,warmIsland} from './modelAssets.js';
 import {mountMeetSurface} from './meetSurface.js';
 import {createLucidMotion} from './lucid-motion.js';
 import * as THREE from 'three';
@@ -48,22 +49,47 @@ async function warmPilot(renderer,scene,camera,model,signal) {
   await nextFrame();
 }
 
-// Stream the smaller, gzip-packed rig through the browser's native decoder.
-// The original GLB remains usable on older browsers and during rolling deploys.
-async function loadLouis(loader,signal) {
+// Keep the fetch on the page so it reuses the intro preload. Retain the
+// Blob for the native fallback if worker startup is blocked or unavailable.
+async function unpackRig(blob,signal) {
+  signal.throwIfAborted();
+  let worker,timeout,abort;
+  try {
+    worker=new Worker(new URL('./unpackRig.worker.js',import.meta.url),{type:'module'});
+    return await new Promise((resolve,reject)=>{
+      abort=()=>reject(signal.reason);
+      signal.addEventListener('abort',abort,{once:true});
+      worker.onmessage=({data})=>data ? resolve(data) : reject();
+      worker.onerror=event=>{event.preventDefault();reject();};
+      worker.onmessageerror=()=>reject();
+      timeout=setTimeout(reject,8000);
+      worker.postMessage(blob);
+    });
+  } catch {
+    signal.throwIfAborted();
+    return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  } finally {
+    if(abort)signal.removeEventListener('abort',abort);
+    clearTimeout(timeout);
+    worker?.terminate();
+  }
+}
+
+async function loadModel(loader,signal,file,fallback) {
   if(typeof DecompressionStream==='function'){
     try {
-      const response=await fetch(asset('LUCID-v12-lite.bin'),{signal});
-      if(!response.ok)throw Error('Missing web rig');
-      const decoded=response.body.pipeThrough(new DecompressionStream('gzip'));
-      const bytes=await new Response(decoded).arrayBuffer();
+      const bytes=await unpackRig(await modelBlob(file),signal);
       signal.throwIfAborted();
       return await loader.parseAsync(bytes,asset('./'));
     } catch(error) {
       if(signal.aborted)throw error;
     }
   }
-  return loader.loadAsync(asset('LUCID-v12.glb'));
+  return loader.loadAsync(asset(fallback));
+}
+
+if(document.querySelector('#studio-intro') && !navigator.connection?.saveData){
+  window.addEventListener('lucid-enter',warmIsland,{once:true});
 }
 
 class LouisFloat extends HTMLElement {
@@ -284,7 +310,7 @@ class LouisFloat extends HTMLElement {
           station=energyLink.dataset.station;
           hintDue=time+1050;
         }
-        const offer=!document.querySelector(".solar-journey[data-diving]") && time>=hintDue && !quietHands && !pendingFlip && !dragging && !flight && !this.userPaused &&
+        const offer=!document.querySelector('.solar-journey[data-diving], [data-clear-pilot], [data-finale], body[data-web-station="Partners"]') && time>=hintDue && !quietHands && !pendingFlip && !dragging && !flight && !this.userPaused &&
           !energyLink.hasAttribute('data-hint-active') && !this.hasAttribute('data-departing');
         if(!offer && motion.state==='EnergieButton')motion.hover();
         settled=offer && motion.state==='Schweben'?settled+dt:0;
@@ -360,8 +386,11 @@ class LouisFloat extends HTMLElement {
       const tall=energyLink?1.7:1.5;
       canvas.style.height=tall*100+'%';canvas.style.top=(1-tall)*50+'%';
       camera.left=-height*aspect*wide/2;camera.right=-camera.left;camera.top=height*tall/2;camera.bottom=-camera.top;camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,energyLink?2:1.65,1800/(w*wide),1700/(h*tall)));
-      renderer.setSize(w*wide,h*tall,false);if(model&&!warming)render();
+      const ratio=Math.min(window.devicePixelRatio||1,energyLink?2:1.65,1800/(w*wide),1700/(h*tall));
+      if(canvas.width!==Math.floor(w*wide*ratio)||canvas.height!==Math.floor(h*tall*ratio)||renderer.getPixelRatio()!==ratio){
+        renderer.setDrawingBufferSize(w*wide,h*tall,ratio);
+      }
+      if(model&&!warming)render();
     };
     const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(this);resize();
     const observer=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;previous=0;if(visible)wake();});observer.observe(this);
@@ -390,7 +419,9 @@ class LouisFloat extends HTMLElement {
       this.refresh=null;this.cleanup=null;
     };
     const loader=new GLTFLoader().setDRACOLoader(draco);
-    loadLouis(loader,controller.signal).then(async gltf=>{
+    const about=location.pathname.replace(/\/$/,'')==='/about';
+    if(about)warmIsland();
+    loadModel(loader,controller.signal,'LUCID-v12-lite.bin','LUCID-v12.glb').then(async gltf=>{
       await nextFrame();
       if(disposed){disposeModel(gltf.scene);return;}
       const clip=THREE.AnimationClip.findByName(gltf.animations,'Schweben');
@@ -435,8 +466,7 @@ class LouisFloat extends HTMLElement {
       motion.update(0);
       if(this.hasAttribute('data-arrive'))arrivalVeil=document.querySelector('.orbit-flight[aria-hidden="true"]');
       const landing=this.hasAttribute('data-arrive')&&!this.userPaused && location.pathname.replace(/\/$/,'')==='/about';
-      if(landing)actor.visible=false;
-      else if(this.hasAttribute('data-arrive')&&!this.userPaused){
+      if(!landing && this.hasAttribute('data-arrive')&&!this.userPaused){
         motion.teleportTo(actor.position);
         motion.update(37/24+.01);
         arrivalPending=true;
@@ -445,7 +475,7 @@ class LouisFloat extends HTMLElement {
       if(actor.visible)await warmPilot(renderer,scene,camera,model,controller.signal);
       if(disposed)return;
       warming=false;
-      if(location.pathname.replace(/\/$/,'')==='/about')loader.load(asset('./Palmenplanet.glb'),world=>{
+      if(about)loadModel(loader,controller.signal,'island-v1.bin','Palmenplanet.glb').then(world=>{
         if(disposed){disposeModel(world.scene);return;}
         const globe=document.querySelector('.meet-sphere');
         if(!globe){disposeModel(world.scene);actor.visible=true;wake();return;}
@@ -466,7 +496,7 @@ class LouisFloat extends HTMLElement {
         };
         if(globe.meetView)mount();
         else globe.addEventListener('meet-view',mount,{once:true,signal:controller.signal});
-      },undefined,()=>{if(!disposed&&!departure){actor.visible=true;wake();}});
+      }).catch(()=>{if(!disposed&&!departure){actor.visible=true;wake();}});
       resize();this.dataset.state='ready';wake();
       this.dispatchEvent(new CustomEvent('louis-ready',{detail:{duration:clip.duration}}));
     }).catch(error=>{if(!disposed){this.dataset.state='fallback';this.dispatchEvent(new CustomEvent('louis-error',{detail:String(error)}));}});

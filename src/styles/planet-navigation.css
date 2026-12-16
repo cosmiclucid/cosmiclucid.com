@@ -139,3 +139,7 @@
 .photo-orbit__stage .nearby-planets {z-index:5;perspective:none}
 .photo-orbit__stage .nearby-planets a {filter:blur(var(--neighbor-blur,0px));width:max-content;right:auto;transform-origin:center}
 .photo-orbit__stage .nearby-planets b {position:absolute;left:50%;top:100%;width:max-content;transform:translateX(-50%);opacity:var(--label-reveal,0);font-weight:500}
+
+.studio-stage .studio-sun:not(:has(canvas[data-ready])) {
+  background: url('/lucidverse/production.webp') center / cover no-repeat;
+}

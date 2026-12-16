@@ -250,7 +250,7 @@ body[data-web-station="Partners"] > .lucid-glass-hint{visibility:hidden}
 }
 .web-finale .lucid-footer__legal,.web-finale .lucid-footer__social a{color:#e2e4fa}
 .web-tour[data-finale] .web-nav-shell{visibility:hidden}
-body:has(.web-tour[data-finale]) :is(.louis-companion:not([data-placed]):not(:has([aria-expanded=true])),.lucid-glass-hint){visibility:hidden}
+body:has(.web-tour[data-finale]) .lucid-glass-hint{visibility:hidden}
 .web-finale:focus{outline:none}
 .web-project-foot a{overflow-wrap:anywhere}
 @media(max-width:560px),(max-width:720px) and (orientation:portrait){
@@ -274,7 +274,7 @@ body:has(.web-tour[data-finale]) :is(.louis-companion:not([data-placed]):not(:ha
 .partner-hint{position:absolute;top:78svh;left:50%;translate:-50% 0;white-space:nowrap;margin:0}
 .partner-cta{position:absolute;bottom:max(calc(17svh - 48px),calc(70px + max(18px,env(safe-area-inset-bottom))));left:0;width:100%;pointer-events:auto}
 .partner-cta .web-contact{margin:0}
-body[data-web-station="Partners"] :is(.louis-companion:not([data-placed]),.lucid-glass-hint){visibility:hidden}
+body[data-web-station="Partners"] .lucid-glass-hint{visibility:hidden}
 }
 /* On shorter phones the space below the globe holds the CTA and the HUD.
    Keep the rotation cue with the title so neither control covers the other. */
@@ -326,7 +326,15 @@ body[data-web-station="Partners"] :is(.louis-companion:not([data-placed]),.lucid
   body:has(.web-tour) .lucid-glass-hint{max-width:126px;font-size:11px;line-height:1.3}
   body:has(.web-tour) .louis-companion:has(louis-float:is([data-state="fallback"],[data-still])) .energy-link{font-size:11px;padding:8px;right:-8px}
 }
-body:has(.web-tour[data-clear-pilot]) > .lucid-glass-hint,
-body:has(.web-tour[data-clear-pilot]) .louis-companion:not([data-placed]):not(:focus-within,:has([aria-expanded=true])){
+body:has(.web-tour[data-clear-pilot]) > .lucid-glass-hint{
   visibility:hidden;
+}
+
+/* Size the backing canvas once for the largest phone viewport. Fixed
+   positioning takes it out of flow, so no sticky offset is needed. */
+@media (any-pointer:coarse), (max-width:760px) {
+  html:has(.web-tour) {overscroll-behavior-y:none}
+  .web-space {position:fixed;inset:0 0 auto;height:100vh;height:100lvh}
+  .web-space + .web-nav-shell {margin-top:0}
+  .web-finale-stars [data-starfield] {height:100vh;height:100lvh}
 }

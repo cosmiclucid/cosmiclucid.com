@@ -90,5 +90,5 @@ html.lv-in-flight footer { visibility: hidden }
   background:radial-gradient(ellipse at center,#efffff 0%,#6edcffcd 16%,#306aff88 36%,transparent 70%),
     radial-gradient(ellipse at center,transparent 28%,#90faff66 32%,#946eff33 34%,transparent 39%);
 }
-louis-float[data-arrive]:not([data-state="ready"]) {opacity:0}
+/* Keep the poster visible during a slow arrival or WebGL fallback. */
 louis-float[data-departing] {pointer-events:none}

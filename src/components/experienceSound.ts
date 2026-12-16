@@ -77,6 +77,15 @@ function createMixer() {
   let neonSource: AudioBufferSourceNode | undefined;
   const hoverBuffers = new Map<string, Promise<AudioBuffer>>();
   let playingHover = '';
+  function hoverSample(file:string) {
+    let buffer=hoverBuffers.get(file);
+    if(!buffer){
+      buffer=load(file);
+      hoverBuffers.set(file,buffer);
+      void buffer.catch(()=>hoverBuffers.delete(file));
+    }
+    return buffer;
+  }
   function syncNeon() {
     const at = ctx.currentTime;
     const file = !preferences.enabled || !preferences.sfxVolume || document.hidden ? ''
@@ -94,12 +103,7 @@ function createMixer() {
       }
     }
     if (!file || neonSource) return;
-    let neonBuffer = hoverBuffers.get(file);
-    if (!neonBuffer) {
-      neonBuffer = load(file);
-      hoverBuffers.set(file, neonBuffer);
-      void neonBuffer.catch(() => hoverBuffers.delete(file));
-    }
+    const neonBuffer=hoverSample(file);
     const source = neonSource = ctx.createBufferSource();
     void neonBuffer.then(buffer=>{
       if (neonSource!==source) return;
@@ -246,7 +250,7 @@ function createMixer() {
   }
   function createDeck(theme: string) {
     const audio = new Audio();
-    audio.preload = 'none';
+    audio.preload = 'auto';
     audio.src = base + theme;
     audio.loop = true;
     const gain = ctx.createGain();
@@ -317,6 +321,10 @@ function createMixer() {
         : performance.now() + (ctx.outputLatency || 0)*1000;
     } catch { /* The visual gesture can complete without audio. */ }
   }
+  if(document.querySelector('#studio-intro')){
+    void Promise.allSettled([sample('teleport'),hoverSample('magma.wav'),hoverSample('gold.m4a'),hoverSample(neonSample)])
+      .then(()=>document.documentElement.setAttribute('data-orbit-audio-ready',''));
+  }else if(location.pathname.startsWith('/production'))void hoverSample('magma.wav').catch(()=>{});
   for (const kind of Object.keys(accents) as Accent[]) void sample(kind).catch(() => {});
   let unfold: AudioBuffer | undefined;
   let loadingUnfold = false;

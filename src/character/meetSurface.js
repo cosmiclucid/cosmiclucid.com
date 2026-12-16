@@ -174,8 +174,10 @@ export function mountMeetSurface({island,actor,scene,renderer,camera,host,globe,
     camera.top=(center-top)/pixels;camera.bottom=camera.top-h/pixels;
     camera.position.set(0,0,15);
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1,2000/Math.max(w,h)));
-    renderer.setSize(w,h,false);
+    const ratio=Math.min(2,window.devicePixelRatio||1,2000/Math.max(w,h));
+    if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio)||renderer.getPixelRatio()!==ratio){
+      renderer.setDrawingBufferSize(w,h,ratio);
+    }
     view();
   }
   resize();

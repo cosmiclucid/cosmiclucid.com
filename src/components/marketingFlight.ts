@@ -29,6 +29,8 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
   const cards=Array.from(host.querySelectorAll<HTMLElement>('.sky-pass>div,.marketing-bubble'));
   const copy=cards.map(card=>Array.from(card.querySelectorAll<HTMLElement>("small,h2,p")));
   const sky=cards.filter(card=>!card.classList.contains('marketing-bubble'));
+  const skyDepth=sky.map(()=>0);
+  let firstLift=0;
   const companion=document.querySelector<HTMLElement>('.louis-companion');
   let lagoon:HTMLImageElement|null=null, ocean:HTMLImageElement|null=null;
   let orbit:HTMLCanvasElement|null=null, bed:HTMLCanvasElement|null=null, softOcean:HTMLCanvasElement|null=null;
@@ -36,6 +38,15 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
   let frame=0, guided=false, start=0, from=0, last=0, lastScroll=0, speed=0, scrollPending=true;
   let moving=false, density=1;
   let geometry:ReturnType<typeof positionCards>|undefined;
+  let dimensions:ReturnType<typeof measure>|undefined;
+  function measure(){
+    const width=art.clientWidth,height=art.clientHeight;
+    // The background covers the largest viewport. Use the same stable step
+    // as the content tracks even while Safari collapses its toolbars.
+    const step=intro.clientHeight || height;
+    const finish=(stops.at(-1)!.getBoundingClientRect().bottom-host.getBoundingClientRect().top)/step;
+    return {width,height,step,finish};
+  }
   function load(file:string,ready:(image:HTMLImageElement)=>void){
     const image=new Image();
     image.decoding='async';
@@ -80,7 +91,8 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
     if(still){stops[0].scrollIntoView();return;}
     guide(-host.getBoundingClientRect().top/intro.clientHeight,performance.now());schedule();
   },{signal});
-  let pointer:PointerEvent|null=null, velocity=0, goldActive=false, lastInput=0;
+  let pointer:PointerEvent|null=null, wakePointer:PointerEvent|null=null;
+  let velocity=0, goldActive=false, lastInput=0;
   let previewStart:number|undefined;
   function stopGold(){
     if(!goldActive)return;
@@ -89,7 +101,7 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
     setOverviewHover();
   }
   function resetGold(){
-    pointer=null;
+    pointer=wakePointer=null;
     previewStart=-Infinity;
     stopGold();
   }
@@ -98,44 +110,41 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
   host.addEventListener('pointerleave',resetGold,{signal});
   host.addEventListener('pointercancel',resetGold,{signal});
   host.addEventListener('pointermove',e=>{
-    lastInput=performance.now();
+    if(still)return;
+    if(lastScroll<diveEnd)lastInput=performance.now();
     if(e.pointerType==='mouse'){
       const elapsed=pointer ? e.timeStamp-pointer.timeStamp : 0;
       velocity=elapsed>0 && elapsed<180 ? Math.hypot(e.movementX,e.movementY)/elapsed : 0;
       pointer=e;
     }
-    if(still||lastScroll<1||lastScroll>=diveEnd||wakes.length && performance.now()/1000-wakes.at(-1)!.born<.09)return;
-    const rect=art.getBoundingClientRect();
-    const {frame:f,lens}=flightFrame(rect.width,rect.height,lastScroll);
-    if(lens===1||e.clientY<rect.top+f.waterY)return;
-    wakes.push({u:(e.clientX-rect.left-f.left)/f.w,v:sourceY(f,e.clientY-rect.top),born:performance.now()/1000,strength:.6});
-    if(wakes.length>maxWakes)wakes.shift();
+    // High-rate trackpads can send several samples before a frame. Project only
+    // the latest one against the same camera and stage as the actual draw.
+    if(lastScroll>=1 && lastScroll<diveEnd)wakePointer=e;
   },{signal});
   // The lens content moves continuously. Its bounds, copy and panel transforms
   // depend only on scroll and layout, so don't remeasure them on every ripple.
   function positionCards(height:number,scroll:number,flight:ReturnType<typeof flightFrame>,reading:number,landing:number,light:boolean){
     const stage=art.getBoundingClientRect();
-    const positions=still?[]:sky.map(card=>{
-      const track=card.parentElement!.getBoundingClientRect();
-      return 1-(track.top+card.offsetTop+card.offsetHeight/2-stage.top)/height;
-    });
-    diveButton.style.opacity=String(1-ramp(4.01,diveLaunch-.035,scroll));
-    host.toggleAttribute('data-diving',scroll>=diveLaunch && scroll<diveEnd);
-    if(diveButton.inert!==(scroll>=diveLaunch-.035))diveButton.inert=scroll>=diveLaunch-.035;
     const lead=.25*diveScrollPerSecond;
     const arrival=still?1:ramp(diveHandoff-.34-lead,diveHandoff-lead,scroll);
-    const lift=still?0:(.16-lead)*(1-reading)+.22*(1-arrival);
-    stops[0].style.translate=lift?'0 '+height*lift+'px':'none';
-    stops[0].style.opacity=String(arrival);
-    backdrop.style.setProperty('--landing',String(landing));
-    intro.style.setProperty('--intro',String(1-ramp(.05,.52,scroll)));
-    positions.forEach((t,index)=>{
-      const z=-880*(1-ramp(-.26,.39,t))+70*ramp(.28,.65,t)+340*ramp(.65,1.25,t);
-      sky[index].style.transform='translateX(-50%) perspective(1000px) translateZ('+(touch?Math.min(35,z):z).toFixed(2)+'px)';
-      sky[index].style.opacity=String(ramp(-.23,.12,t)*(1-ramp(.86,1.22,t)));
+    const lift=still?0:height*((.16-lead)*(1-reading)+.22*(1-arrival));
+    // Read the layout once. translateZ projects about the card centre, so its
+    // new bounds follow from the ratio of the two perspective scales. Reading
+    // them back after setting the transforms forced another style/layout pass.
+    const before=cards.map(card=>card.getBoundingClientRect());
+    const boxes=before.slice();
+    const poses=still?[]:sky.map((_,i)=>{
+      const box=before[i];
+      const t=1-(box.top+box.height/2-stage.top)/height;
+      const depth=-880*(1-ramp(-.26,.39,t))+70*ramp(.28,.65,t)+340*ramp(.65,1.25,t);
+      const z=Math.round((touch?Math.min(35,depth):depth)*100)/100;
+      const scale=(1000-skyDepth[i])/(1000-z);
+      if(scale!==1)boxes[i]=new DOMRect(box.left+box.width*(1-scale)/2,box.top+box.height*(1-scale)/2,
+        box.width*scale,box.height*scale);
+      return {z,opacity:ramp(-.23,.12,t)*(1-ramp(.86,1.22,t))};
     });
-    // Measure the newly transformed cards in one pass before writing copy styles.
-    const boxes=cards.map(card=>card.getBoundingClientRect());
+    const first=before[sky.length];
+    if(lift!==firstLift)boxes[sky.length]=new DOMRect(first.left,first.top+lift-firstLift,first.width,first.height);
     const y=stage.top+flight.y;
     let active=-1, crossing=0;
     if(!still)boxes.forEach((box,index)=>{
@@ -146,16 +155,32 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
     const lens=glass && !light && crossing>.01 ? projectGlass(cards[active],boxes[active],stage) : undefined;
     // Reserve room for the raised button while a line of copy passes through
     // the corner. Use text bounds so an empty bubble rim never hides LUCID.
+    let conflict=false;
     if(companion && stage.width<=1050){
       const pilot=companion.getBoundingClientRect();
       const left=pilot.left-pilot.width*.25, top=pilot.top-pilot.height*.16;
-      const conflict=boxes.some((box,i)=>box.right>left && box.bottom>top && box.top<pilot.bottom &&
+      conflict=boxes.some((box,i)=>box.right>left && box.bottom>top && box.top<pilot.bottom &&
         copy[i].some(line=>{
           const r=line.getBoundingClientRect();
-          return r.bottom>top && r.top<pilot.bottom && r.right>left;
+          const prev=before[i], k=box.width/(prev.width||1);
+          return box.top+(r.bottom-prev.top)*k>top && box.top+(r.top-prev.top)*k<pilot.bottom &&
+            box.left+(r.right-prev.left)*k>left;
         }));
-      host.toggleAttribute('data-clear-pilot',conflict);
-    }else host.removeAttribute('data-clear-pilot');
+    }
+    host.toggleAttribute('data-clear-pilot',conflict);
+    diveButton.style.opacity=String(1-ramp(4.01,diveLaunch-.035,scroll));
+    host.toggleAttribute('data-diving',scroll>=diveLaunch && scroll<diveEnd);
+    if(diveButton.inert!==(scroll>=diveLaunch-.035))diveButton.inert=scroll>=diveLaunch-.035;
+    firstLift=lift;
+    stops[0].style.translate=lift?'0 '+lift+'px':'none';
+    stops[0].style.opacity=String(arrival);
+    backdrop.style.setProperty('--landing',String(landing));
+    intro.style.setProperty('--intro',String(1-ramp(.05,.52,scroll)));
+    poses.forEach(({z,opacity},index)=>{
+      if(skyDepth[index]!==z)sky[index].style.transform='translateX(-50%) perspective(1000px) translateZ('+z+'px)';
+      skyDepth[index]=z;
+      sky[index].style.opacity=String(opacity);
+    });
     for(const [index,card] of cards.entries()){
       const box=boxes[index];
       const entry=1-(box.top-stage.top)/height;
@@ -177,16 +202,11 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
     const light=intensity<=.5;
     const idle=!guided && !goldActive && now-lastInput>150 && geometry && !still;
     if(idle && now-last*1000<32 && !scrollPending){schedule();return;}
-    scrollPending=false;
-    const width=art.clientWidth,height=art.clientHeight;
-    if(!width||!height)return;
+    const {width,height,step,finish}=dimensions??=measure();
+    if(!width||!height){dimensions=undefined;return;}
     const time=now/1000;
-    const top=host.getBoundingClientRect().top;
-    // The background covers the largest viewport. Use the same stable step
-    // as the content tracks even while Safari collapses its toolbars.
-    const step=intro.clientHeight || height;
-    let scroll=Math.max(0,-top/step);
-    const finish=(stops.at(-1)!.getBoundingClientRect().bottom-top)/step;
+    let scroll=scrollPending || guided || !geometry ? Math.max(0,-host.getBoundingClientRect().top/step) : lastScroll;
+    scrollPending=false;
     if(!touch && !guided && !still && lastScroll>0 && lastScroll<diveLaunch && scroll>=diveLaunch && scroll<diveLaunch+.65){
       guide(scroll,now);
     }
@@ -225,12 +245,12 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
     }
     const depth=ramp(6.6,finish-.7,scroll);
     const landing=ramp(finish-.32,finish+.32,scroll);
-    host.toggleAttribute('data-finale',scroll>finish-.6);
     const reading=ramp(diveEnd,7.1,scroll);
     flight.y+=(height*.5-flight.y)*reading;
     if(!geometry || lastScroll!==scroll || geometry.light!==light)
       geometry=positionCards(height,scroll,flight,reading,landing,light);
     const {stage,crossing,lens}=geometry;
+    host.toggleAttribute('data-finale',scroll>finish-.6);
     // Use the projected disc, not the invisible source texture.
     if(goldTouch && intensity>0 && globe.dataset.ready && scroll<3.85 && !document.hidden){
       previewStart ??= time;
@@ -253,6 +273,14 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
       }else stopGold();
     }else stopGold();
     while(wakes.length&&time-wakes[0].born>wakeLifetime)wakes.shift();
+    if(wakePointer){
+      const f=flight.frame, py=wakePointer.clientY-stage.top;
+      if(flight.lens<1 && py>=f.waterY && (!wakes.length || time-wakes.at(-1)!.born>=.09)){
+        wakes.push({u:(wakePointer.clientX-stage.left-f.left)/f.w,v:sourceY(f,py),born:time,strength:.6});
+        if(wakes.length>maxWakes)wakes.shift();
+      }
+      wakePointer=null;
+    }
     let painted=false;
     if(nativeDive || still || !dive.opaque(scroll))drawLagoon(ctx,{width,height,time,scroll,depth,landing,reading:0,bed,ocean,softOcean,orbit,lagoon,lensBuffer,wakes,
       density,currentRows:budget.currentRows,
@@ -301,12 +329,13 @@ export function marketingFlight(host:HTMLElement, globe:HTMLCanvasElement, still
     if(lens&&!light)glass?.paint(ctx,lens,crossing,ratio,budget.glass,moving);
     if(!still)schedule();
   }
-  const observer=new ResizeObserver(()=>{geometry=undefined;schedule();});
-  [art,host,...cards,...stops].forEach(el=>observer.observe(el));
+  const observer=new ResizeObserver(()=>{dimensions=geometry=undefined;schedule();});
+  [art,host,intro,...cards,...stops].forEach(el=>observer.observe(el));
   window.addEventListener('scroll',()=>{scrollPending=true;schedule();},{signal,passive:true});schedule();
   return ()=>{
     stopGold();events.abort();observer.disconnect();cancelAnimationFrame(frame);
     for(const card of sky){card.style.removeProperty('transform');card.style.removeProperty('opacity');}
+    stops[0].style.removeProperty('translate');
     glass?.dispose();water?.dispose();dive.dispose();leaveLagoon();
   };
 }

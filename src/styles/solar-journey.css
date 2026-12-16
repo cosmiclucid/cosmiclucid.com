@@ -498,17 +498,6 @@ body:has(.solar-message[open]) {overflow:hidden;}
 .solar-faq span{color:#dce7f1}
 .solar-faq svg{margin-left:auto;color:#ffdea4;flex:none}
 body:has(.glass-journey[data-finale]) .lucid-glass-hint{visibility:hidden}
-body:has(.glass-journey[data-clear-pilot]) .louis-companion:not([data-placed],:focus-within,:has([aria-expanded=true])){
-  opacity:0;visibility:hidden;
-}
-@media(prefers-reduced-motion:no-preference){
-  .louis-companion[data-section="marketing"]:not([data-placed]){transition:opacity .15s,visibility .15s}
-}
-/* Leave the embedded form and footer links clear when the side margin
-   cannot fit both LUCID and the glowing button above him. */
-@media(max-width:1800px) {
-  body:has(.glass-journey[data-finale]) .louis-companion:not([data-placed],:focus-within,:has([aria-expanded=true])){visibility:hidden}
-}
 .glass-journey .lucid-footer{position:relative;background:transparent;padding-block:clamp(140px,26svh,280px) calc(96px + env(safe-area-inset-bottom));text-shadow:0 2px 6px #020911,0 0 16px #020911}
 .glass-journey .lucid-footer__legal,.glass-journey .lucid-footer__social a{color:white;filter:drop-shadow(0 1px 3px #051120)}
 .glass-journey .sky-pass small{display:inline-block;padding:.42em .96em;border-radius:20px;background:#100e26a6;color:#ffdfaa}
@@ -529,9 +518,12 @@ body:has(.glass-journey[data-clear-pilot]) .louis-companion:not([data-placed],:f
   }
   .glass-journey { overflow-anchor:none; }
 }
-@media (pointer:coarse) {
+/* Keep the canvas on the viewport compositor layer while Safari moves
+   its toolbars. The intro and chapter scroll distances stay in svh. */
+@media (any-pointer:coarse), (max-width: 760px) {
+  html:has(.glass-journey) { overscroll-behavior-y:none; }
   .glass-journey .solar-stage {
-    height:100lvh;
-    margin-bottom:-100lvh;
+    position:fixed; inset:0 0 auto; margin:0;
+    height:100vh; height:100lvh;
   }
 }

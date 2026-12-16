@@ -4,7 +4,7 @@ import { watchPresence } from '../hooks/watchPresence';
 import { OverviewDust } from './OverviewDust';
 import { Guide } from '../guide/Guide';
 import { setOverviewHover, playAccent, playOrbitCue } from './experienceSound';
-import { warmGallery, warmPhotography } from './warmPhotography';
+import { warmGallery } from './warmPhotography';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { useModelZoom } from './LucidHud';
 import { flushSync } from 'react-dom';
@@ -18,29 +18,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useReducedMotion } from 'motion/react';
 import '../styles/lucidverse.css';
 
-import { worlds, prepareWorld, type World } from './planetWorlds';
-
-
-
-// Warm route chunks and opening artwork while the loader covers the scene.
-// Keep large galleries and videos on demand, especially on metered networks.
-const network = (navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
-if (document.querySelector('#studio-intro') && !network?.saveData && !/2g|3g/.test(network?.effectiveType ?? '')) {
-  const queue = [...worlds];
-  function warmNext() {
-    if (!document.querySelector('#studio-intro')) return;
-    const world = queue.shift();
-    if (!world) return;
-    if (['photography','film','audio'].includes(world.id)) warmGallery(world.id);
-    else void prepareWorld(world).catch(()=>{});
-    scheduleWarmup();
-  }
-  function scheduleWarmup() {
-    if (window.requestIdleCallback) window.requestIdleCallback(warmNext,{timeout:650});
-    else window.setTimeout(warmNext,250);
-  }
-  scheduleWarmup();
-}
+import { worlds, prepareWorld, worldPoster, type World } from './planetWorlds';
 
 const guideTips = [
   'Scroll or pinch to explore. Pick a planet to fly there.',
@@ -326,8 +304,14 @@ export function Lucidverse({ intensity }: { intensity: number }) {
     cancelAnimationFrame(frame.current);
     const photoFlight = ['photography', 'film', 'audio'].includes(world.id);
     const fitness = world.id === 'fitness';
-    if (!fitness) warmGallery(world.id);
-    else {
+    if (!fitness) {
+      // Only a selected world needs the transfer poster under the gate.
+      const poster = new Image();
+      poster.decoding = 'async';
+      poster.src = worldPoster(world.id);
+      void poster.decode().catch(() => {});
+      warmGallery(world.id);
+    } else {
       const connection = document.createElement('link');
       connection.rel = 'preconnect';
       connection.href = new URL(world.path).origin;
@@ -488,7 +472,7 @@ export function Lucidverse({ intensity }: { intensity: number }) {
 
   return (
     <section ref={stage} id="services" aria-labelledby="lucidverse-heading" className="hero-section lv-stage"
-      data-still={still ? '' : undefined} data-travel={destination} onPointerMove={pointerMove}
+      data-covered={covered ? '' : undefined} data-still={still ? '' : undefined} data-travel={destination} onPointerMove={pointerMove}
       onPointerLeave={() => { pilot.current?.removeAttribute('data-highlight'); }}>
       <OverviewDust intensity={covered ? 0 : intensity}/>
       <div ref={scene} className="lv-scene">
@@ -527,7 +511,7 @@ export function Lucidverse({ intensity }: { intensity: number }) {
             onPointerLeave={() => setOverviewHover()}
             onPointerCancel={() => setOverviewHover()}
             onWheel={() => { if (!travelling.current && world.id !== 'websites') setOverviewHover(world.id); }}
-            onPointerDown={world.id === 'photography' ? warmPhotography : undefined}>
+            onPointerDown={() => warmDestination(world)}>
             <OverviewGlobe world={world} intensity={still || covered ? 0 : intensity} approaching={destination === world.id}/>
             <span className="lv-world-label">{world.title}{world.id === 'about' && hostOnline && <small className="lv-host-online">● Louis online</small>}</span>
           </Link>
