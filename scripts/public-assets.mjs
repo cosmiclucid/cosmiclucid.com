@@ -4,6 +4,7 @@ import path from 'node:path';
 // Keep source/reference files in public for local work, but don't deploy
 // retired versions. The current rig, its GLB fallback and /louis demo stay.
 const retired = new Set([
+  'oktoberfest',
   'louis/LUCID-v7.glb',
   'louis/LUCID-v10.glb',
   'louis/lucid-flight.glb',
