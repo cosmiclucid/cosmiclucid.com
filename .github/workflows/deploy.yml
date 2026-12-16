@@ -75,6 +75,7 @@ jobs:
           VPS_USER: ${{ secrets.VPS_USER }}
         run: |
           set -euo pipefail
+          npm ci --prefix scripts/live-room --ignore-scripts
           node --test scripts/live-room/*.test.mjs
           tar -czf /tmp/callroom.tgz scripts/live-room/{accounts,admin,google,init,server,signaling}.mjs scripts/live-room/package*.json ops/live-room.nginx.conf ops/lucid-callroom.service
           scp /tmp/callroom.tgz "$VPS_USER@$VPS_HOST:$DEPLOY_ROOT/callroom-$GITHUB_SHA.tgz"
