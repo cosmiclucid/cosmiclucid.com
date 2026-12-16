@@ -1,0 +1,22 @@
+[Unit]
+Description=Louis Lucid WebRTC signaling
+After=network.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=lucid-callroom
+StateDirectoryMode=0700
+Environment=LUCID_CALL_DATA_DIR=/var/lib/lucid-callroom
+EnvironmentFile=-/etc/lucid-callroom.env
+WorkingDirectory=/opt/lucid-callroom
+ExecStartPre=/opt/lucid-callroom/node init.mjs
+ExecStart=/opt/lucid-callroom/node server.mjs
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

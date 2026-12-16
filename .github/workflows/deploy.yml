@@ -35,6 +35,7 @@ jobs:
 
       - name: Build project
         env:
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           VITE_LIVE_ROOM_ENABLED: ${{ vars.VITE_LIVE_ROOM_ENABLED }}
           VITE_LUCID_API_BASE: ${{ vars.VITE_LUCID_API_BASE }}
         run: npm run build
@@ -67,6 +68,16 @@ jobs:
           printf 'Host *\n  BatchMode yes\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n  ConnectTimeout 15\n' > ~/.ssh/config
           ssh-keygen -y -P '' -f ~/.ssh/id_ed25519 > /dev/null
           ssh "$VPS_USER@$VPS_HOST" "test -w '$WEB_ROOT' && test -w '$DEPLOY_ROOT'"
+
+      - name: Stage call service outside web root for manual activation
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          node --test scripts/live-room/*.test.mjs
+          tar -czf /tmp/callroom.tgz scripts/live-room/{accounts,admin,google,init,server,signaling}.mjs scripts/live-room/package*.json ops/live-room.nginx.conf ops/lucid-callroom.service
+          scp /tmp/callroom.tgz "$VPS_USER@$VPS_HOST:$DEPLOY_ROOT/callroom-$GITHUB_SHA.tgz"
 
       - name: Back up and publish website
         env:

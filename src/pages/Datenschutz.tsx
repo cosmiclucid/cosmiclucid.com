@@ -119,6 +119,11 @@ export default function Datenschutz() {
                 </div>
 
                 <div className="space-y-3">
+                  <h3 className="text-white text-sm tracking-[0.12em] uppercase">Konto und Google-Anmeldung</h3>
+                  <p className="text-white/70 leading-relaxed">Für dein Konto speichern wir deinen Tag, deine E-Mail-Adresse und gespeicherte Einstellungen. Bei der Anmeldung mit Passwort speichern wir einen gesalzenen Passwort-Hash. Wenn du Google auswählst, lädt dein Browser den Anmeldedienst von Google und übermittelt dabei unter anderem deine IP-Adresse. Bei erfolgreicher Anmeldung speichern wir die Google-Kontokennung und die bestätigte E-Mail-Adresse zur Zuordnung deines Kontos. Der Sitzungsschlüssel liegt im Sitzungsspeicher deines Browsertabs und gilt höchstens acht Stunden. Die Abmeldung beendet die Sitzung. Für die Löschung deines Kontos nutze bitte die oben genannten Kontaktdaten.</p>
+                </div>
+
+                <div className="space-y-3">
                   <h3 className="text-white text-sm tracking-[0.12em] uppercase" style={{ marginTop: '0.4rem' }}>Eingebettete Inhalte (YouTube, ggf. weitere Plattformen)</h3>
                   <p className="text-white/70 leading-relaxed" style={{ lineHeight: 1.7 }}>
                     Eingebettete YouTube-Videos können Daten (z. B. IP-Adresse, Cookies) an Google/YouTube übermitteln.
@@ -238,6 +243,11 @@ export default function Datenschutz() {
                     If you contact me by email, the data you provide will be processed to handle your request.
                     Legal basis: Art. 6(1)(b) GDPR (contract/pre-contractual) and Art. 6(1)(f) GDPR (legitimate interests).
                   </p>
+                </div>
+
+                <div className="space-y-3">
+                  <h3 className="text-white text-sm tracking-[0.12em] uppercase">Accounts and Google sign-in</h3>
+                  <p className="text-white/70 leading-relaxed">We store your tag, email address and saved preferences. For password accounts we store a salted password hash. Choosing Google loads Google’s sign-in service, which receives your IP address. After successful Google sign-in, we store your Google account identifier and verified email to identify your account. Your browser tab keeps a session token in session storage for up to eight hours. Signing out ends the session. To request account deletion, use the contact details above.</p>
                 </div>
 
                 <div className="space-y-3">

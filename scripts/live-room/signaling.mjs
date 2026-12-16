@@ -11,7 +11,18 @@ function iceServers() {
   return [{ urls:LUCID_TURN_URL, username, credential:createHmac('sha1',LUCID_TURN_SECRET).update(username).digest('base64') }];
 }
 
-// One host and one invited guest, following the BEVOR signaling sequence.
+// Group rooms are invite-only. Keep public requests in the private-call queue.
+const groupLimit = 4;
+function joinGroup(room, ws, send) {
+  const id = room.nextId++;
+  ws.member = id;
+  send(ws,{type:'ready',group:true,id,iceServers:iceServers()});
+  for(const [other, client] of room.members) {
+    send(ws,{type:'peer',id:other,offer:false});
+    send(client,{type:'peer',id,offer:true});
+  }
+  room.members.set(id,ws);
+}
 export function attachCallRoom(server) {
   const users = accounts();
   const sockets = new WebSocketServer({noServer:true,maxPayload:65536});
@@ -20,7 +31,7 @@ export function attachCallRoom(server) {
   let nextGuest = 0;
   function updateQueue(){
     for(const room of rooms.values()){
-      if(!room.guest && room.host.readyState===WebSocket.OPEN)
+      if(!room.members && !room.guest && room.host.readyState===WebSocket.OPEN)
         room.host.send(JSON.stringify({type:'queue',ids:[...waiting.keys()],pending:room.pending}));
     }
   }
@@ -34,7 +45,7 @@ export function attachCallRoom(server) {
   const sessions = new Map();
   let attempts = [], authBusy = false;
   function presence() {
-    const message = JSON.stringify({type:'presence',online:rooms.size>0});
+    const message = JSON.stringify({type:'presence',online:[...rooms.values()].some(room=>!room.members)});
     for(const ws of watchers)if(ws.readyState===WebSocket.OPEN)ws.send(message);
   }
   const heartbeat=setInterval(()=>{
@@ -63,7 +74,7 @@ export function attachCallRoom(server) {
         const msg=JSON.parse(raw);
         if(ticket){
           const current=rooms.values().next().value;
-          if(!current || current.pending!==ticket || current.guest || current.host.readyState!==WebSocket.OPEN)return;
+          if(!current || current.members || current.pending!==ticket || current.guest || current.host.readyState!==WebSocket.OPEN)return;
           if(msg.type==='decline'){cancelRequest(current);updateQueue();return;}
           if(msg.type!=='accept')return;
           clearTimeout(current.timer);
@@ -84,8 +95,8 @@ export function attachCallRoom(server) {
             updateQueue();
             return;
           }
-          if (['signin','register','profile','logout','save'].includes(msg.type)) {
-            if (['signin','register'].includes(msg.type)) {
+          if (['google','signin','register','profile','logout','save'].includes(msg.type)) {
+            if (['google','signin','register'].includes(msg.type)) {
               attempts=attempts.filter(t=>Date.now()-t<60000);
               if (attempts.length>=12) return send(ws,{error:true});
               attempts.push(Date.now());
@@ -96,7 +107,7 @@ export function attachCallRoom(server) {
           }
           if(msg.type==='presence'){
             clearTimeout(timeout); watchers.add(ws);
-            send(ws,{type:'presence',online:rooms.size>0});return;
+            send(ws,{type:'presence',online:[...rooms.values()].some(room=>!room.members)});return;
           }
           if(msg.type==='login'||msg.type==='change-password'){
             attempts=attempts.filter(t=>Date.now()-t<60000);
@@ -124,16 +135,38 @@ export function attachCallRoom(server) {
             if((!users.admin(msg.key) && !(sessions.get(msg.key)>Date.now())) || rooms.size) return ws.close(1008,'Host unavailable');
             const key=randomBytes(32).toString('base64url');
             room={key,host:ws,expires:Date.now()+3600000};
+            if(msg.group===true){
+              ws.member=0;
+              room.members=new Map([[0,ws]]);
+              room.nextId=1;
+            }
             rooms.set(key,room);presence();
-            send(ws,{type:'ready',invite:key,iceServers:iceServers()});updateQueue();
+            send(ws,{type:'ready',invite:key,group:!!room.members,id:0,iceServers:iceServers()});updateQueue();
           }else{
             const candidate=rooms.get(msg.key);
             if(role!=='guest'||!candidate||candidate.guest||Date.now()>candidate.expires) return ws.close(1008,'Room unavailable or invitation expired');
+            if(!!candidate.members !== (msg.group===true)) return ws.close(1008,'Wrong invite type');
+            if(candidate.members){
+              if(candidate.members.size>=groupLimit)return ws.close(1008,'Room full');
+              room=candidate;
+              clearTimeout(timeout);
+              joinGroup(room,ws,send);
+              return;
+            }
             room=candidate;cancelRequest(room);room.guest=ws;
             send(ws,{type:'ready',iceServers:iceServers()});
             send(room.host,{type:'joined'});
           }
           clearTimeout(timeout);
+          return;
+        }
+        if(room.members){
+          const target=room.members.get(msg.to);
+          if(!target || target===ws || !room.members.has(ws.member))return;
+          if(msg.type==='candidate' || (msg.type==='offer' && ws.member<msg.to) ||
+             (msg.type==='answer' && ws.member>msg.to)){
+            send(target,{type:msg.type,from:ws.member,data:msg.data});
+          }
           return;
         }
         if(role==='host' && msg.type==='admit' && !room.guest){
@@ -159,6 +192,15 @@ export function attachCallRoom(server) {
         updateQueue();
       }
       if(!room)return;
+      if(room.members){
+        room.members.delete(ws.member);
+        if(role==='guest'){
+          for(const client of room.members.values())send(client,{type:'left',id:ws.member});
+          return;
+        }
+        for(const client of room.members.values())client.close(1000,'Call ended');
+        room.members.clear();
+      }
       cancelRequest(room);
       rooms.delete(room.key);presence();
       (role==='host'?room.guest:room.host)?.close(1000,'Call ended');

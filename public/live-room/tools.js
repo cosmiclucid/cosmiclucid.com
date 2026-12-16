@@ -2,23 +2,45 @@ import {t} from './language.js';
 const el = id => document.getElementById(id);
 const limit = 5 * 1024 * 1024;
 
-export function setupCall(pc, media, host, say) {
+export function setupCall(media, say) {
   const panel = el('session');
   const chat = el('chat');
   const log = el('messages');
   const urls = [];
   let active = true;
-  let channel;
-  let incoming;
+  const channels = new Map();
+  const senders = new Map();
+  let outgoing = media.getVideoTracks()[0];
+  let uploading = false;
+  function refresh(){
+    enable(channels.size>0 && channels.size===senders.size &&
+      [...channels.values()].every(dc=>dc.readyState==='open'));
+    el('members').textContent=[...senders.keys()].join(' · ');
+  }
+  function detach(name){
+    senders.delete(name);
+    const channel=channels.get(name);
+    channels.delete(name);
+    channel?.close();
+    refresh();
+  }
+  function attach(connection, initiator, name){
+    const sender=connection.getSenders().find(s=>s.track?.kind==='video');
+    senders.set(name,sender);
+    if(sender.track!==outgoing)sender.replaceTrack(outgoing).catch(()=>say('Kameraeffekt nicht verfügbar.'));
+    if(initiator)bind(connection.createDataChannel('chat'),name);
+    else connection.ondatachannel=event=>bind(event.channel,name);
+    refresh();
+  }
   function enable(enabled) {
     for (const control of el('compose').elements) control.disabled = !enabled;
-    el('attachment').disabled = !enabled;
+    el('attachment').disabled = uploading || !enabled;
     el('message').placeholder = enabled ? 'Nachricht schreiben' : 'Warte auf Verbindung …';
   }
   enable(false);
-  function append(mine, text, file) {
+  function append(mine, text, file, name) {
     const row = document.createElement('p');
-    row.textContent = t(mine ? 'Du' : 'Gegenüber')+' · ';
+    row.textContent = (mine ? t('Du') : name)+' · ';
     if (file) {
       const link = document.createElement('a');
       link.href = URL.createObjectURL(file);
@@ -28,32 +50,37 @@ export function setupCall(pc, media, host, say) {
       row.append(link);
     } else row.append(text);
     log.append(row);
+    while(log.childElementCount>150 || log.querySelectorAll('a').length>6){
+      const first=log.firstElementChild;
+      if(first.querySelector('a'))URL.revokeObjectURL(urls.shift());
+      first.remove();
+    }
     log.scrollTop = log.scrollHeight;
     if (!mine && chat.hidden) el('chat-toggle').dataset.unread = 'true';
   }
-  function bind(dc) {
-    channel = dc;
+  function bind(dc,name) {
+    if(!active || !senders.has(name) || channels.has(name) || dc.label!=='chat')return dc.close();
+    channels.set(name,dc);
+    let incoming;
     dc.binaryType = 'arraybuffer';
-    dc.onopen = () => enable(true);
-    dc.onclose = () => { if (active) enable(false); };
+    dc.onopen = () => { if(active)refresh(); };
+    dc.onclose = () => { if (active) refresh(); };
     dc.onmessage = ({data}) => {
-      if (!active) return;
+      if (!active || channels.get(name)!==dc) return;
       if (typeof data === 'string') {
         let msg;
         try { msg = JSON.parse(data); } catch { return; }
-        if (typeof msg?.text === 'string') append(false, msg.text.slice(0,2000));
-        else if (typeof msg?.name === 'string' && Number.isInteger(msg.size) && msg.size > 0 && msg.size <= limit)
+        if (typeof msg?.text === 'string') append(false, msg.text.slice(0,2000),null,name);
+        else if (typeof msg?.name === 'string' && msg.name.length && Number.isInteger(msg.size) && msg.size > 0 && msg.size <= limit)
           incoming = {name:msg.name.slice(0,255), left:msg.size, chunks:[]};
-      } else if (incoming && data.byteLength) {
+      } else if (incoming && data.byteLength && data.byteLength<=16384 && incoming.chunks.length<320) {
         incoming.left -= data.byteLength;
         if (incoming.left >= 0) incoming.chunks.push(data);
-        if (!incoming.left) append(false,incoming.name,new Blob(incoming.chunks));
+        if (!incoming.left) append(false,incoming.name,new Blob(incoming.chunks),name);
         if (incoming.left <= 0) incoming = null;
       }
     };
   }
-  if (host) bind(pc.createDataChannel('chat'));
-  else pc.ondatachannel = event => bind(event.channel);
   el('chat-toggle').onclick = () => {
     chat.hidden = !chat.hidden;
     delete el('chat-toggle').dataset.unread;
@@ -63,8 +90,13 @@ export function setupCall(pc, media, host, say) {
   el('compose').onsubmit = event => {
     event.preventDefault();
     const text = el('message').value.trim();
-    if (!text || channel?.readyState !== 'open') return;
-    channel.send(JSON.stringify({text}));
+    if (!text || el('message').disabled) return;
+    try {
+      for(const channel of channels.values())channel.send(JSON.stringify({text}));
+    } catch {
+      refresh();
+      return say(t('Nachricht nicht an alle gesendet.'));
+    }
     append(true,text);
     el('message').value = '';
   };
@@ -74,20 +106,23 @@ export function setupCall(pc, media, host, say) {
     input.value = '';
     if (!file) return;
     if (!file.size || file.size > limit) return say('Bitte eine Datei zwischen 1 Byte und 5 MB wählen.');
-    input.disabled = true;
+    if(uploading || input.disabled)return;
+    const recipients=[...channels.values()];
+    uploading=input.disabled=true;
     try {
       const bytes = await file.arrayBuffer();
       if (!active) return;
-      channel.send(JSON.stringify({name:file.name,size:file.size}));
+      for(const channel of recipients) channel.send(JSON.stringify({name:file.name,size:file.size}));
       for (let i=0; i<bytes.byteLength; i+=16384) {
-        while (active && channel.readyState==='open' && channel.bufferedAmount>262144)
+        while (active && recipients.some(channel=>channel.readyState==='open' && channel.bufferedAmount>262144))
           await new Promise(resolve=>setTimeout(resolve,35));
         if (!active) return;
-        channel.send(bytes.slice(i,i+16384));
+        const chunk=bytes.slice(i,i+16384);
+        for(const channel of recipients)channel.send(chunk);
       }
       append(true,file.name,file);
     } catch { if (active) say('Datei konnte nicht gesendet werden.'); }
-    finally { if (active) input.disabled = channel.readyState !== 'open'; }
+    finally { uploading=false; if (active) refresh(); }
   };
   function fullscreenLabel() {
     const expanded = Boolean(document.fullscreenElement || panel.classList.contains('expanded'));
@@ -103,11 +138,17 @@ export function setupCall(pc, media, host, say) {
     else try { await panel.requestFullscreen(); } catch { panel.classList.add('expanded'); }
     fullscreenLabel();
   };
-  const disposeCamera = cameraEffects(pc,media,say);
-  return () => {
+  const disposeCamera = cameraEffects({replaceTrack(track){
+    outgoing=track;
+    return Promise.all([...senders.values()].map(sender=>sender.replaceTrack(track)));
+  }},media,say);
+  const close = () => {
     active = false;
     disposeCamera();
-    channel?.close();
+    for(const channel of channels.values())channel.close();
+    channels.clear();
+    senders.clear();
+    el('members').textContent='';
     urls.forEach(url=>URL.revokeObjectURL(url));
     log.replaceChildren();
     chat.hidden = true;
@@ -119,12 +160,13 @@ export function setupCall(pc, media, host, say) {
     panel.classList.remove('expanded');
     fullscreenLabel();
   };
+  return Object.assign(close,{attach,detach});
 }
 
-function cameraEffects(pc,media,say) {
+function cameraEffects(sender,media,say) {
   const select = el('effect');
   const original = media.getVideoTracks()[0];
-  const sender = pc.getSenders().find(s => s.track === original);
+
   const input = document.createElement('video');
   input.muted = input.playsInline = true;
   const backgrounds = {space:'./lucidverse.jpg', beach:'./beach.png'};

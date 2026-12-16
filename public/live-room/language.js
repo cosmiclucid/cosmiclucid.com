@@ -1,4 +1,11 @@
 const rows = [
+ ['Warte auf Gäste …','Waiting for guests …','Esperando a los invitados …','Ожидание гостей …'],
+ ['Nachricht nicht an alle gesendet.','Message did not reach everyone.','El mensaje no llegó a todos.','Сообщение доставлено не всем.'],
+ ['Gruppenanruf · bis zu 4 Personen','Group call · up to 4 people','Llamada grupal · hasta 4 personas','Групповой звонок · до 4 человек'],
+ ['Gruppenanruf · Bis zu 4 Personen sehen und hören dich. Alle im Anruf empfangen Chat und Dateien.','Group call · Up to 4 people can see and hear you. Everyone in the call receives messages and files.','Llamada grupal · Hasta 4 personas pueden verte y oírte. Todos reciben mensajes y archivos.','Групповой звонок · До 4 участников. Все видят и слышат тебя и получают сообщения и файлы.'],
+ ['Chat für alle im Anruf · kein gespeicherter Verlauf','Everyone in this call · chat clears when you leave','Chat para todos · se borra al salir','Общий чат · очищается при выходе'],
+ ['Ton aktivieren','Enable audio','Activar sonido','Включить звук'],
+ ['Gruppenanrufe sind noch nicht verfügbar.','Group calls are not available yet.','Las llamadas grupales aún no están disponibles.','Групповые звонки пока недоступны.'],
  ['Teste Kamera und Mikrofon. Nur du siehst die Vorschau.','Test your camera and microphone. Only you can see the preview.','Prueba tu cámara y micrófono. Solo tú verás la vista previa.','Проверь камеру и микрофон. Предпросмотр виден только тебе.'],
  ['Louis ist offline','Louis is offline','Louis no está conectado','Луис не в сети'],
  ['Warte auf Louis …','Waiting for Louis …','Esperando a Louis …','Ожидание Луиса …'],

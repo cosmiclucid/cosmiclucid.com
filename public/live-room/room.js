@@ -2,7 +2,9 @@ import {setupCall} from './tools.js';
 let cleanup;
 const el = id => document.getElementById(id);
 const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
-let media, socket, peer, generation = 0;
+const groupInvite=!!invite && new URLSearchParams(location.hash.slice(1)).get('group')==='1';
+const peers=new Map();
+let media, socket, generation = 0;
 const say = text => { el('status').textContent = text; };
 
 let hostSession = '';
@@ -11,6 +13,8 @@ function admission() {
   el('admission').hidden = false;
 
   el('intro').textContent = invite ? 'Deine Einladung ist bereit. Kamera und Mikrofon werden beim Beitreten aktiviert.' : 'Öffne deinen Raum und kopiere den persönlichen Link für deinen Gast.';
+  el('group-option').hidden=!!invite;
+  if(groupInvite)el('intro').textContent=t('Gruppenanruf · Bis zu 4 Personen sehen und hören dich. Alle im Anruf empfangen Chat und Dateien.');
   el('join').textContent = invite ? 'Mit Kamera und Mikrofon beitreten' : 'Raum mit Kamera und Mikrofon öffnen';
 }
 import {watchPresence} from './presence.js';
@@ -69,7 +73,7 @@ el('local-only').hidden = !localOnly;
 el('send-invite').hidden = localOnly || !navigator.share;
 el('send-invite').onclick = async () => {
   try {
-    await navigator.share({title:'Meet Louis', text:t('Hier geht es zu unserem 1:1-Gespräch.'), url:el('link').value});
+    await navigator.share({title:'Meet Louis', text:t(el('group-mode').checked?'Gruppenanruf · bis zu 4 Personen':'Hier geht es zu unserem 1:1-Gespräch.'), url:el('link').value});
   } catch (error) {
     if (error.name !== 'AbortError') say('Bitte kopiere den Gastlink und verschicke ihn direkt.');
   }
@@ -102,7 +106,42 @@ function monitorMic(stream) {
   };
   context.resume().catch(() => stopMeter?.());
 }
+// Only change the layout when the waiting room has been left.
+let hudTimer;
+function startMeeting(){
+  const panel=el('session');
+  panel.classList.add('meeting');
+  el('my-name').textContent=t('Du');
+  const clock=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  let active,until=0;
+  function update(){
+    const time=clock.format(new Date());
+    if(el('clock').textContent!==time)el('clock').textContent=time;
+    let count=1, loudest=.035, speaker;
+    for(const {pc,tile} of peers.values()){
+      if(pc.connectionState!=='connected')continue;
+      count++;
+      const audio=pc.getReceivers().find(r=>r.track?.kind==='audio');
+      const level=audio?.getSynchronizationSources?.()[0]?.audioLevel ?? 0;
+      if(level>loudest){loudest=level;speaker=tile}
+    }
+    if(el('count').value!==String(count))el('count').value=String(count);
+    if(speaker)until=performance.now()+500;
+    if(speaker || performance.now()>until){
+      if(active!==speaker){
+        active?.classList.remove('speaking');
+        speaker?.classList.add('speaking');
+        active=speaker;
+      }
+    }
+  }
+  clearInterval(hudTimer);
+  update();
+  hudTimer=setInterval(update,200);
+}
 function end(message) {
+  clearInterval(hudTimer);
+  el('session').classList.remove('meeting');
   stopMeter?.();
   el('invite-menu').hidePopover?.();
   el('copy-status').textContent='';
@@ -116,11 +155,13 @@ function end(message) {
   active?.close();
   cleanup?.();
   cleanup = null;
-  peer?.close();
-  peer = null;
+  for(const {pc} of peers.values())pc.close();
+  peers.clear();
+  el('tiles').replaceChildren();
+  el('group-mode').disabled=false;
   media?.getTracks().forEach(track => track.stop());
   media = null;
-  el('self').srcObject = el('remote').srcObject = null;
+  el('self').srcObject = null;
   el('session').hidden = el('share').hidden = true;
   el('back').hidden=false;
   el('link').value = '';
@@ -132,10 +173,12 @@ el('admission').onsubmit = async event => {
   event.preventDefault();
   if (el('join').disabled) return;
   const run = ++generation;
+  const group=groupInvite || (!!hostSession && el('group-mode').checked);
+  el('group-mode').disabled=true;
   el('join').disabled = true;
   say('Kamera und Mikrofon werden vorbereitet …');
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({video:true,audio:{echoCancellation:true}});
+    const stream = await navigator.mediaDevices.getUserMedia({video:group?{width:{ideal:640},height:{ideal:360},frameRate:{ideal:20,max:24}}:true,audio:{echoCancellation:true}});
     if (run !== generation) { stream.getTracks().forEach(track=>track.stop()); return; }
     media = stream;
     if (!invite && !hostSession) {
@@ -143,10 +186,7 @@ el('admission').onsubmit = async event => {
     }
     el('self').srcObject = stream;
     if (previewOnly) {
-      // Provide track senders for background selection without negotiating a call.
-      peer = new RTCPeerConnection({iceServers:[]});
-      stream.getTracks().forEach(track=>peer.addTrack(track,stream));
-      cleanup=setupCall(peer,stream,false,say);
+      cleanup=setupCall(stream,say);
       el('session').classList.add('previewing');
       el('back').hidden=el('lobby').hidden=true;
       el('standby').hidden=el('session').hidden=false;
@@ -161,8 +201,49 @@ el('admission').onsubmit = async event => {
     const ws = new WebSocket(url);
     socket = ws;
     const timeout = setTimeout(()=>{if(run===generation) end('Der Raum antwortet nicht. Bitte erneut versuchen.');},12000);
-    const send = (type,data) => {if(ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify({type,data}));};
-    ws.onopen = ()=>ws.send(JSON.stringify({type:invite?'guest':hostSession?'host':'wait',key:invite || hostSession}));
+    const send = (type,data,to) => {if(ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify({type,data,to}));};
+    let iceServers;
+    function connect(id,offer){
+      const pc=new RTCPeerConnection({iceServers});
+      const name=group?(id===0?'Louis':t('Gast')+' #'+id):t('Gegenüber');
+      const tile=document.createElement('div');
+      const video=document.createElement('video');
+      video.autoplay=video.playsInline=true;
+      const label=document.createElement('span');
+      label.textContent=name;
+      tile.append(video,label);
+      el('tiles').append(tile);
+      peers.set(id,{pc,tile,name});
+      stream.getTracks().forEach(track=>pc.addTrack(track,stream));
+      cleanup.attach(pc,offer,name);
+      pc.onicecandidate=e=>{if(e.candidate)send('candidate',e.candidate,id);};
+      pc.ontrack=e=>{
+        video.srcObject=e.streams[0];
+        video.play().catch(()=>{
+          if(!tile.isConnected || !video.paused || tile.querySelector('button'))return;
+          const play=document.createElement('button');
+          play.textContent=t('Ton aktivieren');
+          play.onclick=()=>video.play().then(()=>play.remove()).catch(()=>say(t('Ton aktivieren')));
+          tile.append(play);
+        });
+      };
+      pc.onconnectionstatechange=()=>{
+        if(run!==generation || !peers.has(id))return;
+        if(pc.connectionState==='connected'){el('waiting').hidden=true;say('Live verbunden.');}
+        if(pc.connectionState==='failed'){
+          if(!group)return end('Medienverbindung fehlgeschlagen. Bitte Netzwerk oder Relay prüfen.');
+          label.textContent=name+' · Offline';
+          cleanup.detach(name);
+          pc.close();
+        }
+      };
+      return pc;
+    }
+    async function offerTo(pc,id){
+      await pc.setLocalDescription(await pc.createOffer());
+      send('offer',pc.localDescription,id);
+    }
+    ws.onopen = ()=>ws.send(JSON.stringify({type:invite?'guest':hostSession?'host':'wait',key:invite || hostSession,group}));
     ws.onclose = e => {
       clearTimeout(timeout);
       if(run===generation) end(e.code===1000 ? 'Gespräch beendet.' : e.code===1008 ? 'Zugang ungültig, Raum belegt oder Einladung abgelaufen.' : 'Verbindung zum Raum unterbrochen.');
@@ -175,24 +256,19 @@ el('admission').onsubmit = async event => {
         const msg=JSON.parse(event.data);
         if(msg.type==='ready'){
           clearTimeout(timeout);
-          const pc = new RTCPeerConnection({iceServers:msg.iceServers});
-          peer=pc;
-          stream.getTracks().forEach(track=>pc.addTrack(track,stream));
-          cleanup=setupCall(pc,stream,!!msg.invite,say);
-          pc.onicecandidate=e=>{if(e.candidate)send('candidate',e.candidate);};
-          pc.ontrack=e=>{el('remote').srcObject=e.streams[0];};
-          pc.onconnectionstatechange=()=>{
-            if(run!==generation)return;
-            if(pc.connectionState==='connected'){el('waiting').hidden=true;say('Live verbunden.');}
-            if(pc.connectionState==='failed')end('Medienverbindung fehlgeschlagen. Bitte Netzwerk oder Relay prüfen.');
-          };
+          if(group && !msg.group)return end('Gruppenanrufe sind noch nicht verfügbar.');
+          iceServers=msg.iceServers;
+          cleanup=setupCall(stream,say);
+          if(!group)connect(0,!!msg.invite);
+          el('chat').querySelector('p').textContent=t(group?'Chat für alle im Anruf · kein gespeicherter Verlauf':'Privater Chat · Verlauf endet mit dem Gespräch');
           el('back').hidden=true;el('session').hidden=false;el('lobby').hidden=true;
           for(const [id,label] of [['mic','Mikrofon'],['cam','Kamera']]){el(id).title=label;el(id).setAttribute('aria-pressed','true');}
           if(msg.invite){
             const link=new URL('/about/live',location.origin);
-            link.hash=new URLSearchParams({invite:msg.invite});
+            link.hash=new URLSearchParams({invite:msg.invite,...(group?{group:'1'}:{})});
             el('link').value=link.href;el('share').hidden=false;
           }
+          if(!msg.ticket)startMeeting();
           if(msg.ticket){
             el('session').classList.add('previewing');
             el('standby').hidden=false;
@@ -203,6 +279,11 @@ el('admission').onsubmit = async event => {
             say('');
             return;
           }
+          if(group){
+            el('waiting').textContent=t('Warte auf Gäste …');
+            return say(msg.invite?t('Gruppenanruf · bis zu 4 Personen'):t('Gast')+' #'+msg.id);
+          }
+          el('waiting').textContent=t('Warte auf dein Gegenüber …');
           say(msg.invite?'Raum geöffnet. Sende den Gastlink an dein Gegenüber.':'Verbindung zu Louis wird hergestellt …');
         }else if(msg.type==='queue'){
           const list=el('queue');
@@ -220,18 +301,36 @@ el('admission').onsubmit = async event => {
         }else if(msg.type==='admitted'){
           stopMeter?.();
           el('session').classList.remove('previewing');
+          startMeeting();
           el('standby').hidden=true;
           say('Verbindung zu Louis wird hergestellt …');
+        }else if(group && msg.type==='peer'){
+          const pc=connect(msg.id,msg.offer);
+          if(msg.offer)await offerTo(pc,msg.id);
+        }else if(group && msg.type==='left'){
+          const entry=peers.get(msg.id);
+          if(!entry)return;
+          peers.delete(msg.id);
+          cleanup.detach(entry.name);
+          entry.tile.remove();
+          entry.pc.close();
+          el('waiting').hidden=peers.size!==0;
         }else if(msg.type==='joined'){
           el('queue').hidden=true;
           el('invite-menu').hidePopover?.();
           el('share').hidden=true;
-          const pc=peer, offer=await pc.createOffer();send('offer',offer);await pc.setLocalDescription(offer);
-        }else if(msg.type==='offer'){
-          const pc=peer;await pc.setRemoteDescription(msg.data);
-          const answer=await pc.createAnswer();send('answer',answer);await pc.setLocalDescription(answer);
-        }else if(msg.type==='answer')await peer.setRemoteDescription(msg.data);
-        else if(msg.type==='candidate')await peer.addIceCandidate(msg.data);
+          await offerTo(peers.get(0).pc,0);
+        }else{
+          const id=group?msg.from:0;
+          const pc=peers.get(id)?.pc;
+          if(!pc)return;
+          if(msg.type==='offer'){
+            await pc.setRemoteDescription(msg.data);
+            await pc.setLocalDescription(await pc.createAnswer());
+            send('answer',pc.localDescription,id);
+          }else if(msg.type==='answer')await pc.setRemoteDescription(msg.data);
+          else if(msg.type==='candidate')await pc.addIceCandidate(msg.data);
+        }
       }).catch(()=>{if(run===generation)end('Verbindungsaufbau fehlgeschlagen. Bitte erneut beitreten.');});
     };
   } catch { if(run===generation)end('Kamera und Mikrofon konnten nicht gestartet werden. Prüfe Geräte, Browserfreigabe und HTTPS.'); }
