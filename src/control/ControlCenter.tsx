@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {ArrowDown,ArrowUp,ArrowUpRight,History,Images,Layers,Plus,Trash2,Upload,X} from 'lucide-react';
 import {defaults} from '../pages/portfolioDefaults';
+import CRM from './CRM';
 import './control.css';
 
 type Project={title:string,type:string,path:string,img:string};
@@ -12,7 +13,7 @@ const prefix=base+'image/';
 const headers=()=>({Authorization:'Bearer '+sessionStorage.getItem('account-session')});
 async function api(route:string,body?:BodyInit){
   const res=await fetch(base+route,{headers:headers(),method:body?'POST':'GET',body,cache:'no-store',redirect:'error'});
-  if(!res.ok)throw Error(({403:'Bitte erneut als @louislucid anmelden.',409:'Eine neuere Version liegt vor. Bitte das Control Center neu öffnen.',413:'Speicherlimit erreicht oder Bild zu groß.',400:'Bitte Titel, Kategorie, Bild und Link aller Projekte prüfen.'} as Record<number,string>)[res.status]||'Server nicht erreichbar.');
+  if(!res.ok)throw Error(({403:'Bitte erneut als @louislucid anmelden.',409:'Eine neuere Version liegt vor. Bitte das Control Center neu öffnen.',413:'Speicherlimit erreicht oder Bild zu groß.',400:route.startsWith('contacts')?'Bitte Kontaktdaten prüfen.':'Bitte Titel, Kategorie, Bild und Link aller Projekte prüfen.'} as Record<number,string>)[res.status]||'Server nicht erreichbar.');
   return res.json();
 }
 function Cover({src}:{src:string}){
@@ -48,8 +49,9 @@ export default function ControlCenter({close}:{close:()=>void}){
   const [dirty,mark]=useState(false);
   const [busy,lock]=useState(false);
   const [note,say]=useState('Lade Portfolio …');
+  const [changed,track]=useState(false);
   const current=items[idx];
-  function exit(){if(!busy&&(!dirty||confirm('Ungespeicherte Änderungen verwerfen?')))close()}
+  function exit(){if(!busy&&(!(dirty||changed)||confirm('Ungespeicherte Änderungen verwerfen?')))close()}
   useEffect(()=>{
     const el=dialog.current!;
     el.showModal();
@@ -87,11 +89,11 @@ export default function ControlCenter({close}:{close:()=>void}){
   const library=[...(state?.media??[]).map(m=>({src:prefix+m.id,title:m.label})),...defaults.map(p=>({src:p.img,title:p.title}))];
   return createPortal(<dialog ref={dialog} className="lcc" aria-label="LUCID Control Center" onCancel={e=>{e.preventDefault();exit()}} onKeyDown={e=>e.stopPropagation()} onWheel={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
     <header><div><small>LUCIDVERSE　 /　 @louislucid</small><h2>Control Center</h2></div>
-      {state&&<span className="lcc-status">{dirty?'Ungespeichert':state.revision!==state.published?'Entwurf':'Live'}</span>}
+      {state&&<span className="lcc-status">{tab===3?(changed?'Ungespeichert':'Privat'):dirty?'Ungespeichert':state.revision!==state.published?'Entwurf':'Live'}</span>}
       <button onClick={exit} aria-label="Schließen"><X/></button></header>
     {state&&current&&<fieldset disabled={busy}>
-      <nav>{[Layers,Images,History].map((Icon,i)=><button key={i} aria-pressed={tab===i} onClick={()=>open(i)}><Icon/>{['Portfolio','Medien','Versionen'][i]} <b>{[items.length,library.length,state.history.length][i]}</b></button>)}</nav>
-      <section>
+      <nav>{[Layers,Images,History].map((Icon,i)=><button key={i} aria-pressed={tab===i} onClick={()=>{if(!changed||confirm('Kontaktänderungen verwerfen?')){track(false);open(i)}}}><Icon/>{['Portfolio','Medien','Versionen'][i]} <b>{[items.length,library.length,state.history.length][i]}</b></button>)}<button aria-pressed={tab===3} onClick={()=>open(3)}>CRM</button></nav>
+      {tab===3?<CRM api={api} mark={track} lock={lock}/>:<section>
       {tab===0?<div className="lcc-grid">
         <aside>{items.map((p,i)=><button key={i} aria-pressed={i===idx} onClick={()=>select(i)}><Cover key={p.img} src={p.img}/><span>{p.title||'Neues Projekt'}</span></button>)}
           <button disabled={items.length>=40} onClick={()=>edit([...items,{title:'',type:'',path:'',img:''}],items.length)}><Plus/> Projekt</button></aside>
@@ -108,8 +110,8 @@ export default function ControlCenter({close}:{close:()=>void}){
           <div className="lcc-library">{library.map(m=><button key={m.src} aria-pressed={current.img===m.src} onClick={()=>{patch({img:m.src});open(0)}}><Cover src={m.src}/><span>{m.title}</span></button>)}</div></>:<>
           <small>Als Entwurf übernehmen und vor dem Veröffentlichen prüfen</small>
           {[...state.history,{id:0,stamp:0,items:defaults}].map(v=><button key={v.id} className="lcc-version" onClick={()=>{if(!dirty||confirm('Aktuelle Änderungen ersetzen?')){edit(v.items,0);open(0)}}}><History/>{v.id?new Date(v.stamp).toLocaleString('de-DE'):'Original'} · {v.items.length} Projekte</button>)}</>}
-      </section>
+      </section>}
     </fieldset>}
-    <footer><span role="status">{note}</span>{state&&<><button disabled={busy||!dirty} onClick={()=>save(false)}>Entwurf speichern</button><button className="lcc-primary" disabled={busy||(!dirty&&state.revision===state.published)} onClick={()=>save(true)}>Veröffentlichen <ArrowUpRight/></button></>}</footer>
+    {(!state||tab!==3)&&<footer><span role="status">{note}</span>{state&&<><button disabled={busy||!dirty} onClick={()=>save(false)}>Entwurf speichern</button><button className="lcc-primary" disabled={busy||(!dirty&&state.revision===state.published)} onClick={()=>save(true)}>Veröffentlichen <ArrowUpRight/></button></>}</footer>}
   </dialog>,document.body);
 }

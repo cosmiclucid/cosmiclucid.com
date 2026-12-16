@@ -19,7 +19,36 @@ async function body(req,limit){
 export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(homedir(),'Library/Application Support/Lucid Callroom')){
   const db=new DatabaseSync(join(dir,'portfolio.sqlite'));
   db.exec(`CREATE TABLE IF NOT EXISTS versions(id INTEGER PRIMARY KEY AUTOINCREMENT, live INTEGER, stamp INTEGER, content TEXT);
+    CREATE TABLE IF NOT EXISTS contacts(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, content TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY, label TEXT, bytes BLOB);`);
+  function contacts(){
+    return db.prepare('SELECT * FROM contacts ORDER BY rowid DESC').all()
+      .map(({id,revision,content})=>({id,revision,...JSON.parse(content)}));
+  }
+  function changeContact(data,remove){
+    const {id,revision}=data;
+    check(typeof id==='string'&&Number.isSafeInteger(revision));
+    if(remove){
+      check(db.prepare('DELETE FROM contacts WHERE id=? AND revision=?').run(id,revision).changes,409);
+      return;
+    }
+    const contact={};
+    for(const [field,max] of Object.entries({name:120,company:120,email:254,phone:60,stage:30,next:10,notes:4000})){
+      check(typeof data[field]==='string'&&data[field].length<=max);
+      contact[field]=data[field].trim();
+    }
+    const {name,email,stage,next}=contact;
+    check(name&&['Neu','Im Gespräch','Angebot','Kunde','Abgeschlossen'].includes(stage));
+    check(!email||/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email));
+    check(!next||(/^\d{4}-\d{2}-\d{2}$/.test(next)&&new Date(next).toISOString().slice(0,10)===next));
+    const content=JSON.stringify(contact);
+    if(!id){
+      check(revision===0);
+      db.prepare('INSERT INTO contacts VALUES(?,1,?)').run(randomUUID(),content);
+    }else{
+      check(db.prepare('UPDATE contacts SET content=?,revision=revision+1 WHERE id=? AND revision=?').run(content,id,revision).changes,409);
+    }
+  }
   const latest=live=>db.prepare('SELECT * FROM versions '+(live?'WHERE live=1 ':'')+'ORDER BY id DESC LIMIT 1').get();
   const items=row=>row?JSON.parse(row.content):[];
   function state(){
@@ -51,10 +80,17 @@ export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(home
       check(authorized(),403);
       if(get&&path===base+'session')return json({ok:true});
       if(get&&path===base+'state')return json(state());
+      if(get&&path===base+'contacts')return json(contacts());
       const host=req.headers.host;
       const local=['localhost','127.0.0.1'].includes(host?.split(':')[0]);
       const allowed=local?'http://'+host:'https://louislucid.com';
       check(req.method==='POST'&&req.headers.origin===allowed,403);
+      if(path===base+'contacts'||path===base+'contacts/delete'){
+        const data=JSON.parse((await body(req,32768)).toString());
+        check(authorized(),403);
+        changeContact(data,path.endsWith('/delete'));
+        return json(contacts());
+      }
       if(path===base+'upload'){
         const data=await body(req,4*1024*1024);
         check(authorized(),403);

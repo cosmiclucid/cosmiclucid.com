@@ -41,10 +41,22 @@ test('admin session, private drafts and covers, publish, conflict, logout and pe
   assert.ok(guest.token&&token);
   for(const key of [undefined,guest.token,'louislucid']){
     assert.equal((await call('state',key)).status,403);
-    for(const action of ['upload','save','publish'])assert.equal((await call(action,key,'{}')).status,403);
+    assert.equal((await call('contacts',key)).status,403);
+    for(const action of ['contacts','contacts/delete','upload','save','publish'])assert.equal((await call(action,key,'{}')).status,403);
   }
   assert.equal((await call('publish',token,'{}','https://other.invalid')).status,403);
   assert.equal((await call('upload',token,'fake')).status,400);
+  const contact={name:'Privat',email:'crm@example.invalid',company:'',phone:'',stage:'Neu',notes:'intern',next:'',id:'',revision:0};
+  const save=c=>call('contacts',token,JSON.stringify(c));
+  assert.equal((await save({...contact,next:'2026-02-31'})).status,400);
+  const [created]=await (await save(contact)).json();
+  assert.ok(created.id);
+  assert.equal((await save({...created,stage:'Kunde'})).status,200);
+  assert.equal((await save(created)).status,409);
+  for(const route of ['public','state'])assert.ok(!(await (await call(route,token)).text()).includes(contact.email));
+  const [saved]=await (await call('contacts',token)).json();
+  assert.equal(saved.stage,'Kunde');
+  assert.deepEqual(await (await call('contacts/delete',token,JSON.stringify(saved))).json(),[]);
   const blob=new Blob([Buffer.from('UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA','base64')],{type:'image/webp'});
   const media=await (await call('upload',token,blob)).json();
   assert.ok(media.id);
