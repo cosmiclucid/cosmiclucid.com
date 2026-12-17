@@ -1,4 +1,5 @@
 const rows = [
+ ['Kamerawechsel fehlgeschlagen.','Could not switch cameras.','No se pudo cambiar de cámara.','Не удалось сменить камеру.'],
  ['Warte auf Gäste …','Waiting for guests …','Esperando a los invitados …','Ожидание гостей …'],
  ['Nachricht nicht an alle gesendet.','Message did not reach everyone.','El mensaje no llegó a todos.','Сообщение доставлено не всем.'],
  ['Gruppenanruf · bis zu 4 Personen','Group call · up to 4 people','Llamada grupal · hasta 4 personas','Групповой звонок · до 4 человек'],

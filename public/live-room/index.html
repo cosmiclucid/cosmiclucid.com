@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta name="theme-color" content="#0a0813"><title>Talk Live with Louis · Louis Kuschnir</title><link rel="stylesheet" href="./room.css?v=profiles1"></head>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta name="theme-color" content="#0a0813"><title>Talk Live with Louis · Louis Kuschnir</title><link rel="stylesheet" href="./room.css?v=camera2"></head>
 <body><script>if (window === window.top) location.replace('/about/live' + (location.hash || '#lobby'))</script><header><a href="/" target="_top">← LUCIDVERSE</a><span>Louis Kuschnir</span></header>
 <div id="orbit" hidden><canvas aria-hidden="true"></canvas><h1>Talk Live with Louis</h1><p class="orbit-tip">Ziehen oder scrollen zum Umkreisen · ← →</p><button id="board"><small id="presence">Status wird geladen …</small><strong>Zum Warteraum ↗</strong></button></div>
 <main><button class="quiet" id="back">← Zum Planeten</button><div class="heading"><div><p class="eyebrow">Louis Kuschnir / Live</p><h1>Talk Live with Louis</h1></div><div class="orb" aria-hidden="true"></div></div>
@@ -31,7 +31,7 @@
       <a class="button" id="book" href="/about/live#booking" target="_top">Termin anfragen</a>
       <div id="request" hidden><button id="accept" class="button">Gespräch beitreten</button> <button id="decline">Später</button></div>
     </div>
-    <div class="preview"><span id="my-name"></span><video id="self" autoplay playsinline muted></video>
+    <div class="preview"><span id="my-name"></span><select hidden id="camera-source" aria-label="Kamera"></select><video id="self" autoplay playsinline muted></video>
       <label><svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layers" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"></path></svg><select id="effect" aria-label="Kamerahintergrund"><option value="normal">Original</option><option value="blur">Weichzeichnen</option><option value="space">LUCIDVERSE</option><option value="beach">Strand</option></select></label>
     </div>
   </div>
@@ -49,4 +49,4 @@
 <label>Datei teilen · bis 5 MB<input type="file" id="attachment"></label></div>
 
 </section>
-<p id="status" role="status"></p></main><script type="module" src="./language.js"></script><script type="module" src="./room.js?v=profiles1"></script></body></html>
+<p id="status" role="status"></p></main><script type="module" src="./language.js"></script><script type="module" src="./room.js?v=camera2"></script></body></html>

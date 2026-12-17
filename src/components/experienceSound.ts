@@ -633,9 +633,21 @@ function wake() {
   mixer.play();
   if (onGalleryPlanet) mixer.warmOrbitSounds();
 }
+let beforeCall:number|undefined;
+export function callMusic(active:boolean) {
+  if(active){
+    if(beforeCall!==undefined)return;
+    beforeCall=preferences.volume;
+    setSoundPreferences({volume:0});
+  }else if(beforeCall!==undefined){
+    const volume=beforeCall;
+    beforeCall=undefined;
+    setSoundPreferences({volume});
+  }
+}
 export function setSoundPreferences(change: Partial<Preferences>) {
   preferences = { ...preferences, ...change };
-  try { localStorage.setItem('lucidverse-sound', JSON.stringify(preferences)); } catch {}
+  try { localStorage.setItem('lucidverse-sound', JSON.stringify({...preferences,volume:beforeCall??preferences.volume})); } catch {}
   if (preferences.enabled) wake();
   else { mixer?.mix(); mixer?.pause(); }
   listeners.forEach(listener => listener());

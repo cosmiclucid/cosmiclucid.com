@@ -1,4 +1,4 @@
-import {setupCall} from './tools.js';
+import {setupCall} from './tools.js?v=camera2';
 let cleanup;
 const el = id => document.getElementById(id);
 const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
@@ -122,7 +122,11 @@ function renderIdentity(label,profile,fallback){
   }
   label.prepend(badge);
 }
+function reportCall(active){
+  if(parent!==window)parent.postMessage({type:'lucid-call',active},location.origin);
+}
 function startMeeting(self){
+  reportCall(true);
   const panel=el('session');
   panel.classList.add('meeting');
   renderIdentity(el('my-name'),self,t('Du'));
@@ -154,6 +158,7 @@ function startMeeting(self){
   hudTimer=setInterval(update,200);
 }
 function end(message) {
+  reportCall(false);
   clearInterval(hudTimer);
   el('session').classList.remove('meeting');
   stopMeter?.();
@@ -199,6 +204,7 @@ el('admission').onsubmit = async event => {
       try { monitorMic(stream); } catch { stopMeter?.(); }
     }
     el('self').srcObject = stream;
+    el('self').play().catch(()=>{});
     if (previewOnly) {
       cleanup=setupCall(stream,say);
       el('session').classList.add('previewing');

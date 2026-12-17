@@ -138,12 +138,61 @@ export function setupCall(media, say) {
     else try { await panel.requestFullscreen(); } catch { panel.classList.add('expanded'); }
     fullscreenLabel();
   };
-  const disposeCamera = cameraEffects({replaceTrack(track){
+  const cameraSender = {replaceTrack(track){
     outgoing=track;
     return Promise.all([...senders.values()].map(sender=>sender.replaceTrack(track)));
-  }},media,say);
+  }};
+  let disposeCamera=cameraEffects(cameraSender,media,say);
+  const source=el('camera-source');
+  const effect=el('effect');
+  async function devices(){
+    const list=await navigator.mediaDevices.enumerateDevices();
+    if(!active)return;
+    const cameras=list.filter(d=>d.kind==='videoinput' && d.deviceId);
+    source.replaceChildren(...cameras.map((d,i)=>new Option(t('Kamera')+' · '+(d.label||i+1),d.deviceId)));
+    source.value=media.getVideoTracks()[0].getSettings().deviceId;
+    source.hidden=!cameras.length;
+  }
+  const refreshDevices=()=>devices().catch(()=>{});
+  refreshDevices();
+  navigator.mediaDevices.addEventListener?.('devicechange',refreshDevices);
+  source.onchange=async()=>{
+    const old=media.getVideoTracks()[0];
+    const previous=outgoing;
+    if(effect.disabled){source.value=old.getSettings().deviceId;return;}
+    source.disabled=effect.disabled=true;
+    let next;
+    try{
+      const {width,height,frameRate}=old.getSettings();
+      const stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:source.value},width,height,frameRate}});
+      next=stream.getVideoTracks()[0];
+      if(!active){next.stop();return;}
+      next.enabled=old.enabled;
+      await cameraSender.replaceTrack(next);
+      if(!active){next.stop();return;}
+      disposeCamera();
+      media.removeTrack(old);
+      media.addTrack(next);
+      old.stop();
+      disposeCamera=cameraEffects(cameraSender,media,say);
+      el('self').srcObject=media;
+      el('self').play().catch(()=>{});
+      say('');
+    }catch{
+      next?.stop();
+      if(active){
+        await cameraSender.replaceTrack(previous).catch(()=>{});
+        source.value=old.getSettings().deviceId;
+        say('Kamerawechsel fehlgeschlagen.');
+      }
+    }finally{if(active)source.disabled=effect.disabled=false;}
+  };
   const close = () => {
     active = false;
+    navigator.mediaDevices.removeEventListener?.('devicechange',refreshDevices);
+    source.onchange=null;
+    source.hidden=true;
+    source.disabled=false;
     disposeCamera();
     for(const channel of channels.values())channel.close();
     channels.clear();

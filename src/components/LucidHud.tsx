@@ -4,7 +4,7 @@ import { isMusicPlaying, playAccent, playPanelClose } from './experienceSound';
 import { createContext, useContext, useCallback, useSyncExternalStore, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { LucidDial } from './LucidDial';
-import { setSoundPreferences, useSoundPreferences } from './experienceSound';
+import { callMusic, setSoundPreferences, useSoundPreferences } from './experienceSound';
 import { translate, useLanguage } from '../i18n/LanguageProvider';
 import './LucidHud.css';
 
@@ -21,7 +21,18 @@ function subscribePlayback(listener: () => void) {
 
 export function HudProvider({ children }: { children: ReactNode }) {
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
-  const overview = useLocation().pathname === '/';
+  const {pathname,hash}=useLocation();
+  const overview = pathname === '/';
+  useLayoutEffect(()=>{
+    if(pathname.replace(/\/$/,'')!=='/about/live')return;
+    function receive(event:MessageEvent){
+      const frame=document.querySelector<HTMLIFrameElement>('.live-room-frame');
+      if(frame && event.origin===location.origin && event.source===frame.contentWindow &&
+        event.data?.type==='lucid-call' && typeof event.data.active==='boolean')callMusic(event.data.active);
+    }
+    window.addEventListener('message',receive);
+    return ()=>{window.removeEventListener('message',receive);callMusic(false)};
+  },[pathname,hash]);
   const scope = overview ? 'overview' : 'pages';
   const [sizes,setSizes] = useState(() => {
     function read(key:string, fallback:number) {
