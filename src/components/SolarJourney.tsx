@@ -1,6 +1,5 @@
 import {OutfitReveal} from './OutfitReveal';
 import { marketingFlight } from './marketingFlight';
-import { watchPresence } from '../hooks/watchPresence';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { StoryPanel } from '../pages/StoryPanel';
@@ -28,8 +27,6 @@ export function SolarJourney({ intensity }: { intensity: number }) {
   const faq=useRef<HTMLDialogElement>(null);
   const [faqOpen,setFaqOpen]=useState(false);
   const story=useRef<HTMLDialogElement>(null);
-  const [online,setOnline]=useState<boolean|null>(null);
-  useEffect(()=>watchPresence(setOnline),[]);
   const links=meetCopy[language];
   const scrollLabel={en:'Scroll to explore',de:'Zum Erkunden scrollen',es:'Desplázate para explorar',ru:'Прокрутите вниз'}[language];
 
@@ -66,7 +63,7 @@ export function SolarJourney({ intensity }: { intensity: number }) {
     <section className="bubble-finish">
       <h2>{text.end}</h2><p>{text.invite}</p>
       <nav><a className="lucid-action" href="#marketing-contact">{links[2][0]}<ArrowDown size={18}/></a>
-      <Link className="lucid-action" to="/about/live">{links[3][0]}{online!==null && <small style={{color:online?'#84ffd9':'#ccc'}}>{online?'● Online':'○ Offline'}</small>}<ArrowUpRight size={18}/></Link></nav>
+      <Link className="lucid-action" to="/about/live">{links[3][0]}<ArrowUpRight size={18}/></Link></nav>
       <div id="marketing-contact" className="inline-contact" tabIndex={-1}>
         <div className="meet-contact-window"><Contact embedded intensity={intensity}/></div>
       </div>

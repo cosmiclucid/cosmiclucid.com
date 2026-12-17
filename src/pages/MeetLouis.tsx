@@ -3,10 +3,9 @@ import {useEffect,useRef,useState} from 'react';
 import {flushSync} from 'react-dom';
 import Contact from './Contact';
 import Faq from './Faq';
-import {Link,useNavigate} from 'react-router-dom';
+import {useNavigate} from 'react-router-dom';
 import {attachPlanet} from '../components/planetRenderer';
 import {attachMeetRingDust} from '../components/meetRingDust';
-import {watchPresence} from '../hooks/watchPresence';
 import './MeetLouis.css';
 
 import {StoryPanel} from './StoryPanel';
@@ -15,12 +14,11 @@ import {meetCopy} from './meetCopy';
 import {CircleHelp, ArrowUpRight, Layers, CalendarDays, Orbit, Video, X} from 'lucide-react';
 
 const symbols=[Orbit,CircleHelp,Layers,Video];
-const callActions={en:['Join Call','Request a Meeting'],de:['Gespräch beitreten','Termin anfragen'],es:['Entrar en la sala de espera','Solicitar una reunión'],ru:['Войти в зал ожидания','Запросить встречу']};
 const teasers={
-  en:['How I found my way from film and music to interactive worlds.','What to expect from a project, from the first idea to launch.',null,'Join me for a one-on-one video call.'],
-  de:['Mein Weg von Film und Musik zu interaktiven Welten.','Antworten zu Kosten, Zeitplanung und Zusammenarbeit.',null,'Hier geht’s zum Warteraum für unser persönliches Videogespräch.'],
-  es:['Mi camino del cine y la música a los mundos interactivos.','Respuestas sobre presupuestos, plazos y colaboración.',null,'Entra en mi sala de espera para una videollamada individual.'],
-  ru:['Мой путь от кино и музыки к интерактивным мирам.','Ответы о бюджете, сроках и совместной работе.',null,'Заходи в зал ожидания для личного видеозвонка.']
+  en:['How I found my way from film and music to interactive worlds.','What to expect from a project, from the first idea to launch.',null,meetCopy['en'][3][1]],
+  de:['Mein Weg von Film und Musik zu interaktiven Welten.','Antworten zu Kosten, Zeitplanung und Zusammenarbeit.',null,meetCopy['de'][3][1]],
+  es:['Mi camino del cine y la música a los mundos interactivos.','Respuestas sobre presupuestos, plazos y colaboración.',null,meetCopy['es'][3][1]],
+  ru:['Мой путь от кино и музыки к интерактивным мирам.','Ответы о бюджете, сроках и совместной работе.',null,meetCopy['ru'][3][1]]
 };
 const step=Math.PI/2;
 export default function MeetLouis({intensity=1,livePage=false}:{intensity?:number;livePage?:boolean}){
@@ -40,8 +38,6 @@ export default function MeetLouis({intensity=1,livePage=false}:{intensity?:numbe
     if(!livePage && location.hash==='#portrait' && !story.current?.open)story.current?.showModal();
   },[livePage]);
   const scene=useRef<HTMLElement>(null), canvas=useRef<HTMLCanvasElement>(null);
-  const [online,setOnline]=useState<boolean|null>(null);
-  useEffect(()=>watchPresence(setOnline),[]);
   const target=useRef(livePage || location.hash==='#live'?-step:location.hash==='#work'?2*step:location.hash==='#faq'?step:0);
   const [active,setActive]=useState(0);
 
@@ -132,7 +128,6 @@ export default function MeetLouis({intensity=1,livePage=false}:{intensity?:numbe
           {i!==2 && <span className="meet-preview" aria-hidden="true">
             {i===0?<OutfitReveal preview/>:<SymbolIcon className="meet-symbol" strokeWidth={1.35}/>}
           </span>}
-          {i===3 && <span className="meet-status" aria-live="polite" data-online={online}>1:1 · {online===null?'…':online?'● Online':'○ Offline'}</span>}
         </button></h2>
         {i===2 && <div className="meet-preview meet-contact-choices">
           <span className="meet-contact-shot"><OutfitReveal fullBody preview/></span>
@@ -151,10 +146,8 @@ export default function MeetLouis({intensity=1,livePage=false}:{intensity?:numbe
     {panelMode==="live"?<section className="live-choice">
       <Video size={42} strokeWidth={1.4}/>
       <h2 id="live-title">{stations[3][0]}</h2>
-      <small>{online===null?'…':online?'● Online':'○ Offline'}</small>
       <p>{stations[3][1]}</p>
-      <Link className="lucid-action" to="/about/live#waitingroom"><Video size={18}/>{callActions[language][0]}</Link>
-      <button className="lucid-action" type="button" onClick={()=>{setPanelMode('call');contact.current?.scrollTo(0,0);contact.current?.querySelector('button')?.focus()}}><CalendarDays size={18}/>{callActions[language][1]}</button>
+      <button className="lucid-action" type="button" onClick={()=>{setPanelMode('call');contact.current?.scrollTo(0,0);contact.current?.querySelector('button')?.focus()}}><CalendarDays size={18}/>{stations[3][3]}</button>
     </section>:panelMode==="faq"?<Faq embedded/>:panelMode && <Contact embedded initialBook={panelMode==='call'}/>}
   </dialog></>;
 }

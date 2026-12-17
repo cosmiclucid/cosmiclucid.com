@@ -24,24 +24,9 @@ function admission() {
   if(groupInvite)el('intro').textContent=t('Gruppenanruf · Bis zu 8 Personen sehen und hören dich. Alle im Anruf empfangen Chat und Dateien.');
   el('join').textContent = invite ? 'Mit Kamera und Mikrofon beitreten' : 'Raum mit Kamera und Mikrofon öffnen';
 }
-import {watchPresence} from './presence.js';
 import {t} from './language.js?v=host2';
 el('back').onclick=()=>window.top.location.href='/about';
 const previewOnly = new URLSearchParams(location.search).get('preview') === '1';
-let presence=previewOnly ? false : null, requested=false;
-function showAvailability(){
-  el('availability').textContent=t(requested?'Louis ist bereit':presence===false?'Louis ist offline':presence?'Warte auf Louis …':'Status wird geladen …');
-  el('book').hidden=requested || presence!==false;
-  el('request').hidden=!requested;
-}
-if (previewOnly) el('room-presence').textContent=t('Louis ist offline');
-const unsubscribe=previewOnly ? ()=>{} : watchPresence(online=>{
-  presence=online;
-  showAvailability();
-  el('room-presence').textContent=online===null?'…':online?'● Online':'○ Offline';
-  el('room-presence').dataset.online=String(online);
-});
-window.addEventListener('pagehide',unsubscribe);
 let check=0;
 function refreshAccess(){
   const version=++check;
@@ -51,7 +36,6 @@ function refreshAccess(){
   const hostPage=location.hash==='#host';
   el('visitor').hidden=hostPage;
   if(hostPage){
-    el('room-presence').hidden=true;
     document.querySelector('#lobby h2').textContent=t('Dein Raum');
   }
   el('intro').textContent='Hier treffen wir uns zu zweit. Mit deinem persönlichen Einladungslink kommst du direkt ins Gespräch.';
@@ -210,7 +194,6 @@ function end(message) {
   el('invite-menu').hidePopover?.();
   el('copy-status').textContent='';
   generation++;
-  requested=false;
   el('session').classList.remove('previewing');
   el('queue').hidden=el('standby').hidden=true;
   el('queue').replaceChildren();
@@ -260,14 +243,13 @@ el('admission').onsubmit = async event => {
     }
     el('self').srcObject = stream;
     el('self').play().catch(()=>{});
-    if (previewOnly) {
+    if (previewOnly || (!hostSession && !invite)) {
       cleanup=setupCall(stream,say);
       el('session').classList.add('previewing');
       el('back').hidden=el('lobby').hidden=true;
       el('standby').hidden=el('session').hidden=false;
       el('ticket').textContent=t('Nur du siehst deine Vorschau.');
       for(const id of ['mic','cam']) el(id).setAttribute('aria-pressed','true');
-      showAvailability();
       say('');
       return;
     }
@@ -332,7 +314,7 @@ el('admission').onsubmit = async event => {
       await pc.setLocalDescription(await pc.createOffer());
       send('offer',pc.localDescription,id);
     }
-    ws.onopen = ()=>ws.send(JSON.stringify({type:invite?'guest':hostSession?'host':'wait',key:invite || hostSession,group,demo,sfu:true,accountToken:sessionStorage.getItem("account-session")}));
+    ws.onopen = ()=>ws.send(JSON.stringify({type:invite?'guest':'host',key:invite || hostSession,group,demo,sfu:true,accountToken:sessionStorage.getItem("account-session")}));
     ws.onclose = e => {
       clearTimeout(timeout);
       if(run===generation) end(e.code===1000 ? 'Gespräch beendet.' : e.code===1008 ? 'Zugang ungültig, Raum belegt oder Einladung abgelaufen.' : 'Verbindung zum Raum unterbrochen.');
@@ -356,7 +338,7 @@ el('admission').onsubmit = async event => {
           }
           cleanup=setupCall(stream,say,conference);
           self=msg.self;
-          if(!group && !msg.invite && !msg.ticket)connect(0,false,msg.profile);
+          if(!group && !msg.invite)connect(0,false,msg.profile);
           el('chat').querySelector('p').textContent=t(group?'Chat für alle im Anruf · kein gespeicherter Verlauf':'Privater Chat · Verlauf endet mit dem Gespräch');
           el('back').hidden=true;el('session').hidden=false;el('lobby').hidden=true;
           for(const [id,label] of [['mic','Mikrofon'],['cam','Kamera']]){el(id).title=label;el(id).setAttribute('aria-pressed','true');}
@@ -365,7 +347,7 @@ el('admission').onsubmit = async event => {
             link.hash=new URLSearchParams({invite:msg.invite,...(group?{group:'1'}:{})});
             el('link').value=link.href;el('share').hidden=false;
           }
-          if(!msg.ticket)startMeeting(self);
+          startMeeting(self);
           if(conference){
             conference.watchDemo((id,track)=>{
               if(run!==generation)return;
@@ -388,42 +370,12 @@ el('admission').onsubmit = async event => {
               if(run===generation)say('Video-Bots konnten nicht vollständig starten.');
             });
           }
-          if(msg.ticket){
-            el('session').classList.add('previewing');
-            el('standby').hidden=false;
-            el('ticket').textContent=t('Gast')+' #'+msg.ticket+' · '+t('Nur du siehst deine Vorschau.');
-            el('accept').onclick=()=>send('accept');
-            el('decline').onclick=()=>send('decline');
-            showAvailability();
-            say('');
-            return;
-          }
           if(group){
             el('waiting').textContent=t('Warte auf Gäste …');
             return say(msg.demoTokens?'Testcall · 10 Video-Bots · 10 min':msg.invite?t('Gruppenanruf · bis zu 8 Personen'):t('Gast')+' #'+msg.id);
           }
           el('waiting').textContent=t('Warte auf dein Gegenüber …');
           say(msg.invite?'Raum geöffnet. Sende den Gastlink an dein Gegenüber.':'Verbindung zu Louis wird hergestellt …');
-        }else if(msg.type==='queue'){
-          const list=el('queue');
-          list.hidden=!msg.ids.length;
-          list.replaceChildren(...msg.ids.map(id=>{
-            const button=document.createElement('button');
-            button.textContent=t('Gast')+' #'+id+' · '+(msg.pending===id?'…':t('Einlassen'));
-            button.disabled=msg.pending===id;
-            button.onclick=()=>send('admit',id);
-            return button;
-          }));
-        }else if(msg.type==='requested'||msg.type==='cancelled'){
-          requested=msg.type==='requested';
-          showAvailability();
-        }else if(msg.type==='admitted'){
-          connect(0,false,msg.profile);
-          stopMeter?.();
-          el('session').classList.remove('previewing');
-          startMeeting(self);
-          el('standby').hidden=true;
-          say('Verbindung zu Louis wird hergestellt …');
         }else if(group && msg.type==='peer'){
           const pc=connect(msg.id,msg.offer,msg.profile);
           if(pc && msg.offer)await offerTo(pc,msg.id);

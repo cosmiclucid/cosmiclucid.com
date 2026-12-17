@@ -123,7 +123,9 @@ test('invite-only groups, routing, departures and private call isolation', {time
   const direct={type:'guest',key:privateInvite};
   const registration=await connect({type:'register',username:'studio',email:'studio@example.org',password});
   const accountToken=(await registration.next()).token;
-  assert.equal((await privateHost.next()).type,'queue');
+  for(const type of ['presence','wait','guest']){
+    assert.equal(await (await connect({type})).done,1008);
+  }
   const avatar='data:image/webp;base64,UklGRiYAAABXRUJQVlA4TBkAAAAvv8AvAAdQnuK1uf8BIUHC//cmI/qf9r8/AA==';
   const upload=await connect({type:'avatar',token:accountToken,avatar});
   assert.equal((await upload.next()).avatar,avatar);

@@ -1,6 +1,5 @@
 import {openPlanetGate,gateMs} from './planetTeleport';
 import { drawCreationTrails } from './creationTrails';
-import { watchPresence } from '../hooks/watchPresence';
 import { OverviewDust } from './OverviewDust';
 import { Guide } from '../guide/Guide';
 import { setOverviewHover, playAccent, playOrbitCue } from './experienceSound';
@@ -31,8 +30,6 @@ function smooth(t: number) {
 }
 
 export function Lucidverse({ intensity }: { intensity: number }) {
-  const [hostOnline,setHostOnline]=useState<boolean|null>(null);
-  useEffect(() => watchPresence(setHostOnline), []);
   const navigate = useNavigate();
   const journey = usePlanetJourney();
   const still = useReducedMotion() || intensity === 0;
@@ -513,7 +510,7 @@ export function Lucidverse({ intensity }: { intensity: number }) {
             onWheel={() => { if (!travelling.current && world.id !== 'websites') setOverviewHover(world.id); }}
             onPointerDown={() => warmDestination(world)}>
             <OverviewGlobe world={world} intensity={still || covered ? 0 : intensity} approaching={destination === world.id}/>
-            <span className="lv-world-label">{world.title}{world.id === 'about' && hostOnline && <small className="lv-host-online">● Louis online</small>}</span>
+            <span className="lv-world-label">{world.title}</span>
           </Link>
         ))}
         <a className="lv-destination" data-world="fitness" href="https://fitness.louislucid.com/"
