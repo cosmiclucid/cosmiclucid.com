@@ -1,8 +1,8 @@
-import {t} from './language.js';
+import {t} from './language.js?v=conference1';
 const el = id => document.getElementById(id);
 const limit = 5 * 1024 * 1024;
 
-export function setupCall(media, say) {
+export function setupCall(media, say, conference) {
   const panel = el('session');
   const chat = el('chat');
   const log = el('messages');
@@ -73,7 +73,7 @@ export function setupCall(media, say) {
         if (typeof msg?.text === 'string') append(false, msg.text.slice(0,2000),null,name);
         else if (typeof msg?.name === 'string' && msg.name.length && Number.isInteger(msg.size) && msg.size > 0 && msg.size <= limit)
           incoming = {name:msg.name.slice(0,255), left:msg.size, chunks:[]};
-      } else if (incoming && data.byteLength && data.byteLength<=16384 && incoming.chunks.length<320) {
+      } else if (incoming && data.byteLength && data.byteLength<=16384 && incoming.chunks.length<427) {
         incoming.left -= data.byteLength;
         if (incoming.left >= 0) incoming.chunks.push(data);
         if (!incoming.left) append(false,incoming.name,new Blob(incoming.chunks),name);
@@ -87,12 +87,12 @@ export function setupCall(media, say) {
     el('chat-toggle').setAttribute('aria-expanded',String(!chat.hidden));
     if (!chat.hidden) { chat.scrollIntoView({block:'nearest'}); el('message').focus(); }
   };
-  el('compose').onsubmit = event => {
+  el('compose').onsubmit = async event => {
     event.preventDefault();
     const text = el('message').value.trim();
     if (!text || el('message').disabled) return;
     try {
-      for(const channel of channels.values())channel.send(JSON.stringify({text}));
+      await Promise.all([...channels.values()].map(channel=>channel.send(JSON.stringify({text}))));
     } catch {
       refresh();
       return say(t('Nachricht nicht an alle gesendet.'));
@@ -112,13 +112,13 @@ export function setupCall(media, say) {
     try {
       const bytes = await file.arrayBuffer();
       if (!active) return;
-      for(const channel of recipients) channel.send(JSON.stringify({name:file.name,size:file.size}));
-      for (let i=0; i<bytes.byteLength; i+=16384) {
+      await Promise.all(recipients.map(channel=>channel.send(JSON.stringify({name:file.name,size:file.size}))));
+      for (let i=0; i<bytes.byteLength; i+=12288) {
         while (active && recipients.some(channel=>channel.readyState==='open' && channel.bufferedAmount>262144))
           await new Promise(resolve=>setTimeout(resolve,35));
         if (!active) return;
-        const chunk=bytes.slice(i,i+16384);
-        for(const channel of recipients)channel.send(chunk);
+        const chunk=bytes.slice(i,i+12288);
+        await Promise.all(recipients.map(channel=>channel.send(chunk)));
       }
       append(true,file.name,file);
     } catch { if (active) say('Datei konnte nicht gesendet werden.'); }
@@ -140,6 +140,7 @@ export function setupCall(media, say) {
   };
   const cameraSender = {replaceTrack(track){
     outgoing=track;
+    if(conference)return conference.replace(track);
     return Promise.all([...senders.values()].map(sender=>sender.replaceTrack(track)));
   }};
   let disposeCamera=cameraEffects(cameraSender,media,say);
@@ -209,7 +210,12 @@ export function setupCall(media, say) {
     panel.classList.remove('expanded');
     fullscreenLabel();
   };
-  return Object.assign(close,{attach,detach});
+  function addMember(channel,name){
+    senders.set(name,null);
+    bind(channel,name);
+    refresh();
+  }
+  return Object.assign(close,{attach,detach,addMember});
 }
 
 function cameraEffects(sender,media,say) {

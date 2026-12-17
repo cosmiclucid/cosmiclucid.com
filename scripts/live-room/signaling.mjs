@@ -13,11 +13,32 @@ function iceServers() {
 }
 
 // Group rooms are invite-only. Keep public requests in the private-call queue.
-const groupLimit = 4;
+// Only the account service signs grants. Never expose the invitation key as the room name.
+function signGrant(video,sub){
+  const now=Math.floor(Date.now()/1000);
+  const encode=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
+  const body=encode({alg:'HS256',typ:'JWT'})+'.'+encode({
+    iss:process.env.LUCID_LK_KEY,sub,nbf:now-5,exp:now+120,video
+  });
+  return body+'.'+createHmac('sha256',process.env.LUCID_LK_SECRET).update(body).digest('base64url');
+}
+function grant(room,id){
+  if(!room.sfu)return undefined;
+  return signGrant({room:room.sfu,roomJoin:true,canSubscribe:true,canPublish:true,
+    canPublishSources:['camera','microphone'],canPublishData:true},'member-'+id);
+}
+function closeMedia(room){
+  const token=signGrant({roomCreate:true},'callroom');
+  fetch('http://127.0.0.1:7880/twirp/livekit.RoomService/DeleteRoom',{
+    method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    body:JSON.stringify({room}),signal:AbortSignal.timeout(3000)
+  }).then(r=>{if(!r.ok && r.status!==404)console.warn('Media cleanup failed',r.status)})
+    .catch(()=>console.warn('Media cleanup unavailable'));
+}
 function joinGroup(room, ws, send) {
   const id = room.nextId++;
   ws.member = id;
-  send(ws,{type:'ready',self:ws.identity,group:true,id,iceServers:iceServers()});
+  send(ws,{type:'ready',self:ws.identity,group:true,id,mediaToken:grant(room,id),iceServers:iceServers()});
   for(const [other, client] of room.members) {
     send(ws,{type:'peer',id:other,offer:false,profile:client.identity});
     send(client,{type:'peer',id,offer:true,profile:ws.identity});
@@ -146,20 +167,25 @@ export function attachCallRoom(server) {
           if(role==='host'){
             if((!users.admin(msg.key) && !(sessions.get(msg.key)>Date.now())) || rooms.size) return ws.close(1008,'Host unavailable');
             const key=randomBytes(32).toString('base64url');
+            if(msg.group===true && process.env.LUCID_LK_KEY && process.env.LUCID_LK_SECRET && msg.sfu!==true)return ws.close(1008,'Reload required');
             room={key,host:ws,expires:Date.now()+3600000};
             if(msg.group===true){
+              if(process.env.LUCID_LK_KEY && process.env.LUCID_LK_SECRET){
+                room.sfu=randomBytes(18).toString('base64url');
+              }
               ws.member=0;
               room.members=new Map([[0,ws]]);
               room.nextId=1;
             }
             rooms.set(key,room);presence();
-            send(ws,{type:'ready',self:ws.identity,invite:key,group:!!room.members,id:0,iceServers:iceServers()});updateQueue();
+            send(ws,{type:'ready',self:ws.identity,invite:key,group:!!room.members,id:0,mediaToken:grant(room,0),iceServers:iceServers()});updateQueue();
           }else{
             const candidate=rooms.get(msg.key);
             if(role!=='guest'||!candidate||candidate.guest||Date.now()>candidate.expires) return ws.close(1008,'Room unavailable or invitation expired');
             if(!!candidate.members !== (msg.group===true)) return ws.close(1008,'Wrong invite type');
             if(candidate.members){
-              if(candidate.members.size>=groupLimit)return ws.close(1008,'Room full');
+              if(candidate.sfu && msg.sfu!==true)return ws.close(1008,'Reload required');
+              if(candidate.members.size>=(candidate.sfu?8:4))return ws.close(1008,'Room full');
               room=candidate;
               clearTimeout(timeout);
               joinGroup(room,ws,send);
@@ -173,6 +199,7 @@ export function attachCallRoom(server) {
           return;
         }
         if(room.members){
+          if(room.sfu)return;
           const target=room.members.get(msg.to);
           if(!target || target===ws || !room.members.has(ws.member))return;
           if(msg.type==='candidate' || (msg.type==='offer' && ws.member<msg.to) ||
@@ -212,6 +239,7 @@ export function attachCallRoom(server) {
         }
         for(const client of room.members.values())client.close(1000,'Call ended');
         room.members.clear();
+        if(room.sfu)closeMedia(room.sfu);
       }
       cancelRequest(room);
       rooms.delete(room.key);presence();

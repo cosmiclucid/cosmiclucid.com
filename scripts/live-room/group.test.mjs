@@ -63,6 +63,30 @@ test('invite-only groups, routing, departures and private call isolation', {time
   assert.equal(await b.done,1000);
   assert.equal(await c.done,1000);
   assert.equal(await (await connect(guest)).done,1008);
+  process.env.LUCID_LK_KEY='test';
+  process.env.LUCID_LK_SECRET=randomBytes(32).toString('hex');
+  const conference=await connect({...open,sfu:true});
+  const readyHost=await conference.next();
+  const claims=jwt=>JSON.parse(Buffer.from(jwt.split('.')[1],'base64url'));
+  const owner=claims(readyHost.mediaToken);
+  assert.equal(owner.sub,'member-0');
+  assert.notEqual(owner.video.room,readyHost.invite);
+  const groupJoin={...guest,key:readyHost.invite,sfu:true};
+  for(let id=1;id<=7;id++){
+    const current=claims((await (await connect(groupJoin)).next()).mediaToken);
+    assert.equal(current.sub,'member-'+id);
+    assert.equal(current.video.room,owner.video.room);
+    assert.equal(current.video.roomAdmin,undefined);
+    assert.equal(current.exp-current.nbf,125);
+  }
+  assert.equal(await (await connect(groupJoin)).done,1008);
+  const closed=Promise.withResolvers();
+  t.mock.method(globalThis,"fetch",async()=>{closed.resolve();return {ok:true}});
+  conference.close();
+  await conference.done;
+  await closed.promise;
+
+
   const privateHost=await connect({...open,group:false});
   const privateInvite=(await privateHost.next()).invite;
   assert.equal(await (await connect({...guest,key:privateInvite})).done,1008);

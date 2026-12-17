@@ -230,3 +230,10 @@ body:has(#session.meeting){overflow:hidden}
   display:grid;place-items:center;flex:none;width:26px;height:26px;
   margin-left:-6px;border-radius:50%;object-fit:cover;background:#473672;
 }
+
+#session.meeting .stage:has(#tiles>:nth-child(4)){grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-aspect-ratio: 1/1){
+  #session.meeting .stage:has(#tiles>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+#session.meeting .stage:has(#tiles>:nth-child(4)) :is(#my-name,#tiles span){font-size:11px;left:5px;bottom:5px;padding:3px 6px}
+#session.meeting .stage:has(#tiles>:nth-child(4)) #camera-source{font-size:11px;top:5px;left:5px}

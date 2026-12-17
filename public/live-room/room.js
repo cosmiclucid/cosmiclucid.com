@@ -1,5 +1,5 @@
-import {setupCall} from './tools.js?v=camera2';
-let cleanup;
+import {setupCall} from './tools.js?v=conference1';
+let cleanup,conference;
 const el = id => document.getElementById(id);
 const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
 const groupInvite=!!invite && new URLSearchParams(location.hash.slice(1)).get('group')==='1';
@@ -14,11 +14,11 @@ function admission() {
 
   el('intro').textContent = invite ? 'Deine Einladung ist bereit. Kamera und Mikrofon werden beim Beitreten aktiviert.' : 'Öffne deinen Raum und kopiere den persönlichen Link für deinen Gast.';
   el('group-option').hidden=!!invite;
-  if(groupInvite)el('intro').textContent=t('Gruppenanruf · Bis zu 4 Personen sehen und hören dich. Alle im Anruf empfangen Chat und Dateien.');
+  if(groupInvite)el('intro').textContent=t('Gruppenanruf · Bis zu 8 Personen sehen und hören dich. Alle im Anruf empfangen Chat und Dateien.');
   el('join').textContent = invite ? 'Mit Kamera und Mikrofon beitreten' : 'Raum mit Kamera und Mikrofon öffnen';
 }
 import {watchPresence} from './presence.js';
-import {t} from './language.js';
+import {t} from './language.js?v=conference1';
 el('back').onclick=()=>window.top.location.href='/about';
 const previewOnly = new URLSearchParams(location.search).get('preview') === '1';
 let presence=previewOnly ? false : null, requested=false;
@@ -73,7 +73,7 @@ el('local-only').hidden = !localOnly;
 el('send-invite').hidden = localOnly || !navigator.share;
 el('send-invite').onclick = async () => {
   try {
-    await navigator.share({title:'Meet Louis', text:t(el('group-mode').checked?'Gruppenanruf · bis zu 4 Personen':'Hier geht es zu unserem 1:1-Gespräch.'), url:el('link').value});
+    await navigator.share({title:'Meet Louis', text:t(el('group-mode').checked?'Gruppenanruf · bis zu 8 Personen':'Hier geht es zu unserem 1:1-Gespräch.'), url:el('link').value});
   } catch (error) {
     if (error.name !== 'AbortError') say('Bitte kopiere den Gastlink und verschicke ihn direkt.');
   }
@@ -136,7 +136,13 @@ function startMeeting(self){
     const time=clock.format(new Date());
     if(el('clock').textContent!==time)el('clock').textContent=time;
     let count=1, loudest=.035, speaker;
-    for(const {pc,tile} of peers.values()){
+    for(const {pc,tile,member} of peers.values()){
+      if(member){
+        count++;
+        const level=member.level();
+        if(level>loudest){loudest=level;speaker=tile}
+        continue;
+      }
       if(pc.connectionState!=='connected')continue;
       count++;
       const audio=pc.getReceivers().find(r=>r.track?.kind==='audio');
@@ -172,9 +178,11 @@ function end(message) {
   const active = socket;
   socket = null;
   active?.close();
+  conference?.close();
+  conference=undefined;
   cleanup?.();
   cleanup = null;
-  for(const {pc} of peers.values())pc.close();
+  for(const {pc} of peers.values())pc?.close();
   peers.clear();
   el('tiles').replaceChildren();
   el('group-mode').disabled=false;
@@ -224,7 +232,7 @@ el('admission').onsubmit = async event => {
     const send = (type,data,to) => {if(ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify({type,data,to}));};
     let iceServers,self;
     function connect(id,offer,profile){
-      const pc=new RTCPeerConnection({iceServers});
+      const pc=conference?null:new RTCPeerConnection({iceServers});
       const name=group?(id===0?'Louis':t('Gast')+' #'+id):t('Gegenüber');
       const tile=document.createElement('div');
       const video=document.createElement('video');
@@ -233,6 +241,20 @@ el('admission').onsubmit = async event => {
       renderIdentity(label,profile,name);
       tile.append(video,label);
       el('tiles').append(tile);
+      if(conference){
+        const member=conference.add(id,video,()=>{
+          if(!tile.isConnected || tile.querySelector('button'))return;
+          const play=document.createElement('button');
+          play.textContent=t('Ton aktivieren');
+          play.onclick=()=>member.resume().then(()=>play.remove()).catch(()=>say(t('Ton aktivieren')));
+          tile.append(play);
+        });
+        peers.set(id,{tile,name,member});
+        cleanup.addMember(member.channel,name);
+        el('waiting').hidden=true;
+        say('Live verbunden.');
+        return;
+      }
       peers.set(id,{pc,tile,name});
       stream.getTracks().forEach(track=>pc.addTrack(track,stream));
       cleanup.attach(pc,offer,name);
@@ -263,7 +285,7 @@ el('admission').onsubmit = async event => {
       await pc.setLocalDescription(await pc.createOffer());
       send('offer',pc.localDescription,id);
     }
-    ws.onopen = ()=>ws.send(JSON.stringify({type:invite?'guest':hostSession?'host':'wait',key:invite || hostSession,group,accountToken:sessionStorage.getItem("account-session")}));
+    ws.onopen = ()=>ws.send(JSON.stringify({type:invite?'guest':hostSession?'host':'wait',key:invite || hostSession,group,sfu:true,accountToken:sessionStorage.getItem("account-session")}));
     ws.onclose = e => {
       clearTimeout(timeout);
       if(run===generation) end(e.code===1000 ? 'Gespräch beendet.' : e.code===1008 ? 'Zugang ungültig, Raum belegt oder Einladung abgelaufen.' : 'Verbindung zum Raum unterbrochen.');
@@ -278,7 +300,14 @@ el('admission').onsubmit = async event => {
           clearTimeout(timeout);
           if(group && !msg.group)return end('Gruppenanrufe sind noch nicht verfügbar.');
           iceServers=msg.iceServers;
-          cleanup=setupCall(stream,say);
+          if(group && msg.mediaToken){
+            const {conference:create}=await import('./conference.js?v=1');
+            if(run!==generation)return;
+            conference=create(stream,()=>{if(run===generation)end('Verbindung zum Raum unterbrochen.')});
+            await conference.start(msg.mediaToken);
+            if(run!==generation)return;
+          }
+          cleanup=setupCall(stream,say,conference);
           self=msg.self;
           if(!group && !msg.invite && !msg.ticket)connect(0,false,msg.profile);
           el('chat').querySelector('p').textContent=t(group?'Chat für alle im Anruf · kein gespeicherter Verlauf':'Privater Chat · Verlauf endet mit dem Gespräch');
@@ -302,7 +331,7 @@ el('admission').onsubmit = async event => {
           }
           if(group){
             el('waiting').textContent=t('Warte auf Gäste …');
-            return say(msg.invite?t('Gruppenanruf · bis zu 4 Personen'):t('Gast')+' #'+msg.id);
+            return say(msg.invite?t('Gruppenanruf · bis zu 8 Personen'):t('Gast')+' #'+msg.id);
           }
           el('waiting').textContent=t('Warte auf dein Gegenüber …');
           say(msg.invite?'Raum geöffnet. Sende den Gastlink an dein Gegenüber.':'Verbindung zu Louis wird hergestellt …');
@@ -328,14 +357,14 @@ el('admission').onsubmit = async event => {
           say('Verbindung zu Louis wird hergestellt …');
         }else if(group && msg.type==='peer'){
           const pc=connect(msg.id,msg.offer,msg.profile);
-          if(msg.offer)await offerTo(pc,msg.id);
+          if(pc && msg.offer)await offerTo(pc,msg.id);
         }else if(group && msg.type==='left'){
           const entry=peers.get(msg.id);
           if(!entry)return;
           peers.delete(msg.id);
           cleanup.detach(entry.name);
           entry.tile.remove();
-          entry.pc.close();
+          entry.pc?.close();
           el('waiting').hidden=peers.size!==0;
         }else if(msg.type==='joined'){
           el('queue').hidden=true;

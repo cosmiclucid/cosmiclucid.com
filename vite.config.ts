@@ -61,7 +61,10 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      preserveEntrySignatures: "exports-only",
+      output:{entryFileNames:chunk=>chunk.name==='conference'?'live-room/conference.js':'assets/[name]-[hash].js'},
       input: {
+        conference: path.resolve(__dirname, 'src/conference.js'),
         index: path.resolve(__dirname, 'index.html'),
         fitnessGuide: path.resolve(__dirname, 'fitness-guide.html'),
       },
