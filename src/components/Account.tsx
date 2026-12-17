@@ -10,13 +10,21 @@ import './Account.css';
 
 const ControlCenter=lazy(()=>import('../control/ControlCenter'));
 type Prefs={language:Language;fx:'on'|'off';intensity:number;enabled:boolean;volume:number;sfxVolume:number};
-type Result={needsTag?:boolean;name:string;token?:string;prefs?:Prefs;avatar?:string};
+type Result={needsLink?:boolean;email?:string;googleLinked?:boolean;ok?:boolean;unavailable?:boolean;googleOnly?:boolean;needsTag?:boolean;name:string;token?:string;prefs?:Prefs;avatar?:string};
 type Props={
   fx:Prefs['fx'];intensity:number;apply:(prefs:Prefs)=>void;
   open:boolean;onOpenChange:(value:boolean)=>void;
 };
 const sessionKey='account-session';
-const rejected=new Error('account request rejected');
+const issueCodes=['tagInvalid','tagReserved','tagTaken','emailTaken','passwordInvalid','emailInvalid','googleError','linkFailed','badLogin','rateLimit'] as const;
+type Issue=typeof issueCodes[number];
+class AccountError extends Error {
+  code?:Issue;
+  constructor(code?:string){
+    super('Account request rejected');
+    this.code=issueCodes.find(value=>value===code);
+  }
+}
 
 function request(type:string,data={}) {
   return new Promise<Result>((resolve,reject)=>{
@@ -29,7 +37,7 @@ function request(type:string,data={}) {
     socket.onmessage=event=>{
       try {
         const result=JSON.parse(event.data);
-        if(result.error) reject(rejected); else resolve(result);
+        if(result.error) reject(new AccountError(result.code)); else resolve(result);
       } catch { reject(); }
       socket.close();
     };
@@ -42,33 +50,80 @@ type GoogleId = {
   initialize(options:{client_id:string;auto_select:boolean;callback:(response:{credential:string})=>void}):void;
   renderButton(element:HTMLElement,options:Record<string,string>):void;
 };
-// Load Google Identity Services only after the visitor chooses this method.
-function GoogleButton({onToken,failed}:{onToken:(value:string)=>void;failed:()=>void}){
-  const element=useRef<HTMLDivElement>(null);
-  const latest=useRef({onToken,failed});
-  latest.current={onToken,failed};
-  const {language}=useLanguage();
-  useEffect(()=>{
-    const target=element.current!;
-    const api=()=> (window as Window & {google?:{accounts:{id:GoogleId}}}).google?.accounts.id;
-    function render(){
-      const id=api();
-      if(!id)return latest.current.failed();
-      id.initialize({client_id:clientId,auto_select:false,callback:r=>{
-        if(target.isConnected)latest.current.onToken(r.credential);
-      }});
-      id.renderButton(target,{theme:'filled_black',shape:'pill',text:'continue_with',locale:language,width:String(Math.min(target.clientWidth,400))});
-    }
-    if(api()){render();return}
+// Initialize GIS once, on opening the sign-in form. The iframe is the only Google button.
+let googleReady:Promise<GoogleId>|undefined;
+let receiveGoogleToken:((credential:string)=>void)|undefined;
+function loadGoogle(){
+  if(googleReady)return googleReady;
+  googleReady=new Promise<GoogleId>((resolve,reject)=>{
+    const api=()=> (window as Window & {google?:{accounts:{id?:GoogleId}}}).google?.accounts?.id;
     const script=document.createElement('script');
+    const timeout=setTimeout(failed,12000);
+    function failed(){
+      clearTimeout(timeout);
+      script.remove();
+      script.onload=script.onerror=null;
+      reject(new Error('Google unavailable'));
+    }
+    function initialize(){
+      const id=api();
+      if(!id)return failed();
+      clearTimeout(timeout);
+      try {
+        id.initialize({client_id:clientId,auto_select:false,callback:r=>receiveGoogleToken?.(r.credential)});
+        resolve(id);
+      } catch {failed()}
+    }
+    if(api())return initialize();
     script.src='https://accounts.google.com/gsi/client';
     script.async=true;
-    script.onload=render;
-    script.onerror=()=>latest.current.failed();
+    script.onload=initialize;
+    script.onerror=failed;
     document.head.appendChild(script);
-    return ()=>{script.onload=null;script.onerror=null;script.remove()};
-  },[language]);
-  return <div ref={element} className="account-google" data-loading={accountLabels[language].loading}/>;
+  }).catch(error=>{googleReady=undefined;throw error});
+  return googleReady;
+}
+
+function GoogleButton({onToken}:{onToken:(value:string)=>void}){
+  const element=useRef<HTMLDivElement>(null);
+  const latest=useRef(onToken);
+  latest.current=onToken;
+  const {language}=useLanguage();
+  const t=accountLabels[language];
+  const [unavailable,fail]=useState(false);
+  useEffect(()=>{
+    if(unavailable)return;
+    const target=element.current!;
+    const receive=(credential:string)=>latest.current(credential);
+    let active=true;
+    let observer:ResizeObserver|undefined;
+    loadGoogle().then(id=>{
+      if(!active)return;
+      receiveGoogleToken=receive;
+      // The parent dialog can still be closed when the cached SDK resolves.
+      let width=0;
+      observer=new ResizeObserver(()=>{
+        const next=Math.min(target.clientWidth,400);
+        if(!active||!next||next===width)return;
+        width=next;
+        target.replaceChildren();
+        try {
+          id.renderButton(target,{theme:'filled_black',shape:'pill',text:'continue_with',locale:language,width:String(width)});
+        } catch {fail(true)}
+      });
+      observer.observe(target);
+    }).catch(()=>{if(active)fail(true)});
+    return ()=>{
+      active=false;
+      observer?.disconnect();
+      if(receiveGoogleToken===receive)receiveGoogleToken=undefined;
+      target.replaceChildren();
+    };
+  },[language,unavailable]);
+  if(unavailable)return <div className="account-switch account-google-error" role="status">{t.googleError}
+    <button type="button" onClick={()=>fail(false)}>{t.retry}</button>
+  </div>;
+  return <div ref={element} className="account-google" data-loading={t.loading} aria-label={t.google}/>;
 }
 
 function Portrait({avatar,name}:{avatar?:string;name:string}){
@@ -88,16 +143,52 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
   const [photo,preview]=useState<string>();
   const [register,setRegister]=useState(false);
   const [reveal,setReveal]=useState(false);
-  const [google,setGoogle]=useState(false);
+  const [link,setLink]=useState<{name:string;email:string}>();
+  const [tag,setTag]=useState('');
   const [credential,setCredential]=useState('');
   const [busy,setBusy]=useState(false);
   const [status,setStatus]=useState<keyof typeof t>();
   const name=profile?.name??'';
-  const creating=register||!!credential;
-  const title=name?t.account:credential?t.choose:register?t.create:t.signIn;
+  const creating=!link&&(register||!!credential);
+  const tagIssue=creating&&(status==='tagInvalid'||status==='tagTaken'||status==='tagReserved'||status==='noSpaces') ? status:undefined;
+  const [mode,setMode]=useState<'change'|'forgot'|'code'>();
+  const [email,setEmail]=useState('');
+  const [resend,setResend]=useState(0);
+  useEffect(()=>{
+    if(!resend)return;
+    const timer=setTimeout(()=>setResend(resend-1),1000);
+    return ()=>clearTimeout(timer);
+  },[resend]);
+  const title=mode==='change'?t.changePass:mode?t.resetPass:name?t.account:link?t.linkTitle:credential?t.choose:register?t.create:t.signIn;
 
+  async function passwordSubmit(form:HTMLFormElement){
+    if(busy)return;
+    const data=new FormData(form);
+    const password=data.get('password'),next=data.get('next');
+    if(next && next!==data.get('confirm'))return setStatus('mismatch');
+    if(next && next===password)return setStatus('different');
+    setBusy(true);setStatus(undefined);
+    try {
+      if(mode==='forgot'){
+        const address=String(data.get('email')).trim();
+        const result=await request('forgot-password',{email:address});
+        if(!result.ok)return setStatus('unavailable');
+        setEmail(address);setResend(60);setMode('code');
+      }else{
+        const result=mode==='change' ? await request('profile-password',{password,next})
+          : await request('reset-password',{email,code:data.get('code'),next});
+        if(!result.ok)throw new AccountError();
+        sessionStorage.removeItem(sessionKey);
+        setProfile(undefined);reset();setStatus('changed');
+        window.dispatchEvent(new Event('account-changed'));
+      }
+    }catch(error){
+      setStatus(error instanceof AccountError ? error.code??(mode==='change'?'wrong':'invalid') : 'offline');
+    }finally{setBusy(false)}
+  }
   function reset(){
-    setCredential('');setGoogle(false);setRegister(false);setReveal(false);preview(undefined);setStatus(undefined);
+    setMode(undefined);setEmail('');setResend(0);
+    setCredential('');setLink(undefined);setTag('');setRegister(false);setReveal(false);preview(undefined);setStatus(undefined);
   }
   function close(){
     if(busy)return;
@@ -122,7 +213,7 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
       if(current)setProfile(result);
     }).catch(error=>{
       if(!current)return;
-      if(error===rejected)expire();
+      if(error instanceof AccountError)expire();
       else if(open)setStatus('error');
     }).finally(()=>{if(current)setBusy(false)});
     return ()=>{current=false};
@@ -132,7 +223,10 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
     setBusy(true);setStatus(undefined);
     try {
       const result=await request(type,data);
-      if(result.needsTag){
+      if(result.needsTag||result.needsLink){
+        setLink(result.needsLink?{name:result.name,email:result.email??''}:undefined);
+        setRegister(false);
+        setTag('');
         setCredential(data.credential!);
         setReveal(false);
         return;
@@ -154,8 +248,11 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
       }
       window.dispatchEvent(new Event('account-changed'));
     } catch (error) {
-      if(error===rejected&&name)expire();
-      else setStatus('error');
+      if(!(error instanceof AccountError))return setStatus('offline');
+      if(name)return expire();
+      const issue=error.code??(type==='signin'?'badLogin':type==='google'?'googleError':'error');
+      if(issue==='googleError' || (issue==='emailTaken'&&credential))reset();
+      setStatus(issue);
     } finally {setBusy(false)}
   }
   async function prepare(file:File){
@@ -179,11 +276,28 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
           <button type="button" className="account-close" aria-label={t.close} onClick={close} disabled={busy}><X size={19}/></button>
         </div>
         <h2 id="account-title">{title}</h2>
-        {name?<div className="account-profile">
+        {mode?<form key={mode} onSubmit={event=>{event.preventDefault();passwordSubmit(event.currentTarget)}}>
+          {mode==='forgot'?<label>{t.email}<span><Mail size={17}/><input autoFocus required type="email" defaultValue={email} name="email" autoComplete="email" maxLength={254}/></span></label>:<>
+            {mode==='code'?<>
+              <p className="account-status" role="status">{t.sent}</p>
+              <label>{t.code}<span><Mail size={17}/><input autoFocus required name="code" inputMode="numeric" pattern="[0-9]{10}" maxLength={10} autoComplete="one-time-code"/></span></label>
+            </>:<label>{t.current}<span><LockKeyhole size={17}/><input autoFocus required name="password" type="password" autoComplete="current-password" maxLength={256}/></span></label>}
+            <label>{t.next}<span><LockKeyhole size={17}/><input required name="next" type={reveal?'text':'password'} autoComplete="new-password" placeholder={t.min} minLength={12} maxLength={256}/>
+              <button type="button" aria-label={reveal?t.hide:t.reveal} onClick={()=>setReveal(!reveal)}>{reveal?<EyeOff size={17}/>:<Eye size={17}/>}</button>
+            </span></label>
+            <label>{t.confirm}<span><LockKeyhole size={17}/><input required name="confirm" type={reveal?'text':'password'} autoComplete="new-password" minLength={12} maxLength={256}/></span></label>
+          </>}
+          <button className="account-action account-primary" disabled={busy}>{busy?t.loading:mode==='forgot'?t.sendCode:title}<ArrowRight size={17}/></button>
+          <div className="account-switch">
+            <button type="button" disabled={busy} onClick={reset}>{t.cancel}</button>
+            {mode!=='forgot'&&<button type="button" disabled={busy||resend>0} onClick={()=>{setStatus(undefined);setReveal(false);setMode('forgot')}}>{mode==='code'?t.sendCode:t.forgot}{resend>0?' ('+resend+' s)':''}</button>}
+          </div>
+        </form>:name?<div className="account-profile">
           <div className="account-identity">
             <Portrait avatar={photo??profile?.avatar} name={name}/>
             <div>
               <strong>{'@'+name}</strong>
+              {profile?.googleLinked&&<span className="account-linked"><Check size={14}/>{t.linked}</span>}
               {photo!==undefined?<div className="account-photo-actions">
                 <button disabled={busy} onClick={()=>submit('avatar',{avatar:photo})}><Check size={15}/>{photo?t.savePhoto:t.remove}</button>
                 <button disabled={busy} onClick={()=>preview(undefined)}>{t.cancel}</button>
@@ -207,50 +321,82 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
             <Link className="account-action" onClick={e=>{if(busy)e.preventDefault();else close()}} to="/about/live#host"><Video size={18}/>{t.room}<ArrowUpRight size={18}/></Link>
           </>}
           <button type="button" className="account-action" disabled={busy} onClick={()=>submit('save',{prefs:{language,fx,intensity,...sound}})}><SlidersHorizontal size={17}/>{t.save}</button>
+          {profile?.googleOnly?<p className="account-status">{t.googleOnly}</p>:
+            <button type="button" className="account-action" disabled={busy} onClick={()=>{reset();setMode('change')}}><LockKeyhole size={17}/>{t.changePass}</button>}
           <button type="button" className="account-logout" disabled={busy} onClick={()=>submit('logout')}><LogOut size={15}/>{t.logout}</button>
         </div>:<>
-          <div className="account-switch">
-            {!credential&&(register?t.member:t.newHere)}
-            <button type="button" disabled={busy} onClick={()=>{reset();setRegister(!creating)}}>{creating?t.signIn:t.create}</button>
-          </div>
-          {clientId&&!credential&&<>
-            {google?<GoogleButton failed={()=>{setGoogle(false);setStatus('googleError')}}
-              onToken={credential=>{if(!busy)submit('google',{credential})}}/>:
-              <button type="button" className="account-action account-provider" disabled={busy} onClick={()=>{setStatus(undefined);setGoogle(true)}}>
-                {t.google}<ChevronRight size={17}/>
-              </button>}
-            <div className="account-divider">{t.alternate}</div>
+          {credential?<div className="account-switch">
+            <button type="button" disabled={busy} onClick={reset}>{t.back}</button>
+          </div>:<>
+            <div className="account-switch">
+              {register?t.member:t.newHere}
+              <button type="button" disabled={busy} onClick={()=>{reset();setRegister(!register)}}>{register?t.signIn:t.create}</button>
+            </div>
+            {clientId&&<>
+              <GoogleButton onToken={credential=>{if(!busy)submit('google',{credential})}}/>
+              <div className="account-divider">{t.alternate}</div>
+            </>}
           </>}
-          <form key={credential?'tag':register?'register':'login'} onSubmit={event=>{
+          <form key={link?'link':credential?'tag':register?'register':'login'} onSubmit={event=>{
             event.preventDefault();
             if(busy)return;
             const fields=new FormData(event.currentTarget);
-            const username=String(fields.get('username')).trim();
-            if(credential){submit('google',{credential,username});return}
             const password=fields.get('password');
+            if(link){submit('google',{credential,password});return}
+            const username=String(fields.get('username')).trim();
+            if(creating&&!/^@?[a-zA-Z0-9_.-]{3,32}$/.test(username)){
+              setStatus(/\s/.test(username)?'noSpaces':'tagInvalid');
+              event.currentTarget.querySelector<HTMLInputElement>('[name="username"]')?.focus();
+              return;
+            }
+            if(credential){submit('google',{credential,username});return}
             if(register&&password!==fields.get('confirm')){setStatus('mismatch');return}
             submit(register?'register':'signin',{username,password,email:fields.get('email')});
           }}>
-            <label>{creating?t.tag:t.identity}
+            {link?<div className="account-link-info">
+              <strong>@{link.name}</strong>
+              <span>{link.email}</span>
+              <p>{t.linkInfo}</p>
+              <input name="username" type="hidden" autoComplete="username" value={link.email}/>
+            </div>:creating?<div>
+              <label>{t.tag}
+                <span><AtSign size={17}/><input name="username" required autoFocus={!!credential} autoCapitalize="none" spellCheck={false}
+                  autoComplete="username" placeholder="alex.studio" value={tag} maxLength={33} aria-describedby="account-tag-help"
+                  aria-invalid={!!tagIssue} onChange={event=>{
+                    const value=event.currentTarget.value.replace(/^@/,'');
+                    setTag(value);
+                    setStatus(/\s/.test(value)?'noSpaces':/[^a-zA-Z0-9_.-]/.test(value)||value.length>32?'tagInvalid':undefined);
+                  }}/></span>
+              </label>
+              <p id="account-tag-help" className="account-help" data-invalid={!!tagIssue} aria-live="polite">
+                {tagIssue?t[tagIssue]:t.tagInvalid}
+              </p>
+            </div>:<label>{t.identity}
               <span><AtSign size={17}/><input name="username" required autoCapitalize="none" spellCheck={false} autoComplete="username"
-                placeholder={creating?'alex.studio':'alex@example.com'} maxLength={creating?33:254}
-                pattern={creating?'@?[a-zA-Z0-9_.\\-]{3,32}':undefined} title={creating?t.tagHint:undefined}/></span>
-            </label>
-            {!credential&&<>
+                placeholder="alex@example.com" maxLength={254}/></span>
+            </label>}
+            {(!credential||link)&&<>
               {register&&<label>{t.email}<span><Mail size={17}/><input required type="email" name="email" autoComplete="email" maxLength={254} placeholder="alex@example.com"/></span></label>}
-              <label>{t.password}
+              <label>{link?t.current:t.password}
                 <span><LockKeyhole size={17}/>
-                  <input required name="password" type={reveal?'text':'password'} minLength={register?12:1} maxLength={256}
+                  <input required name="password" autoFocus={!!link} type={reveal?'text':'password'} minLength={register?12:1} maxLength={256}
                     placeholder={register?t.min:'••••••••••••'} autoComplete={register?'new-password':'current-password'}/>
                   <button type="button" aria-label={reveal?t.hide:t.reveal} onClick={()=>setReveal(!reveal)}>{reveal?<EyeOff size={17}/>:<Eye size={17}/>}</button>
                 </span>
               </label>
               {register&&<label>{t.confirm}<span><LockKeyhole size={17}/><input required name="confirm" type={reveal?'text':'password'} minLength={12} maxLength={256} placeholder="••••••••••••" autoComplete="new-password"/></span></label>}
             </>}
-            <button className="account-action account-primary" disabled={busy}>{busy?t.loading:creating?t.create:t.signIn}<ArrowRight size={17}/></button>
+            {(!creating||status==='emailTaken')&&<div className="account-switch account-forgot">
+              <button type="button" disabled={busy} onClick={event=>{
+                const data=new FormData(event.currentTarget.form!);
+                const address=link?.email??String(data.get('email')??data.get('username')??'').trim();
+                reset();setEmail(address.includes('@')&&!address.startsWith('@')?address:'');setMode('forgot');
+              }}>{t.forgot}</button>
+            </div>}
+            <button className="account-action account-primary" disabled={busy}>{busy?t.loading:link?t.linkSubmit:creating?t.create:t.signIn}<ArrowRight size={17}/></button>
           </form>
         </>}
-        {status&&<div className="account-status" role="status">{t[status]}</div>}
+        {status&&!tagIssue&&<div className="account-status" data-success={['changed','saved','photoSaved'].includes(status)} role="status">{t[status]}</div>}
       </div>
     </dialog>,document.body)}
   </>;

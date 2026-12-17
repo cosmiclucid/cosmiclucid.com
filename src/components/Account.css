@@ -67,9 +67,21 @@ dialog.account-dialog {
   transition:background .2s,border-color .2s,box-shadow .2s;
 }
 .account-dialog .account-action:hover {background-color:#46336f88;border-color:#c7a6ffc9}
-.account-provider {position:relative}
-.account-provider svg {position:absolute;right:14px;color:#decdfa}
-.account-google {display:grid;place-items:center;min-height:48px}
+.account-google {display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-height:48px}
+.account-google-error {font-size:13px}
+.account-dialog .account-forgot {justify-content:flex-end;margin:-9px 0 -12px;font-size:13px}
+.account-dialog .account-forgot button {min-height:36px}
+.account-help {color:#bfb5d9;margin:6px 2px 0;font:13px/1.5 system-ui}
+.account-help[data-invalid=true] {color:#ffc6dc}
+.account-dialog form label>span:has([aria-invalid=true]) {border-color:#ff95c6b0}
+.account-link-info {
+  border-radius:16px;padding:14px 16px;background:linear-gradient(125deg,#875eef20,#37326a27);
+  border:1px solid #ceb5ff36;font-size:14px;overflow-wrap:anywhere;
+}
+.account-link-info strong {display:block;font-size:16px}
+.account-link-info span {color:#ccbee8;font-size:13px}
+.account-link-info p {margin:10px 0 0;color:#e3ddf8;line-height:1.55}
+.account-linked {display:inline-flex;align-items:center;gap:4px;color:#b1f3df;font-size:13px}
 .account-google:empty::after {content:attr(data-loading);color:#e1cfff;font-size:14px}
 .account-divider {margin:18px 0;gap:15px;font-size:12px;color:#b1a8ca}
 .account-divider::before,.account-divider::after {content:"";height:1px;background:#d4beff2d;flex:1}
@@ -103,6 +115,9 @@ dialog.account-dialog {
 .account-photo-actions input {position:absolute;inset:0;width:100%;height:100%;opacity:0}
 .account-dialog .account-logout {color:#c6bbdc;font-size:14px;min-height:34px;margin-top:6px}
 .account-status {margin-top:16px;font-size:14px;color:#edd6ff;text-align:center}
+.account-status[data-success] {padding:10px 12px;border-radius:12px;background:#ff90bb10;color:#ffd2e6}
+.account-status[data-success=true] {color:#bbf6e1;background:#73f8ca0d}
+.account-dialog h2+form {margin-top:18px}
 @media (max-width:390px),(max-height:720px) {
   .account-dialog .account-body {padding:18px}
   .account-heading {margin-bottom:12px}
