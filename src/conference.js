@@ -24,6 +24,15 @@ export function conference(stream, disconnected) {
     if(topic==='file')channel.onmessage({data:bytes.slice().buffer});
   });
   return {
+    async reports(){
+      const participants=[[0,room.localParticipant],...[...entries.keys()].map(key=>
+        [Number(key.slice(7)),room.remoteParticipants.get(key)])];
+      return Promise.all(participants.map(async ([id,person])=>{
+        const tracks=[...person?.trackPublications.values()??[]].filter(pub=>pub.track&&!pub.isMuted);
+        const reports=await Promise.allSettled(tracks.map(pub=>pub.track.getRTCStatsReport()));
+        return {id,reports:reports.map(r=>r.value).filter(Boolean)};
+      }));
+    },
     async start(token){
       await room.connect('wss://'+location.host+'/livekit',token);
       if(stopped)return room.disconnect();

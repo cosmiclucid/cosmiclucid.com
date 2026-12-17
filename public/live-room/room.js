@@ -156,7 +156,12 @@ function renderIdentity(label,profile,fallback){
 function reportCall(active){
   if(parent!==window)parent.postMessage({type:'lucid-call',active},location.origin);
 }
+import {mountStats} from './stats.js?v=1';
+let removeStats;
 function startMeeting(self){
+  if(hostSession && self?.name==='louislucid' && conference){
+    removeStats=mountStats(conference,id=>id?peers.get(id)?.username:self.name);
+  }
   reportCall(true);
   const panel=el('session');
   panel.classList.add('meeting');
@@ -195,6 +200,7 @@ function startMeeting(self){
   hudTimer=setInterval(update,200);
 }
 function end(message) {
+  removeStats?.();removeStats=null;
   reportCall(false);
   clearInterval(hudTimer);
   el('session').classList.remove('meeting');
@@ -281,7 +287,7 @@ el('admission').onsubmit = async event => {
           play.onclick=()=>member.resume().then(()=>play.remove()).catch(()=>say(t('Ton aktivieren')));
           tile.append(play);
         });
-        peers.set(id,{tile,name,member});
+        peers.set(id,{tile,name,member,username:profile?.name});
         cleanup.addMember(member.channel,name);
         el('waiting').hidden=true;
         say('Live verbunden.');
@@ -338,7 +344,7 @@ el('admission').onsubmit = async event => {
           if(group && !msg.group)return end('Gruppenanrufe sind noch nicht verfügbar.');
           iceServers=msg.iceServers;
           if(group && msg.mediaToken){
-            const {conference:create}=await import('./conference.js?v=auth1');
+            const {conference:create}=await import('./conference.js?v=stats1');
             if(run!==generation)return;
             conference=create(stream,()=>{if(run===generation)end('Verbindung zum Raum unterbrochen.')});
             await conference.start(msg.mediaToken);

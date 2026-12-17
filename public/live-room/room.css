@@ -262,3 +262,28 @@ body:has(#session.meeting){overflow:hidden}
   #session.meeting .stage #camera-source{max-width:calc(100% - 64px)}
   #session.meeting .stage .preview #my-name{max-width:calc(100% - 32px)}
 }
+
+#stats-toggle,#call-stats button{
+  display:grid;place-items:center;flex:none;width:38px;height:38px;padding:0;
+  border-radius:50%;background:#a182ff18;border:1px solid #d5cdff50;color:#e5dcff
+}
+#stats-toggle:is(:hover,[aria-expanded=true]),#call-stats button:hover{
+  background:#7852db66;border-color:#c5a5ff;box-shadow:0 0 18px #9861ff55
+}
+#call-stats{
+  position:absolute;z-index:30;inset:56px 10px auto auto;
+  width:min(364px,calc(100% - 20px));max-height:calc(100% - 146px);overflow:auto;
+  overscroll-behavior:contain;padding:14px;border:1px solid #bba8ff69;border-radius:22px;
+  background:linear-gradient(135deg,#251d46e8,#0b0b20eb);backdrop-filter:blur(24px) saturate(135%);
+  box-shadow:inset 0 1px 5px #d4cbff33,0 16px 46px #07021c77;color:#f8f6ff;
+  font:500 clamp(11px,2.9vw,13px)/1.55 system-ui;font-variant-numeric:tabular-nums
+}
+#call-stats header{display:flex;width:100%;padding:0 0 8px;border:0;font-size:16px}
+#call-stats button{font-size:21px}
+#call-stats article{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 3px;padding:11px 0;border-top:1px solid #ebe4ff26}
+#call-stats b{grid-column:1/-1;color:#bfa9ff;font-size:14px;overflow-wrap:anywhere}
+#call-stats article:first-child b{color:#ffdc91}
+#call-stats span:nth-child(-n+4),#call-stats footer{color:#bcb6d3;font-size:11px}
+#call-stats span:not(:nth-child(3n+2)){text-align:right}
+#call-stats footer{padding-top:8px;border-top:1px solid #ebe4ff26}
+@media(max-width:420px){.meeting-bar:has(#stats-toggle) time{display:none}.meeting-bar:has(#stats-toggle) strong{border:0;padding:0}}
