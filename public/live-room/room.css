@@ -212,3 +212,14 @@ body:has(#session.meeting){overflow:hidden}
   .meeting .preview label:focus-within{outline:2px solid #dcd0ff}
   #session.meeting #chat{bottom:calc(68px + env(safe-area-inset-bottom));max-height:calc(100% - 82px)}
 }
+
+#session.meeting #tiles span,.meeting #my-name{
+  display:flex;align-items:center;gap:8px;max-width:calc(100% - 32px);
+  background:#0b081bc9;border:1px solid #ffffff30;border-radius:24px;
+  padding:5px 12px;color:white;overflow-wrap:anywhere;
+}
+#session.meeting #tiles span.owner,.meeting #my-name.owner{color:#ffda81;border-color:#ffda8155}
+#tiles span :is(img,b),#my-name :is(img,b){
+  display:grid;place-items:center;flex:none;width:26px;height:26px;
+  margin-left:-6px;border-radius:50%;object-fit:cover;background:#473672;
+}

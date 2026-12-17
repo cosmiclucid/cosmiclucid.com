@@ -108,10 +108,24 @@ function monitorMic(stream) {
 }
 // Only change the layout when the waiting room has been left.
 let hudTimer;
-function startMeeting(){
+function renderIdentity(label,profile,fallback){
+  label.textContent=profile ? '@'+profile.name : fallback;
+  label.classList.toggle('owner',profile?.name==='louislucid');
+  if(!profile)return;
+  const badge=document.createElement(profile.avatar?'img':'b');
+  if(profile.avatar){
+    badge.src=profile.avatar;
+    badge.alt='';
+  }else{
+    badge.textContent=profile.name[0].toUpperCase();
+    badge.setAttribute('aria-hidden','true');
+  }
+  label.prepend(badge);
+}
+function startMeeting(self){
   const panel=el('session');
   panel.classList.add('meeting');
-  el('my-name').textContent=t('Du');
+  renderIdentity(el('my-name'),self,t('Du'));
   const clock=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   let active,until=0;
   function update(){
@@ -202,15 +216,15 @@ el('admission').onsubmit = async event => {
     socket = ws;
     const timeout = setTimeout(()=>{if(run===generation) end('Der Raum antwortet nicht. Bitte erneut versuchen.');},12000);
     const send = (type,data,to) => {if(ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify({type,data,to}));};
-    let iceServers;
-    function connect(id,offer){
+    let iceServers,self;
+    function connect(id,offer,profile){
       const pc=new RTCPeerConnection({iceServers});
       const name=group?(id===0?'Louis':t('Gast')+' #'+id):t('Gegenüber');
       const tile=document.createElement('div');
       const video=document.createElement('video');
       video.autoplay=video.playsInline=true;
       const label=document.createElement('span');
-      label.textContent=name;
+      renderIdentity(label,profile,name);
       tile.append(video,label);
       el('tiles').append(tile);
       peers.set(id,{pc,tile,name});
@@ -232,7 +246,7 @@ el('admission').onsubmit = async event => {
         if(pc.connectionState==='connected'){el('waiting').hidden=true;say('Live verbunden.');}
         if(pc.connectionState==='failed'){
           if(!group)return end('Medienverbindung fehlgeschlagen. Bitte Netzwerk oder Relay prüfen.');
-          label.textContent=name+' · Offline';
+          label.append(' · Offline');
           cleanup.detach(name);
           pc.close();
         }
@@ -243,7 +257,7 @@ el('admission').onsubmit = async event => {
       await pc.setLocalDescription(await pc.createOffer());
       send('offer',pc.localDescription,id);
     }
-    ws.onopen = ()=>ws.send(JSON.stringify({type:invite?'guest':hostSession?'host':'wait',key:invite || hostSession,group}));
+    ws.onopen = ()=>ws.send(JSON.stringify({type:invite?'guest':hostSession?'host':'wait',key:invite || hostSession,group,accountToken:sessionStorage.getItem("account-session")}));
     ws.onclose = e => {
       clearTimeout(timeout);
       if(run===generation) end(e.code===1000 ? 'Gespräch beendet.' : e.code===1008 ? 'Zugang ungültig, Raum belegt oder Einladung abgelaufen.' : 'Verbindung zum Raum unterbrochen.');
@@ -259,7 +273,8 @@ el('admission').onsubmit = async event => {
           if(group && !msg.group)return end('Gruppenanrufe sind noch nicht verfügbar.');
           iceServers=msg.iceServers;
           cleanup=setupCall(stream,say);
-          if(!group)connect(0,!!msg.invite);
+          self=msg.self;
+          if(!group && !msg.invite && !msg.ticket)connect(0,false,msg.profile);
           el('chat').querySelector('p').textContent=t(group?'Chat für alle im Anruf · kein gespeicherter Verlauf':'Privater Chat · Verlauf endet mit dem Gespräch');
           el('back').hidden=true;el('session').hidden=false;el('lobby').hidden=true;
           for(const [id,label] of [['mic','Mikrofon'],['cam','Kamera']]){el(id).title=label;el(id).setAttribute('aria-pressed','true');}
@@ -268,7 +283,7 @@ el('admission').onsubmit = async event => {
             link.hash=new URLSearchParams({invite:msg.invite,...(group?{group:'1'}:{})});
             el('link').value=link.href;el('share').hidden=false;
           }
-          if(!msg.ticket)startMeeting();
+          if(!msg.ticket)startMeeting(self);
           if(msg.ticket){
             el('session').classList.add('previewing');
             el('standby').hidden=false;
@@ -299,13 +314,14 @@ el('admission').onsubmit = async event => {
           requested=msg.type==='requested';
           showAvailability();
         }else if(msg.type==='admitted'){
+          connect(0,false,msg.profile);
           stopMeter?.();
           el('session').classList.remove('previewing');
-          startMeeting();
+          startMeeting(self);
           el('standby').hidden=true;
           say('Verbindung zu Louis wird hergestellt …');
         }else if(group && msg.type==='peer'){
-          const pc=connect(msg.id,msg.offer);
+          const pc=connect(msg.id,msg.offer,msg.profile);
           if(msg.offer)await offerTo(pc,msg.id);
         }else if(group && msg.type==='left'){
           const entry=peers.get(msg.id);
@@ -319,7 +335,7 @@ el('admission').onsubmit = async event => {
           el('queue').hidden=true;
           el('invite-menu').hidePopover?.();
           el('share').hidden=true;
-          await offerTo(peers.get(0).pc,0);
+          await offerTo(connect(0,true,msg.profile),0);
         }else{
           const id=group?msg.from:0;
           const pc=peers.get(id)?.pc;

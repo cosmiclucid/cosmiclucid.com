@@ -47,7 +47,7 @@ test('invite-only groups, routing, departures and private call isolation', {time
   const {invite}=await louis.next();
   const guest={type:'guest',key:invite,group:true};
   assert.equal(await (await connect({...guest,group:false})).done,1008);
-  const a=await connect(guest);
+  const a=await connect({...guest,accountToken:'invalid',profile:{name:'louislucid'}});
   const b=await connect(guest);
   const c=await connect(guest);
   assert.equal(await (await connect(guest)).done,1008);
@@ -67,6 +67,16 @@ test('invite-only groups, routing, departures and private call isolation', {time
   const privateInvite=(await privateHost.next()).invite;
   assert.equal(await (await connect({...guest,key:privateInvite})).done,1008);
   const direct={type:'guest',key:privateInvite};
-  assert.equal((await (await connect(direct)).next()).type,'ready');
+  const registration=await connect({type:'register',username:'studio',email:'studio@example.org',password});
+  const accountToken=(await registration.next()).token;
+  assert.equal((await privateHost.next()).type,'queue');
+  const avatar='data:image/webp;base64,UklGRiYAAABXRUJQVlA4TBkAAAAvv8AvAAdQnuK1uf8BIUHC//cmI/qf9r8/AA==';
+  const upload=await connect({type:'avatar',token:accountToken,avatar});
+  assert.equal((await upload.next()).avatar,avatar);
+  const participant=await connect({...direct,accountToken});
+  const ready=await participant.next();
+  assert.deepEqual(ready.profile,{name:'louislucid',avatar:''});
+  assert.deepEqual(ready.self,{name:'studio',avatar});
+  assert.deepEqual(await privateHost.next(),{type:'joined',profile:ready.self});
   assert.equal(await (await connect(direct)).done,1008);
 });

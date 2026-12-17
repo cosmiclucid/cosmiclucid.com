@@ -17,10 +17,10 @@ const groupLimit = 4;
 function joinGroup(room, ws, send) {
   const id = room.nextId++;
   ws.member = id;
-  send(ws,{type:'ready',group:true,id,iceServers:iceServers()});
+  send(ws,{type:'ready',self:ws.identity,group:true,id,iceServers:iceServers()});
   for(const [other, client] of room.members) {
-    send(ws,{type:'peer',id:other,offer:false});
-    send(client,{type:'peer',id,offer:true});
+    send(ws,{type:'peer',id:other,offer:false,profile:client.identity});
+    send(client,{type:'peer',id,offer:true,profile:ws.identity});
   }
   room.members.set(id,ws);
 }
@@ -83,17 +83,18 @@ export function attachCallRoom(server) {
           current.pending=null;
           waiting.delete(ticket);ticket=null;
           room=current;role='guest';room.guest=ws;
-          send(ws,{type:'admitted'});
-          send(room.host,{type:'joined'});
+          send(ws,{type:'admitted',profile:room.host.identity});
+          send(room.host,{type:'joined',profile:ws.identity});
           return;
         }
         if (!room) {
           if(msg.type==='wait'){
+            ws.identity=users.callProfile(msg.accountToken);
             if(waiting.size>=50)return ws.close(1013,'Queue full');
             clearTimeout(timeout);
             ticket=++nextGuest;
             waiting.set(ticket,ws);
-            send(ws,{type:'ready',ticket,iceServers:iceServers()});
+            send(ws,{type:'ready',self:ws.identity,ticket,iceServers:iceServers()});
             updateQueue();
             return;
           }
@@ -141,6 +142,7 @@ export function attachCallRoom(server) {
           }
           if(typeof msg.key!=='string') return ws.close(1008,'Invitation required');
           role=msg.type;
+          ws.identity=users.callProfile(role==='host'?msg.key:msg.accountToken);
           if(role==='host'){
             if((!users.admin(msg.key) && !(sessions.get(msg.key)>Date.now())) || rooms.size) return ws.close(1008,'Host unavailable');
             const key=randomBytes(32).toString('base64url');
@@ -151,7 +153,7 @@ export function attachCallRoom(server) {
               room.nextId=1;
             }
             rooms.set(key,room);presence();
-            send(ws,{type:'ready',invite:key,group:!!room.members,id:0,iceServers:iceServers()});updateQueue();
+            send(ws,{type:'ready',self:ws.identity,invite:key,group:!!room.members,id:0,iceServers:iceServers()});updateQueue();
           }else{
             const candidate=rooms.get(msg.key);
             if(role!=='guest'||!candidate||candidate.guest||Date.now()>candidate.expires) return ws.close(1008,'Room unavailable or invitation expired');
@@ -164,8 +166,8 @@ export function attachCallRoom(server) {
               return;
             }
             room=candidate;cancelRequest(room);room.guest=ws;
-            send(ws,{type:'ready',iceServers:iceServers()});
-            send(room.host,{type:'joined'});
+            send(ws,{type:'ready',self:ws.identity,profile:room.host.identity,iceServers:iceServers()});
+            send(room.host,{type:'joined',profile:ws.identity});
           }
           clearTimeout(timeout);
           return;

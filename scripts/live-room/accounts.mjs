@@ -243,5 +243,10 @@ export function accounts(verifyGoogle = googleIdentity, mail = smtp(), onAdminCh
     }
     return profile(name);
   }
-  return {request,updateAdmin:msg=>updatePassword(username,{...msg,type:'change-password'}),revision:()=>revision(username),admin:token=>user(token)===username,clear:()=>sessions.clear(),close:()=>db.close()};
+  function callProfile(token){
+    const name=user(token);
+    if(!name)return undefined;
+    return {name,avatar:profile(name).avatar};
+  }
+  return {request,callProfile,updateAdmin:msg=>updatePassword(username,{...msg,type:'change-password'}),revision:()=>revision(username),admin:token=>user(token)===username,clear:()=>sessions.clear(),close:()=>db.close()};
 }
