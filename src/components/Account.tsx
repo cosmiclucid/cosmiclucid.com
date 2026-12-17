@@ -259,6 +259,11 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
         } else await request('save',{prefs:{language,fx,intensity,...sound}});
       }
       window.dispatchEvent(new Event('account-changed'));
+      if(result.token && window.location.pathname==='/about/live' &&
+         (new URLSearchParams(window.location.hash.slice(1)).has('invite') ||
+          (window.location.hash==='#host' && result.name==='louislucid'))){
+        onOpenChange(false);
+      }
     } catch (error) {
       if(!(error instanceof AccountError))return setStatus('offline');
       if(name)return expire();

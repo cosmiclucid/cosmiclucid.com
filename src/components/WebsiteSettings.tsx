@@ -24,6 +24,11 @@ export function WebsiteSettings({fxPreference,onFxPreferenceChange,intensity,onI
   const menu=useRef<HTMLDetailsElement>(null),trigger=useRef<HTMLElement>(null);const [burst,setBurst]=useState(0);
   const sound = useSoundPreferences();
   const [accountOpen,setAccountOpen] = useState(false);
+  useEffect(()=>{
+    const signIn=()=>setAccountOpen(true);
+    window.addEventListener('lucid-room-login',signIn);
+    return ()=>window.removeEventListener('lucid-room-login',signIn);
+  },[]);
   const { key } = useLocation();
   useEffect(() => { if (menu.current) menu.current.open = false; }, [key]);
   useEffect(()=>{

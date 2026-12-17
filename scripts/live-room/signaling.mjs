@@ -27,18 +27,6 @@ function grant(room,id){
   return signGrant({room:room.sfu,roomJoin:true,canSubscribe:true,canPublish:true,
     canPublishSources:['camera','microphone'],canPublishData:true},'member-'+id);
 }
-async function prepareTest(room){
-  const token=signGrant({roomCreate:true},'callroom');
-  const response=await fetch('http://127.0.0.1:7880/twirp/livekit.RoomService/CreateRoom',{
-    method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-    body:JSON.stringify({name:room,max_participants:12,empty_timeout:60}),signal:AbortSignal.timeout(3500)
-  });
-  if(!response.ok)throw Error('Test room unavailable');
-  const result=await response.json();
-  if(Number(result.max_participants??result.maxParticipants)!==12)throw Error('Room capacity unavailable');
-  return Array.from({length:10},(_,i)=>signGrant({room,roomJoin:true,canSubscribe:false,
-    canPublish:true,canPublishSources:['camera'],canPublishData:false},'demo-'+(i+1)));
-}
 function closeMedia(room){
   const token=signGrant({roomCreate:true},'callroom');
   fetch('http://127.0.0.1:7880/twirp/livekit.RoomService/DeleteRoom',{
@@ -144,20 +132,15 @@ export function attachCallRoom(server) {
               room.nextId=1;
             }
             rooms.set(key,room);
-            let demoTokens;
-            if(msg.demo===true && room.sfu && users.admin(msg.key)){
-              room.demo=true;
-              demoTokens=await prepareTest(room.sfu);
-              if(ws.readyState!==WebSocket.OPEN){closeMedia(room.sfu);return}
-            }
-            send(ws,{type:'ready',demoTokens,self:ws.identity,invite:key,group:!!room.members,id:0,mediaToken:grant(room,0),iceServers:iceServers()});
+            send(ws,{type:'ready',self:ws.identity,invite:key,group:!!room.members,id:0,mediaToken:grant(room,0),iceServers:iceServers()});
           }else{
+            if(role==='guest' && !ws.identity)return ws.close(1008,'Sign in required');
             const candidate=rooms.get(msg.key);
             if(role!=='guest'||!candidate||candidate.guest||Date.now()>candidate.expires) return ws.close(1008,'Room unavailable or invitation expired');
             if(!!candidate.members !== (msg.group===true)) return ws.close(1008,'Wrong invite type');
             if(candidate.members){
               if(candidate.sfu && msg.sfu!==true)return ws.close(1008,'Reload required');
-              if(candidate.members.size>=(candidate.demo?2:candidate.sfu?8:4))return ws.close(1008,'Room full');
+              if(candidate.members.size>=(candidate.sfu?8:4))return ws.close(1008,'Room full');
               room=candidate;
               clearTimeout(timeout);
               joinGroup(room,ws,send);

@@ -1,4 +1,4 @@
-import {setupCall} from './tools.js?v=host2';
+import {setupCall} from './tools.js?v=auth1';
 let cleanup,conference;
 const el = id => document.getElementById(id);
 const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
@@ -7,34 +7,34 @@ const peers=new Map();
 let media, socket, generation = 0;
 const say = text => { el('status').textContent = text; };
 
-let hostSession = '';
+let hostSession = '', guestSession = '';
+el('sign-in').onclick=()=>{
+  if(parent===window)location.href='/about/live'+location.hash;
+  else parent.dispatchEvent(new Event('lucid-room-login'));
+};
+function requireLogin(){
+  el('sign-in').hidden=false;
+  el('intro').textContent=t(invite?'Melde dich an, um mit deinem Profil beizutreten.':'Melde dich mit deinem Gastgeberkonto an.');
+}
 function admission() {
   el('visitor').hidden = true;
   el('admission').hidden = false;
 
-  el('intro').textContent = invite ? 'Deine Einladung ist bereit. Kamera und Mikrofon werden beim Beitreten aktiviert.' : 'Öffne deinen Raum und kopiere den persönlichen Link für deinen Gast.';
-  el('group-option').hidden=!!invite;
-  el('demo-option').hidden=!!invite || !hostSession;
-  el('demo-mode').onchange=()=>{
-    if(el('demo-mode').checked)el('group-mode').checked=true;
-  };
-  el('group-mode').onchange=()=>{
-    if(!el('group-mode').checked)el('demo-mode').checked=false;
-  };
-  if(groupInvite)el('intro').textContent=t('Gruppenanruf · Bis zu 8 Personen sehen und hören dich. Alle im Anruf empfangen Chat und Dateien.');
-  el('join').textContent = invite ? 'Mit Kamera und Mikrofon beitreten' : 'Raum mit Kamera und Mikrofon öffnen';
+  el('intro').textContent = invite ? 'Deine Einladung ist bereit. Kamera und Mikrofon werden beim Beitreten aktiviert.' : 'Bis zu 8 Personen mit Einladung. Beim Start werden Kamera und Mikrofon aktiviert.';
+  el('join').textContent = invite ? 'Mit Kamera und Mikrofon beitreten' : 'Raum starten';
 }
-import {t} from './language.js?v=host2';
+import {t} from './language.js?v=auth1';
 el('back').onclick=()=>window.top.location.href='/about';
 const previewOnly = new URLSearchParams(location.search).get('preview') === '1';
 let check=0;
 function refreshAccess(){
   const version=++check;
-  if (invite) return admission();
+  guestSession='';
+  el('sign-in').hidden=true;
   hostSession='';
   el('admission').hidden=true;
   const hostPage=location.hash==='#host';
-  el('visitor').hidden=hostPage;
+  el('visitor').hidden=hostPage || !!invite;
   if(hostPage){
     document.querySelector('#lobby h2').textContent=t('Dein Raum');
   }
@@ -46,9 +46,10 @@ function refreshAccess(){
     return;
   }
   const token=sessionStorage.getItem('account-session');
-  if(hostPage)el('intro').textContent=t(token?'Status wird geladen …':'Melde dich mit deinem Gastgeberkonto an.');
+  if(hostPage || invite)el('intro').textContent=t(token?'Status wird geladen …':'Melde dich mit deinem Gastgeberkonto an.');
   if (!token) {
     if(socket) end('Gespräch beendet.');
+    if(invite || hostPage)requireLogin();
     return;
   }
   const url=new URL('/live-room/socket',location.href);
@@ -57,12 +58,19 @@ function refreshAccess(){
   const timer=setTimeout(()=>client.close(),10000);
   client.onclose=()=>{
     clearTimeout(timer);
-    if(version===check && hostPage && !hostSession)el('intro').textContent=t('Raumzugang nicht verfügbar. Öffne deinen Raum erneut.');
+    if(version===check && invite && !guestSession)requireLogin();
+    if(version===check && hostPage && !hostSession && el('sign-in').hidden)el('intro').textContent=t('Raumzugang nicht verfügbar. Öffne deinen Raum erneut.');
   };
   client.onopen=()=>client.send(JSON.stringify({type:'profile',token}));
   client.onmessage=event=>{
     if(version!==check)return;
-    if(JSON.parse(event.data).name==='louislucid'){
+    const {name}=JSON.parse(event.data);
+    if(!name){requireLogin();return}
+    if(invite){
+      guestSession=token;
+      admission();
+      el('intro').textContent='@'+name+' · '+t(groupInvite?'Gruppenanruf · Bis zu 8 Personen sehen und hören dich. Alle im Anruf empfangen Chat und Dateien.':'Deine Einladung ist bereit. Kamera und Mikrofon werden beim Beitreten aktiviert.');
+    }else if(name==='louislucid'){
       clearTimeout(timer);
       hostSession=token;
       admission();
@@ -70,19 +78,19 @@ function refreshAccess(){
   };
 }
 refreshAccess();
-function syncHost(){
-  if(location.hash!=='#host')return;
-  if(socket && hostSession && hostSession===sessionStorage.getItem('account-session'))return;
+function syncAccess(){
+  if(!invite && location.hash!=='#host')return;
+  if(socket && (guestSession || hostSession)===sessionStorage.getItem('account-session'))return;
   if(socket || media || el('join').disabled)end('');
   refreshAccess();
 }
-window.addEventListener('storage',event=>{if(event.key==='account-session')syncHost()});
+window.addEventListener('storage',event=>{if(event.key==='account-session')syncAccess()});
 if(parent!==window){
-  parent.addEventListener('account-changed',syncHost);
-  parent.addEventListener('lucid-host-request',syncHost);
+  parent.addEventListener('account-changed',syncAccess);
+  parent.addEventListener('lucid-host-request',syncAccess);
   window.addEventListener('pagehide',()=>{
-    parent.removeEventListener('account-changed',syncHost);
-    parent.removeEventListener('lucid-host-request',syncHost);
+    parent.removeEventListener('account-changed',syncAccess);
+    parent.removeEventListener('lucid-host-request',syncAccess);
   });
 }
 const localOnly = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
@@ -90,7 +98,7 @@ el('local-only').hidden = !localOnly;
 el('send-invite').hidden = localOnly || !navigator.share;
 el('send-invite').onclick = async () => {
   try {
-    await navigator.share({title:'Meet Louis', text:t(el('group-mode').checked?'Gruppenanruf · bis zu 8 Personen':'Hier geht es zu unserem 1:1-Gespräch.'), url:el('link').value});
+    await navigator.share({title:'Meet Louis', text:t('Gruppenanruf · bis zu 8 Personen'), url:el('link').value});
   } catch (error) {
     if (error.name !== 'AbortError') say('Bitte kopiere den Gastlink und verschicke ihn direkt.');
   }
@@ -207,9 +215,6 @@ function end(message) {
   for(const {pc} of peers.values())pc?.close();
   peers.clear();
   el('tiles').replaceChildren();
-  el('group-mode').disabled=false;
-  el('demo-mode').disabled=false;
-  el('demo-mode').checked=false;
   media?.getTracks().forEach(track => track.stop());
   media = null;
   el('self').srcObject = null;
@@ -223,15 +228,13 @@ function end(message) {
 el('admission').onsubmit = async event => {
   event.preventDefault();
   if (el('join').disabled) return;
+  if(invite && (!guestSession || guestSession!==sessionStorage.getItem('account-session'))){syncAccess();return}
   if(location.hash==='#host' && (!hostSession || hostSession!==sessionStorage.getItem('account-session'))){
-    syncHost();
+    syncAccess();
     return;
   }
   const run = ++generation;
-  const group=groupInvite || (!!hostSession && el('group-mode').checked);
-  const demo=!!hostSession && group && el('demo-mode').checked;
-  el('demo-mode').disabled=true;
-  el('group-mode').disabled=true;
+  const group=groupInvite || !!hostSession;
   el('join').disabled = true;
   say('Kamera und Mikrofon werden vorbereitet …');
   try {
@@ -314,9 +317,14 @@ el('admission').onsubmit = async event => {
       await pc.setLocalDescription(await pc.createOffer());
       send('offer',pc.localDescription,id);
     }
-    ws.onopen = ()=>ws.send(JSON.stringify({type:invite?'guest':'host',key:invite || hostSession,group,demo,sfu:true,accountToken:sessionStorage.getItem("account-session")}));
+    ws.onopen = ()=>ws.send(JSON.stringify({type:invite?'guest':'host',key:invite || hostSession,group,sfu:true,accountToken:guestSession || hostSession}));
     ws.onclose = e => {
       clearTimeout(timeout);
+      if(run===generation && e.reason==='Sign in required'){
+        end('');
+        refreshAccess();
+        return;
+      }
       if(run===generation) end(e.code===1000 ? 'Gespräch beendet.' : e.code===1008 ? 'Zugang ungültig, Raum belegt oder Einladung abgelaufen.' : 'Verbindung zum Raum unterbrochen.');
     };
     // Process signaling in order, including ICE candidates received during SDP setup.
@@ -330,7 +338,7 @@ el('admission').onsubmit = async event => {
           if(group && !msg.group)return end('Gruppenanrufe sind noch nicht verfügbar.');
           iceServers=msg.iceServers;
           if(group && msg.mediaToken){
-            const {conference:create}=await import('./conference.js?v=demo1');
+            const {conference:create}=await import('./conference.js?v=auth1');
             if(run!==generation)return;
             conference=create(stream,()=>{if(run===generation)end('Verbindung zum Raum unterbrochen.')});
             await conference.start(msg.mediaToken);
@@ -348,31 +356,9 @@ el('admission').onsubmit = async event => {
             el('link').value=link.href;el('share').hidden=false;
           }
           startMeeting(self);
-          if(conference){
-            conference.watchDemo((id,track)=>{
-              if(run!==generation)return;
-              const old=peers.get(id);
-              old?.tile.remove();
-              peers.delete(id);
-              if(track){
-                const tile=document.createElement('div'), label=document.createElement('span');
-                label.textContent='Bot '+id.slice(5);
-                const video=document.createElement('video');
-                video.autoplay=video.playsInline=video.muted=true;
-                tile.append(video,label);
-                el('tiles').append(tile);
-                peers.set(id,{tile,member:{level:()=>0}});
-                track.attach(video);
-              }
-              el('waiting').hidden=peers.size!==0;
-            });
-            if(msg.demoTokens)conference.startDemo(msg.demoTokens).catch(()=>{
-              if(run===generation)say('Video-Bots konnten nicht vollständig starten.');
-            });
-          }
           if(group){
             el('waiting').textContent=t('Warte auf Gäste …');
-            return say(msg.demoTokens?'Testcall · 10 Video-Bots · 10 min':msg.invite?t('Gruppenanruf · bis zu 8 Personen'):t('Gast')+' #'+msg.id);
+            return say(t('Gruppenanruf · bis zu 8 Personen'));
           }
           el('waiting').textContent=t('Warte auf dein Gegenüber …');
           say(msg.invite?'Raum geöffnet. Sende den Gastlink an dein Gegenüber.':'Verbindung zu Louis wird hergestellt …');

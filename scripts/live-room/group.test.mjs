@@ -45,14 +45,19 @@ test('invite-only groups, routing, departures and private call isolation', {time
   const open={type:'host',key:token,group:true};
   const louis=await connect(open);
   const {invite}=await louis.next();
-  const guest={type:'guest',key:invite,group:true};
+  const registration=await connect({type:'register',username:'studio',email:'studio@example.org',password});
+  const accountToken=(await registration.next()).token;
+  const anonymous={type:'guest',key:invite,group:true};
+  const guest={...anonymous,accountToken};
+  assert.equal(await (await connect(anonymous)).done,1008);
   assert.equal(await (await connect({...guest,group:false})).done,1008);
-  const a=await connect({...guest,accountToken:'invalid',profile:{name:'louislucid'}});
+  assert.equal(await (await connect({...guest,accountToken:'invalid',profile:{name:'louislucid'}})).done,1008);
+  const a=await connect({...guest,profile:{name:'louislucid'}});
   const b=await connect(guest);
   const c=await connect(guest);
   assert.equal(await (await connect(guest)).done,1008);
   for(const client of [a,b,c])assert.equal((await client.next()).type,'ready');
-  for(const id of [1,2,3])assert.deepEqual(await louis.next(),{type:'peer',id,offer:true});
+  for(const id of [1,2,3])assert.deepEqual(await louis.next(),{type:'peer',id,offer:true,profile:{name:'studio',avatar:''}});
   for(const id of [0,1,3])assert.equal((await b.next()).id,id);
   a.send(JSON.stringify({type:'offer',to:2,from:0,data:'offer'}));
   assert.deepEqual(await b.next(),{type:'offer',from:1,data:'offer'});
@@ -72,6 +77,7 @@ test('invite-only groups, routing, departures and private call isolation', {time
   assert.equal(owner.sub,'member-0');
   assert.notEqual(owner.video.room,readyHost.invite);
   const groupJoin={...guest,key:readyHost.invite,sfu:true};
+  assert.equal(await (await connect({...groupJoin,accountToken:null})).done,1008);
   for(let id=1;id<=7;id++){
     const current=claims((await (await connect(groupJoin)).next()).mediaToken);
     assert.equal(current.sub,'member-'+id);
@@ -87,45 +93,14 @@ test('invite-only groups, routing, departures and private call isolation', {time
   await closed.promise;
 
 
-  const finished=Promise.withResolvers();
-  t.mock.method(globalThis,'fetch',async(url,options)=>{
-    if(url.endsWith('/CreateRoom')){
-      const body=JSON.parse(options.body);
-      assert.equal(body.max_participants,12);
-      return {ok:true,json:async()=>body};
-    }
-    finished.resolve();
-    return {ok:true};
-  });
-  const demoHost=await connect({...open,sfu:true,demo:true});
-  const demo=await demoHost.next();
-  assert.equal(demo.demoTokens.length,10);
-  const ids=new Set();
-  for(const jwt of demo.demoTokens){
-    const bot=claims(jwt);
-    ids.add(bot.sub);
-    assert.deepEqual(bot.video.canPublishSources,['camera']);
-    assert.equal(bot.video.canSubscribe,false);
-    assert.equal(bot.video.canPublishData,false);
-    assert.equal(bot.video.room,claims(demo.mediaToken).video.room);
-  }
-  assert.equal(ids.size,10);
-  const testInvite={...groupJoin,key:demo.invite,demo:true};
-  const participantReady=await (await connect(testInvite)).next();
-  assert.equal(participantReady.type,'ready');
-  assert.equal(participantReady.demoTokens,undefined);
-  assert.equal(await (await connect(testInvite)).done,1008);
-  demoHost.close();
-  await finished.promise;
   const privateHost=await connect({...open,group:false});
   const privateInvite=(await privateHost.next()).invite;
   assert.equal(await (await connect({...guest,key:privateInvite})).done,1008);
   const direct={type:'guest',key:privateInvite};
-  const registration=await connect({type:'register',username:'studio',email:'studio@example.org',password});
-  const accountToken=(await registration.next()).token;
   for(const type of ['presence','wait','guest']){
     assert.equal(await (await connect({type})).done,1008);
   }
+  assert.equal(await (await connect(direct)).done,1008);
   const avatar='data:image/webp;base64,UklGRiYAAABXRUJQVlA4TBkAAAAvv8AvAAdQnuK1uf8BIUHC//cmI/qf9r8/AA==';
   const upload=await connect({type:'avatar',token:accountToken,avatar});
   assert.equal((await upload.next()).avatar,avatar);

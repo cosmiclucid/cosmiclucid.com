@@ -1,4 +1,8 @@
 const rows = [
+ ['Anmelden oder Konto erstellen','Sign in or create account','Iniciar sesión o registrarse','Войти или зарегистрироваться'],
+ ['Melde dich an, um mit deinem Profil beizutreten.','Sign in to join with your profile.','Inicia sesión para unirte con tu perfil.','Войдите, чтобы присоединиться со своим профилем.'],
+ ['Raum starten','Start room','Abrir sala','Открыть комнату'],
+ ['Bis zu 8 Personen mit Einladung. Beim Start werden Kamera und Mikrofon aktiviert.','Up to 8 people by invitation. Starting the room turns on your camera and microphone.','Hasta 8 personas con invitación. Al abrir la sala se activan la cámara y el micrófono.','До 8 участников по приглашению. При открытии включатся камера и микрофон.'],
  ['Dein Raum','Your room','Tu sala','Ваша комната'],
  ['Melde dich mit deinem Gastgeberkonto an.','Sign in with your host account.','Inicia sesión con tu cuenta de anfitrión.','Войдите в аккаунт организатора.'],
  ['Raumzugang nicht verfügbar. Öffne deinen Raum erneut.','Room access unavailable. Open your room again.','Acceso no disponible. Vuelve a abrir la sala.','Комната недоступна. Откройте её снова.'],
