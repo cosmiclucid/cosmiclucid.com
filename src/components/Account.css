@@ -41,7 +41,7 @@ dialog.account-dialog {
 }
 .account-dialog :is(button,a):hover,.account-photo-actions label:hover {color:#fff}
 .account-dialog button:disabled {opacity:.55;cursor:progress}
-.account-dialog :focus-visible,.account-photo-actions label:focus-within,.header-account:focus-visible {
+.account-dialog :focus-visible:not(input),.account-photo-actions label:focus-within,.header-account:focus-visible {
   outline:2px solid #b7d9ff;outline-offset:3px
 }
 .account-body {padding:clamp(20px,5vw,34px);touch-action:pan-y pinch-zoom}
@@ -68,6 +68,10 @@ dialog.account-dialog {
 }
 .account-dialog .account-action:hover {background-color:#46336f88;border-color:#c7a6ffc9}
 .account-google {display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-height:48px}
+/* GIS gives the personalized iframe transparent margins outside its pill. */
+.account-google {color-scheme:light}
+.account-google > div:has(iframe) {overflow:hidden;border-radius:999px;max-width:100%}
+.account-google:focus-within {outline:2px solid #b7d9ff;outline-offset:2px;border-radius:999px}
 .account-google-error {font-size:13px}
 .account-dialog .account-forgot {justify-content:flex-end;margin:-9px 0 -12px;font-size:13px}
 .account-dialog .account-forgot button {min-height:36px}

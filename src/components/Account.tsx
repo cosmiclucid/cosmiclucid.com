@@ -16,6 +16,11 @@ type Props={
   open:boolean;onOpenChange:(value:boolean)=>void;
 };
 const sessionKey='account-session';
+function tagHint(value:string){
+  if(/\s/.test(value))return 'noSpaces';
+  if(/[^a-zA-Z0-9_.-]/.test(value)||value.length>32)return 'tagInvalid';
+  if(['louislucid','louis','admin','louiskuschnir'].includes(value.toLowerCase()))return 'tagReserved';
+}
 const issueCodes=['tagInvalid','tagReserved','tagTaken','emailTaken','passwordInvalid','emailInvalid','googleError','linkFailed','badLogin','rateLimit'] as const;
 type Issue=typeof issueCodes[number];
 class AccountError extends Error {
@@ -344,8 +349,8 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
             const password=fields.get('password');
             if(link){submit('google',{credential,password});return}
             const username=String(fields.get('username')).trim();
-            if(creating&&!/^@?[a-zA-Z0-9_.-]{3,32}$/.test(username)){
-              setStatus(/\s/.test(username)?'noSpaces':'tagInvalid');
+            if(creating&&(tagHint(tag)||tag.length<3)){
+              setStatus(tagHint(tag)??'tagInvalid');
               event.currentTarget.querySelector<HTMLInputElement>('[name="username"]')?.focus();
               return;
             }
@@ -365,7 +370,7 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
                   aria-invalid={!!tagIssue} onChange={event=>{
                     const value=event.currentTarget.value.replace(/^@/,'');
                     setTag(value);
-                    setStatus(/\s/.test(value)?'noSpaces':/[^a-zA-Z0-9_.-]/.test(value)||value.length>32?'tagInvalid':undefined);
+                    setStatus(tagHint(value));
                   }}/></span>
               </label>
               <p id="account-tag-help" className="account-help" data-invalid={!!tagIssue} aria-live="polite">
