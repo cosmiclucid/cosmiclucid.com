@@ -237,3 +237,10 @@ body:has(#session.meeting){overflow:hidden}
 }
 #session.meeting .stage:has(#tiles>:nth-child(4)) :is(#my-name,#tiles span){font-size:11px;left:5px;bottom:5px;padding:3px 6px}
 #session.meeting .stage:has(#tiles>:nth-child(4)) #camera-source{font-size:11px;top:5px;left:5px}
+
+#demo-option{display:flex;align-items:center;gap:.65rem;margin:0 0 1rem}
+#demo-option input{width:1.15rem;height:1.15rem;accent-color:#936cff}
+#session.meeting .stage:has(#tiles>:nth-child(9)){grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-aspect-ratio: 1/1){
+  #session.meeting .stage:has(#tiles>:nth-child(9)){grid-template-columns:repeat(3,minmax(0,1fr))}
+}

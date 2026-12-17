@@ -5,7 +5,7 @@ export function conference(stream, disconnected) {
   const room=new Room({dynacast:true,adaptiveStream:true});
   const camera=new LocalVideoTrack(stream.getVideoTracks()[0],undefined,true);
   const entries=new Map();
-  let stopped=false;
+  let stopped=false,demo;
   const encoder=new TextEncoder(), decoder=new TextDecoder();
   function attach(track,participant){
     const entry=entries.get(participant.identity);
@@ -24,6 +24,22 @@ export function conference(stream, disconnected) {
     if(topic==='file')channel.onmessage({data:bytes.slice().buffer});
   });
   return {
+    watchDemo(render){
+      const update=(track,p,live)=>{
+        if(/^demo-([1-9]|10)$/.test(p.identity) && track.kind==='video'){
+          if(!stopped)render(p.identity,live?track:null);
+        }
+      };
+      room.on(RoomEvent.TrackSubscribed,(track,_,p)=>update(track,p,true));
+      room.on(RoomEvent.TrackUnsubscribed,(track,_,p)=>update(track,p,false));
+      room.remoteParticipants.forEach(p=>p.trackPublications.forEach(pub=>{
+        if(pub.track)update(pub.track,p,true);
+      }));
+    },
+    startDemo(tokens){
+      demo=demoPublishers();
+      return demo.start(tokens);
+    },
     async start(token){
       await room.connect('wss://'+location.host+'/livekit',token);
       if(stopped)return room.disconnect();
@@ -54,6 +70,53 @@ export function conference(stream, disconnected) {
       return {channel,level:()=>room.remoteParticipants.get(identity)?.audioLevel??0,
         resume:()=>Promise.all([room.startAudio(),video.play(),audio.play()])};
     },
-    close(){stopped=true;entries.clear();void room.disconnect();}
+    close(){stopped=true;demo?.stop();entries.clear();void room.disconnect();}
   };
+}
+
+// A single silent source feeds ten independent, publish-only WebRTC connections.
+function demoPublishers(){
+  const bots=new Set();
+  const clip=document.createElement('video');
+  clip.loop=clip.muted=clip.playsInline=true;
+  const canvas=document.createElement('canvas');
+  canvas.width=320;
+  canvas.height=180;
+  let frames,deadline,source,closed=false;
+  function stop(){
+    closed=true;
+    clearTimeout(deadline);
+    clearInterval(frames);
+    clip.pause();
+    clip.removeAttribute('src');
+    clip.load();
+    source?.stop();
+    for(const bot of bots)void bot.disconnect();
+    bots.clear();
+  }
+  async function start(tokens){
+    deadline=setTimeout(stop,600000);
+    clip.src='/fitness-galaxy/galaxy.mp4';
+    await clip.play();
+    if(closed)return;
+    const ctx=canvas.getContext('2d',{alpha:false});
+    const scale=Math.min(320/clip.videoWidth,180/clip.videoHeight);
+    const w=clip.videoWidth*scale,h=clip.videoHeight*scale;
+    frames=setInterval(()=>ctx.drawImage(clip,(320-w)/2,(180-h)/2,w,h),100);
+    source=canvas.captureStream(10).getVideoTracks()[0];
+    const publish=async token=>{
+      const bot=new Room({dynacast:false});
+      bots.add(bot);
+      await bot.connect('wss://'+location.host+'/livekit',token,{autoSubscribe:false});
+      if(closed)return bot.disconnect();
+      await bot.localParticipant.publishTrack(source.clone(),{source:Track.Source.Camera,
+        simulcast:false,videoEncoding:{maxBitrate:150000,maxFramerate:10}});
+    };
+    const results=[];
+    for(let i=0;i<tokens.length && !closed;i+=2){
+      results.push(...await Promise.allSettled(tokens.slice(i,i+2).map(publish)));
+    }
+    if(results.some(r=>r.status==='rejected'))throw Error('Demo incomplete');
+  }
+  return {start,stop};
 }

@@ -87,6 +87,36 @@ test('invite-only groups, routing, departures and private call isolation', {time
   await closed.promise;
 
 
+  const finished=Promise.withResolvers();
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    if(url.endsWith('/CreateRoom')){
+      const body=JSON.parse(options.body);
+      assert.equal(body.max_participants,12);
+      return {ok:true,json:async()=>body};
+    }
+    finished.resolve();
+    return {ok:true};
+  });
+  const demoHost=await connect({...open,sfu:true,demo:true});
+  const demo=await demoHost.next();
+  assert.equal(demo.demoTokens.length,10);
+  const ids=new Set();
+  for(const jwt of demo.demoTokens){
+    const bot=claims(jwt);
+    ids.add(bot.sub);
+    assert.deepEqual(bot.video.canPublishSources,['camera']);
+    assert.equal(bot.video.canSubscribe,false);
+    assert.equal(bot.video.canPublishData,false);
+    assert.equal(bot.video.room,claims(demo.mediaToken).video.room);
+  }
+  assert.equal(ids.size,10);
+  const testInvite={...groupJoin,key:demo.invite,demo:true};
+  const participantReady=await (await connect(testInvite)).next();
+  assert.equal(participantReady.type,'ready');
+  assert.equal(participantReady.demoTokens,undefined);
+  assert.equal(await (await connect(testInvite)).done,1008);
+  demoHost.close();
+  await finished.promise;
   const privateHost=await connect({...open,group:false});
   const privateInvite=(await privateHost.next()).invite;
   assert.equal(await (await connect({...guest,key:privateInvite})).done,1008);
