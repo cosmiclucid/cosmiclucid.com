@@ -1,4 +1,5 @@
-import {readFileSync as readParser} from 'node:fs';
+import {createHash as profileHash} from 'node:crypto';
+import {linkSync,writeFileSync,unlinkSync,readFileSync as readParser} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {randomUUID} from 'node:crypto';
 import {homedir} from 'node:os';
@@ -29,6 +30,7 @@ export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(home
   db.exec(`PRAGMA foreign_keys=ON;
     CREATE TABLE IF NOT EXISTS versions(id INTEGER PRIMARY KEY AUTOINCREMENT, live INTEGER, stamp INTEGER, content TEXT);
     CREATE TABLE IF NOT EXISTS contacts(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, content TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS parser_review(item TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS deals(
       id TEXT PRIMARY KEY, revision INTEGER NOT NULL,
       contactId TEXT NOT NULL REFERENCES contacts(id) ON DELETE RESTRICT,
@@ -68,6 +70,137 @@ export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(home
   function contacts(){
     return db.prepare('SELECT * FROM contacts ORDER BY rowid DESC').all()
       .map(({id,revision,content})=>({id,revision,...JSON.parse(content)}));
+  }
+  // Only authenticated owner requests can enqueue work. The web service never launches processes.
+  const queuePath=join(dir,'parser-request.json');
+  function parserFile(name){
+    try{return JSON.parse(readParser(join(dir,name),'utf8'))}
+    catch(e){if(e.code==='ENOENT')return null;throw e}
+  }
+  function parserState(){
+    const snapshot=parserFile('parser.json');
+    check(snapshot,503);
+    const runs=snapshot.runs??[];
+    const pending=parserFile('parser-request.json');
+    let current=null;
+    for(const job of [parserFile('parser-active.json'),pending]){
+      if(!job||runs.some(r=>r.id===job.id))continue;
+      const {profiles,...status}=job;
+      if(Date.now()-Date.parse(job.started)>12*60000){
+        runs.unshift({...status,status:'error',phase:'Zeitlimit überschritten',errors:['Keine aktuelle Rückmeldung vom VPS.']});
+      }else{
+        current=status;
+        break;
+      }
+    }
+    return {...snapshot,runs,current};
+  }
+  function profilesFromText(kind,text){
+    check(['web','fitness'].includes(kind)&&typeof text==='string'&&text.length<=10000);
+    const rows=text.trim().split(/\r?\n/).filter(s=>s.trim());
+    check(rows.length&&rows.length<=12);
+    const profiles=new Map();
+    for(const row of rows){
+      const cells=row.split(';').map(s=>s.trim());
+      check(cells.length>=2&&cells.length<=3);
+      const [name,account,website='']=cells;
+      check(name.length>1&&name.length<=120&&!/[<>\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(name));
+      const handle=account.toLowerCase().replace(/^@/,'');
+      if(handle)check(/^(?!.*\.\.)(?!accounts$|explore$|direct$|stories$|reels?$|about$|developer$|legal$|privacy$|share$|tv$|tags$|www$)[a-z0-9_][a-z0-9._]{1,28}[a-z0-9_]$/.test(handle));
+      check(handle||(kind==='web'&&website));
+      let url='';
+      if(website){
+        const u=new URL(website);
+        check(u.protocol==='https:'&&!u.port&&!u.username&&!u.password&&/\.(de|at|ch|com)$/.test(u.hostname)
+          &&!/(^|\.)(facebook|fb|instagram|meta|whatsapp|messenger|youtube|linkedin|tiktok|threads|fbcdn|google|twitter|xing|pinterest|bitly|indeed)\./.test(u.hostname));
+        url=u.origin+u.pathname;
+        check(url.length<=500);
+      }
+      const id='profile_'+profileHash('sha256').update(handle?'@'+handle:new URL(url).hostname).digest('hex').slice(0,24);
+      profiles.set(id,{id,name,handle,url});
+    }
+    return [...profiles.values()];
+  }
+  function startParser(data,importing){
+    const mode=importing?data.kind:data.mode;
+    const country=data.country??'DACH';
+    const term=importing?'Profilimport':data.term??'';
+    check(['all','web','fitness'].includes(mode)&&['DACH','DE','AT','CH'].includes(country));
+    check(typeof term==='string'&&term.length<=60&&!/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(term));
+    const job={id:randomUUID(),started:new Date().toISOString(),mode,country,term:term.trim(),
+      status:'queued',phase:'Wartet auf den VPS',trigger:importing?'import':'manual'};
+    if(importing)job.profiles=profilesFromText(mode,data.text);
+    check(!parserState().current,409);
+    const stale=parserFile('parser-request.json');
+    if(stale&&Date.now()-Date.parse(stale.started)>12*60000)unlinkSync(queuePath);
+    const tmp=queuePath+'.'+job.id;
+    writeFileSync(tmp,JSON.stringify(job),{mode:0o600,flag:'wx'});
+    try{linkSync(tmp,queuePath)}catch(e){if(e.code==='EEXIST')check(false,409);throw e}
+    finally{unlinkSync(tmp)}
+    return {id:job.id};
+  }
+  const normalized=s=>s.toLowerCase().replace(/[^a-z0-9äöü]/g,'');
+  const digits=s=>s.replace(/\D/g,'').slice(-8);
+  function contactLookup(list){
+    const byName=new Map(),byTag=new Map(),byPhone=new Map(),byProfile=new Map();
+    for(const c of list){
+      for(const name of [c.name,c.company])if(normalized(name))byName.set(normalized(name),c);
+      if(digits(c.phone).length===8)byPhone.set(digits(c.phone),c);
+      for(const m of c.notes.matchAll(/\[Lucid Parser (meta|web|fitness):([\w-]+)\]/g))
+        byTag.set((m[1]==='fitness'?'fitness':'web')+':'+m[2],c);
+      for(const m of c.notes.matchAll(/instagram\.com\/([\w.]{1,30})\//ig))byProfile.set(m[1].toLowerCase(),c);
+    }
+    return (x,kind)=>byTag.get(kind+':'+x.id)??byName.get(normalized(x.name))??
+      (kind==='web'?byPhone.get(digits(x.phone||'')):byProfile.get(x.handle?.toLowerCase()));
+  }
+  function parserView(){
+    const state=parserState(),list=contacts(),saved=new Set(),scores=new Map();
+    const matchingContact=contactLookup(list);
+    const reviewed=db.prepare('SELECT item FROM parser_review').all().map(row=>row.item);
+    for(const r of state.runs){
+      for(const kind of ['web','fitness']){
+        for(const x of (kind==='web'?r.prospects:r.accounts)??[]){
+          const c=matchingContact(x,kind);
+          if(!c)continue;
+          saved.add(kind+':'+x.id);
+          if(kind==='web'&&!scores.has(c.id)&&!c.notes.startsWith('[Lucid Parser fitness:'))scores.set(c.id,x.score);
+        }
+      }
+    }
+    const leads=list.filter(c=>/^\[Lucid Parser (meta|parser|web|fitness):/.test(c.notes))
+      .map(({id,name,company,phone,stage,notes})=>({id,name,company,phone,stage,notes,
+        score:scores.get(id)??(Number(notes.match(/\b(?:Score|Priorität) (\d{1,3})\/100/)?.[1])||null)}));
+    return {...state,leads,saved:[...saved],reviewed};
+  }
+  function processProspect({kind,id,runId,reviewed},review){
+    check(['web','fitness'].includes(kind)&&typeof id==='string'&&/^(?:\d{10,22}|profile_[a-f0-9]{24})$/.test(id));
+    const fitness=kind==='fitness';
+    const items=r=>(fitness?r.accounts:r.prospects)??[];
+    const run=parserState().runs.find(r=>(review||r.id===runId)&&items(r).some(x=>x.id===id));
+    check(run,404);
+    const item=kind+':'+id;
+    if(review){
+      check(typeof reviewed==='boolean');
+      db.prepare(reviewed?'INSERT OR IGNORE INTO parser_review(item) VALUES(?)':'DELETE FROM parser_review WHERE item=?').run(item);
+      return {ok:true};
+    }
+    // Only the ID comes from the client. Never import client-supplied scores or phone numbers.
+    const x=items(run).find(x=>x.id===id);
+    check(fitness?/^[\w.]{3,30}$/.test(x.handle):/^\+4[139][1-9]\d{7,11}$/.test(x.phone));
+    const tag=fitness?'fitness':id.startsWith('profile_')?'web':'meta';
+    const source=id.startsWith('profile_')?x.source:'https://www.facebook.com/ads/library/?id='+id;
+    const details=fitness?['Fitness · Geschäftskonto zur Kooperationsprüfung',x.theme,'https://www.instagram.com/'+x.handle+'/']:
+      ['Websites · '+x.country+' · Score '+x.score+'/100',x.reason,'Geschäftsnummer auf '+(x.phoneSource||x.website),
+       ...(x.phoneSource&&x.phoneSource!==x.website?['Zielseite '+x.website]:[]),
+       'Gesprächsidee – Wie kommen mobile Besucher von der Website zur Angebotsanfrage?'];
+    const notes=[`[Lucid Parser ${tag}:${id}] ${run.date}`,...new Set([...details,source]),
+      'Manuell zur Prüfung übernommen. Ansprechpartner offen. Kontaktzulässigkeit ungeprüft. Keine Kontaktfreigabe.'].join('\n');
+    return transaction(()=>{
+      const found=contactLookup(contacts())(x,kind);
+      if(found)return {ok:true,created:false};
+      changeContact({id:'',revision:0,name:x.name,company:x.name,stage:'Neu',phone:fitness?'':x.phone,email:'',next:'',notes},false);
+      return {ok:true,created:true};
+    });
   }
   function crm(){
     return {
@@ -248,15 +381,16 @@ export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(home
       check(authorized(),403);
       if(get&&path===base+'session')return json({ok:true});
       if(get&&path===base+'state')return json(state());
-      if(get&&path===base+'parser'){
-        const snapshot=JSON.parse(readParser(join(dir,'parser.json'),'utf8'));
-        const leads=contacts().filter(c=>/^\[Lucid Parser (meta|parser):/.test(c.notes))
-          .map(({name,company,phone,stage,notes})=>({name,company,phone,stage,notes}));
-        return json({...snapshot,leads});
-      }
+      if(get&&path===base+'parser')return json(parserView());
       if(get&&path===base+'contacts')return json(contacts());
       if(get&&path===base+'crm')return json(crm());
       check(req.method==='POST'&&origin===allowed,403);
+      if(['parser/start','parser/import','parser/save','parser/review'].includes(path.slice(base.length))&&path.startsWith(base)){
+        const data=JSON.parse((await body(req,16384)).toString());
+        check(authorized(),403);
+        if(path===base+'parser/start'||path===base+'parser/import')return json(startParser(data,path===base+'parser/import'),202);
+        return json(processProspect(data,path===base+'parser/review'));
+      }
       if(path===base+'inquiries/accept'||path===base+'inquiries/delete'){
         const data=JSON.parse((await body(req,32768)).toString());
         check(authorized(),403);
