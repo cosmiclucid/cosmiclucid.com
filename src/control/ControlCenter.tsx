@@ -89,7 +89,7 @@ export default function ControlCenter({close}:{close:()=>void}){
   }
   const library=[...(state?.media??[]).map(m=>({src:prefix+m.id,title:m.label})),...defaults.map(p=>({src:p.img,title:p.title}))];
   return createPortal(<dialog ref={dialog} className={tab===3?"lcc lcc-crm":"lcc"} lang="de" aria-label="LUCID Control Center" onCancel={e=>{e.preventDefault();exit()}} onKeyDown={e=>e.stopPropagation()} onWheel={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
-    <header><div><small>LUCIDVERSE　 /　 @louislucid</small><h2>Control Center</h2></div>
+    <header><div><small>LUCIDVERSE　 /　 <span className="account-tag owner-tag">@louislucid</span></small><h2>Control Center</h2></div>
       {state&&<span className="lcc-status">{tab>=3?(changed?'Ungespeichert':'Privat'):dirty?'Ungespeichert':state.revision!==state.published?'Entwurf':'Live'}</span>}
       <button onClick={exit} aria-label="Schließen"><X/></button></header>
     {state&&current&&<fieldset disabled={busy}>

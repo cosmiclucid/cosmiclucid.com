@@ -154,6 +154,8 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
   const [busy,setBusy]=useState(false);
   const [status,setStatus]=useState<keyof typeof t>();
   const name=profile?.name??'';
+  const isOwner=name==='louislucid';
+  const tagClass=isOwner?'account-tag owner-tag':'account-tag';
   const creating=!link&&(register||!!credential);
   const tagIssue=creating&&(status==='tagInvalid'||status==='tagTaken'||status==='tagReserved'||status==='noSpaces') ? status:undefined;
   const [mode,setMode]=useState<'change'|'forgot'|'code'>();
@@ -270,7 +272,7 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
   return <>
     <button className="header-account" type="button" ref={button} aria-label={name?'@'+name:t.account}
       aria-haspopup="dialog" aria-expanded={open} title={name?'@'+name:t.signIn+' · '+t.create} onClick={()=>onOpenChange(true)}>
-      <Portrait avatar={profile?.avatar} name={name}/><span>{name?'@'+name:t.account}</span>
+      <Portrait avatar={profile?.avatar} name={name}/><span className={name?tagClass:undefined}>{name?'@'+name:t.account}</span>
     </button>
     {open&&createPortal(<dialog className="account-dialog" ref={dialog} aria-labelledby="account-title"
       onKeyDown={e=>e.stopPropagation()} onWheel={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}
@@ -301,7 +303,7 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
           <div className="account-identity">
             <Portrait avatar={photo??profile?.avatar} name={name}/>
             <div>
-              <strong>{'@'+name}</strong>
+              <strong className={tagClass}>{'@'+name}</strong>
               {profile?.googleLinked&&<span className="account-linked"><Check size={14}/>{t.linked}</span>}
               {photo!==undefined?<div className="account-photo-actions">
                 <button disabled={busy} onClick={()=>submit('avatar',{avatar:photo})}><Check size={15}/>{photo?t.savePhoto:t.remove}</button>
@@ -318,7 +320,7 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
               </div>}
             </div>
           </div>
-          {name==='louislucid'&&<>
+          {isOwner&&<>
             <button type="button" className="account-action account-primary" disabled={busy} onClick={()=>showCenter(true)}>
               <LayoutDashboard size={18}/> Control Center <ChevronRight size={18}/>
             </button>

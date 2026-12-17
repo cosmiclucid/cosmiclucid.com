@@ -7,7 +7,7 @@
 .site-header .header-account:hover,.site-header .header-account:focus-visible {
   border-color:#c8a9ffb5;box-shadow:0 0 18px #9861ff40
 }
-.site-header .header-account>span+span {max-width:92px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.site-header .header-account>span+span {max-width:112px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .account-portrait {
   display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;
   color:#ebddff;font-weight:600;background:#b99afc26;
@@ -129,3 +129,6 @@ dialog.account-dialog {
   .account-divider {margin:12px 0}
   .account-dialog form {gap:10px}
 }
+
+.header-account .account-tag,.account-identity .account-tag {color:#fff}
+.account-tag.owner-tag {color:#ffda81;text-shadow:0 0 9px #ffbd4338}
