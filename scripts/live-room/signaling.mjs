@@ -2,7 +2,7 @@ import { createCMS } from './cms.mjs';
 import { accounts } from './accounts.mjs';
 import { WebSocketServer, WebSocket } from 'ws';
 import { randomBytes, createHmac } from 'node:crypto';
-import { username, verify, changePassword } from './admin.mjs';
+import { username, verify } from './admin.mjs';
 
 
 function iceServers() {
@@ -25,7 +25,7 @@ function joinGroup(room, ws, send) {
   room.members.set(id,ws);
 }
 export function attachCallRoom(server) {
-  const users = accounts();
+  const users = accounts(undefined,undefined,()=>sessions.clear());
   const cms = createCMS(users.admin);
   const sockets = new WebSocketServer({noServer:true,maxPayload:65536});
   const rooms = new Map();
@@ -97,10 +97,19 @@ export function attachCallRoom(server) {
             updateQueue();
             return;
           }
+          if(['forgot-password','reset-password','profile-password'].includes(msg.type)){
+            send(ws,await users.request(msg));
+            ws.close();
+            return;
+          }
           if (['google','signin','register','profile','logout','save','avatar'].includes(msg.type)) {
             if (['google','signin','register'].includes(msg.type)) {
               attempts=attempts.filter(t=>Date.now()-t<60000);
-              if (attempts.length>=12) return send(ws,{error:true});
+              if (attempts.length>=12) {
+                send(ws,{error:true,code:'rateLimit'});
+                ws.close();
+                return;
+              }
               attempts.push(Date.now());
             }
             send(ws,await users.request(msg));
@@ -117,12 +126,11 @@ export function attachCallRoom(server) {
             authBusy=true;
             try {
               attempts.push(Date.now());
-              if(msg.username!==username || !await verify(msg.password)){
+              const start=users.revision();
+              const valid=msg.username===username && (msg.type==='change-password'
+                ? (await users.updateAdmin(msg)).ok : await verify(msg.password) && start===users.revision());
+              if(!valid){
                 send(ws,{type:'error',message:'Anmeldedaten ungültig.'});return;
-              }
-              if(msg.type==='change-password'){
-                if(typeof msg.next!=='string'||msg.next.length<12||msg.next.length>256){send(ws,{type:'error',message:'Bitte 12 bis 256 Zeichen verwenden.'});return;}
-                await changePassword(msg.next); sessions.clear(); users.clear();
               }
               for(const [key,until] of sessions)if(until<Date.now())sessions.delete(key);
               const token=randomBytes(32).toString('base64url');

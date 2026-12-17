@@ -11,7 +11,8 @@ const derive = promisify(scrypt);
 export const username = 'louislucid';
 export async function verify(password) {
   if(typeof password !== 'string' || password.length > 256)return false;
-  const {salt,hash}=JSON.parse(readFileSync(file,'utf8'));
+  const {salt,hash,expiresAt}=JSON.parse(readFileSync(file,'utf8'));
+  if(expiresAt !== undefined && !(Date.now()<expiresAt))return false;
   return timingSafeEqual(await derive(password,salt,32),Buffer.from(hash,'hex'));
 }
 async function record(password) {
