@@ -1,3 +1,4 @@
+import CRMReview from './CRMReview';
 import {useEffect, useRef, useState} from 'react';
 import {ArrowLeft, Building2, CalendarDays, CheckCircle2, ChevronRight, CircleDollarSign, Clock3,
   Columns3, Inbox, LayoutDashboard, ListChecks, Mail, MessageSquare, NotebookPen, Phone, Plus, Search, Trash2, Users, Video} from 'lucide-react';
@@ -11,7 +12,7 @@ import './crm.css';
 
 const kinds = ['Notiz', 'Anruf', 'E-Mail', 'Meeting'];
 const sections:Record<View,typeof Users>={
-  'Übersicht':LayoutDashboard, Eingang:Inbox, Kontakte:Users, Unternehmen:Building2,
+  'Übersicht':LayoutDashboard, Eingang:Inbox, Prüfliste:CheckCircle2, Kontakte:Users, Unternehmen:Building2,
   Pipeline:Columns3, Aufgaben:ListChecks, Wiedervorlagen:Clock3
 };
 type Props = {
@@ -173,6 +174,7 @@ export default function CRM({api,mark,lock}:Props){
       <h3>{task?(task.id?'Aufgabe bearbeiten':'Neue Aufgabe'):deal?(deal.id?'Deal bearbeiten':'Neuer Deal'):contact?.id?contact.name:'Neuer Kontakt'}</h3>
     </div>}
     {alert}
+    {!detail&&view==='Prüfliste'&&<CRMReview api={api} refresh={refresh}/>}
     {view==='Kontakte'&&<div hidden={detail}>
       <ContactTable contacts={contacts} activities={activities} tasks={tasks} deals={deals} today={today} open={editContact} create={()=>editContact(blankContact)}/>
     </div>}

@@ -153,6 +153,31 @@ export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(home
     return (x,kind)=>byTag.get(kind+':'+x.id)??byName.get(normalized(x.name))??
       (kind==='web'?byPhone.get(digits(x.phone||'')):byProfile.get(x.handle?.toLowerCase()));
   }
+  function pitch(x){
+    const text=x.name+' '+x.reason+' '+x.term;
+    const topic=/garten|landschaft|naturpool/i.test(text)?'Gartenplanung':/dachreinigung/i.test(text)?'Dachreinigung':/dach|bedach/i.test(text)?'Dacharbeiten':/zimmerei|holzbau/i.test(text)?'Holzbau':/fenster/i.test(text)?'Fensterbau':/sanierung/i.test(text)?'Sanierung':x.term==='Profilimport'?'Ihr Projektangebot':x.term;
+    const input=/dach/i.test(topic)?'Dachfläche und Fotos':/garten/i.test(topic)?'Grundstücksgröße und Fotos':/holzbau/i.test(topic)?'Bauort und Skizzen':'Projektort und Wunschtermin';
+    const intro='Bei '+x.name+' geht es um '+topic+'. ';
+    if(/kein Telefonlink/i.test(x.reason)&&/Formular vorhanden/i.test(x.reason))return intro+'Wie erreichen mobile Besucher Sie bei Rückfragen zum Formular? Würde eine direkte Anrufoption helfen?';
+    if(/Telefonlink vorhanden/i.test(x.reason))return intro+'Welche Angaben fehlen Ihnen beim ersten Anruf? Könnten Interessenten '+input+' vorab über die Website übermitteln?';
+    if(/Buchung|Formular vorhanden/i.test(x.reason))return intro+'Erhalten Sie über die vorhandene Anfrage schon '+input+' oder muss Ihr Team nachfragen?';
+    return intro+'Wie gelangen Kunden von der Anzeige zu einem Angebot? Wäre eine kurze Anfrage mit Angaben zu '+input+' hilfreich?';
+  }
+  function reviewPool(){
+    return (parserFile('parser-review.json')??[]).map(x=>({...x,pitch:x.pitch||pitch(x)}));
+  }
+  function reviewList(){
+    const lookup=contactLookup(contacts());
+    const done=new Set(db.prepare('SELECT item FROM parser_review').all().map(row=>row.item));
+    const unique=new Map();
+    for(const x of reviewPool().sort((a,b)=>b.started.localeCompare(a.started))){
+      const c=lookup(x,'web');
+      const key=c?.id||x.phone||x.name.toLowerCase();
+      if(unique.has(key))continue;
+      unique.set(key,{...x,phone:x.phone||c?.phone||'',contactId:c?.id,reviewed:done.has('web:'+x.id)});
+    }
+    return [...unique.values()].sort((a,b)=>b.score-a.score);
+  }
   function parserView(){
     const state=parserState(),list=contacts(),saved=new Set(),scores=new Map();
     const matchingContact=contactLookup(list);
@@ -176,7 +201,8 @@ export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(home
     check(['web','fitness'].includes(kind)&&typeof id==='string'&&/^(?:\d{10,22}|profile_[a-f0-9]{24})$/.test(id));
     const fitness=kind==='fitness';
     const items=r=>(fitness?r.accounts:r.prospects)??[];
-    const run=parserState().runs.find(r=>(review||r.id===runId)&&items(r).some(x=>x.id===id));
+    const archived=!fitness&&(review||runId==='review')&&reviewPool().find(x=>x.id===id);
+    const run=archived?{date:archived.date,prospects:[archived]}:parserState().runs.find(r=>(review||r.id===runId)&&items(r).some(x=>x.id===id));
     check(run,404);
     const item=kind+':'+id;
     if(review){
@@ -192,7 +218,7 @@ export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(home
     const details=fitness?['Fitness · Geschäftskonto zur Kooperationsprüfung',x.theme,'https://www.instagram.com/'+x.handle+'/']:
       ['Websites · '+x.country+' · Score '+x.score+'/100',x.reason,'Geschäftsnummer auf '+(x.phoneSource||x.website),
        ...(x.phoneSource&&x.phoneSource!==x.website?['Zielseite '+x.website]:[]),
-       'Gesprächsidee – Wie kommen mobile Besucher von der Website zur Angebotsanfrage?'];
+       x.pitch?'Gesprächsansatz – '+x.pitch:'Gesprächsidee – Wie kommen mobile Besucher von der Website zur Angebotsanfrage?'];
     const notes=[`[Lucid Parser ${tag}:${id}] ${run.date}`,...new Set([...details,source]),
       'Manuell zur Prüfung übernommen. Ansprechpartner offen. Kontaktzulässigkeit ungeprüft. Keine Kontaktfreigabe.'].join('\n');
     return transaction(()=>{
@@ -381,6 +407,7 @@ export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(home
       check(authorized(),403);
       if(get&&path===base+'session')return json({ok:true});
       if(get&&path===base+'state')return json(state());
+      if(get&&path===base+'parser/list')return json(reviewList());
       if(get&&path===base+'parser')return json(parserView());
       if(get&&path===base+'contacts')return json(contacts());
       if(get&&path===base+'crm')return json(crm());

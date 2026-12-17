@@ -213,3 +213,17 @@ test('fitness business accounts remain separate from web qualification, with no 
   assert.ok(leads[0].notes.includes(coach.source));
   assert.match(leads[0].notes,/Kooperationsprüfung/);
 });
+
+test('private review cards survive report rollover and promote once with a pitch',async t=>{
+  const {send,write}=await fixture(t);
+  const x={...firm,date:day,started:new Date().toISOString(),pitch:'Welche Pläne brauchen Sie?'};
+  write('review',[x]);
+  await send('parser/list',undefined,403,{auth:''});
+  const [a]=await send('parser/list');
+  assert.equal(a.reviewed,false);
+  await send('parser/review',{...web,reviewed:true});
+  for(const created of [true,false])assert.equal((await send('parser/save',{...web,runId:'review'})).created,created);
+  const [b]=await send('parser/list');
+  assert.ok(b.contactId&&b.reviewed);
+  assert.ok((await send('contacts'))[0].notes.includes(x.pitch));
+});
