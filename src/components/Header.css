@@ -38,7 +38,7 @@ body:has(.glass-journey,.web-tour) .site-header::before {
     to { background-position-x:100% }
   }
 }
-.site-header .site-settings { justify-self:end; }
+
 .world-nav {
   position:relative; display:grid; grid-template-columns:auto minmax(0,1fr) auto;
   align-items:center; color:#fff; user-select:none;
@@ -88,13 +88,15 @@ body:has(.glass-journey,.web-tour) .site-header::before {
 }
 .world-nav[data-motion=false] .world-nav__planet,.world-nav[data-motion=false] img {transition:none;}
 @media(prefers-reduced-motion:reduce){.world-nav__planet,.world-nav__planet img{transition:none;}}
-.site-header .site-settings {grid-column:3;grid-row:1}
+.site-header .header-tools {
+  grid-area:1/3;justify-self:end;display:flex;align-items:center;gap:8px;
+}
 .site-header .site-settings .site-settings__trigger {width:48px;height:48px}
 .site-header .site-settings .site-settings__emblem {width:46px;height:46px}
 @media(max-width:720px){.site-header .site-header__inner {grid-template-columns:48px minmax(0,1fr) 48px}}
 
 .site-header .header-contact {
-  grid-area:1/3; justify-self:end; margin-right:54px; pointer-events:auto;
+  pointer-events:auto;
   display:flex; align-items:center; justify-content:center; gap:7px; padding:8px 13px;
   color:#eeeaffdb; background:#110e234d; border:1px solid #d5cdff38; border-radius:40px;
   font:500 13px/1.2 system-ui; backdrop-filter:blur(10px); transition:background .2s,border-color .2s;
@@ -102,8 +104,9 @@ body:has(.glass-journey,.web-tour) .site-header::before {
 .site-header .header-contact:hover {background:#6850af52;border-color:#c6a9ffab}
 @media(max-width:950px){
   .header-contact span{display:none}
-  .site-header .header-contact{padding:9px;margin-right:47px}
-  .site-header .site-header__inner{grid-template-columns:44px minmax(0,1fr) 84px;gap:2px}
+  .site-header .header-contact{padding:9px}
+  .site-header .header-tools{gap:4px}
+  .site-header .site-header__inner{grid-template-columns:44px minmax(0,1fr) auto;gap:2px}
 }
 /* On narrow handsets the centre slot can be as small as 56px. Keep the
    full title accessible through the link label and spoken announcement. */
@@ -119,4 +122,17 @@ body:has(.glass-journey,.web-tour) .site-header::before {
 .site-header .header-contact:is(:hover,:focus-visible) svg {
   color:#f5edff;
   filter:drop-shadow(0 0 5px #ac68ffbf);
+}
+
+@media (max-width:1070px) {
+  .site-header .header-tools:has(.header-account) .header-contact span{display:none}
+  .site-header .header-tools:has(.header-account) .header-contact{padding:9px}
+}
+@media (max-width:400px) {
+  .site-header .header-tools{gap:2px}
+  .site-header .header-tools .site-settings__trigger{width:40px;height:44px}
+  .site-header .header-tools .site-settings__emblem{width:40px;height:40px}
+}
+@media (max-width:369px) {
+  .site-header:has(.header-account) .world-nav__planet:not([data-front=true]) .world-nav__short {visibility:hidden}
 }

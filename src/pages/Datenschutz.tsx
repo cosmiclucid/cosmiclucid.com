@@ -120,7 +120,7 @@ export default function Datenschutz() {
 
                 <div className="space-y-3">
                   <h3 className="text-white text-sm tracking-[0.12em] uppercase">Konto und Google-Anmeldung</h3>
-                  <p className="text-white/70 leading-relaxed">Für dein Konto speichern wir deinen Tag, deine E-Mail-Adresse und gespeicherte Einstellungen. Bei der Anmeldung mit Passwort speichern wir einen gesalzenen Passwort-Hash. Wenn du Google auswählst, lädt dein Browser den Anmeldedienst von Google und übermittelt dabei unter anderem deine IP-Adresse. Bei erfolgreicher Anmeldung speichern wir die Google-Kontokennung und die bestätigte E-Mail-Adresse zur Zuordnung deines Kontos. Der Sitzungsschlüssel liegt im Sitzungsspeicher deines Browsertabs und gilt höchstens acht Stunden. Die Abmeldung beendet die Sitzung. Für die Löschung deines Kontos nutze bitte die oben genannten Kontaktdaten.</p>
+                  <p className="text-white/70 leading-relaxed">Für dein Konto speichern wir deinen Tag, deine E-Mail-Adresse und gespeicherte Einstellungen. Wenn du ein Profilbild auswählst, speichern wir eine verkleinerte Kopie in deinem Konto. Du kannst sie im Profil ersetzen oder entfernen. Bei der Anmeldung mit Passwort speichern wir einen gesalzenen Passwort-Hash. Wenn du Google auswählst, lädt dein Browser den Anmeldedienst von Google und übermittelt dabei unter anderem deine IP-Adresse. Bei erfolgreicher Anmeldung speichern wir die Google-Kontokennung und die bestätigte E-Mail-Adresse zur Zuordnung deines Kontos. Der Sitzungsschlüssel liegt im Sitzungsspeicher deines Browsertabs und gilt höchstens acht Stunden. Die Abmeldung beendet die Sitzung. Für die Löschung deines Kontos nutze bitte die oben genannten Kontaktdaten.</p>
                 </div>
 
                 <div className="space-y-3">
@@ -247,7 +247,7 @@ export default function Datenschutz() {
 
                 <div className="space-y-3">
                   <h3 className="text-white text-sm tracking-[0.12em] uppercase">Accounts and Google sign-in</h3>
-                  <p className="text-white/70 leading-relaxed">We store your tag, email address and saved preferences. For password accounts we store a salted password hash. Choosing Google loads Google’s sign-in service, which receives your IP address. After successful Google sign-in, we store your Google account identifier and verified email to identify your account. Your browser tab keeps a session token in session storage for up to eight hours. Signing out ends the session. To request account deletion, use the contact details above.</p>
+                  <p className="text-white/70 leading-relaxed">We store your tag, email address and saved preferences. If you choose a profile photo, we save a resized copy in your account. You can replace or remove it in your profile. For password accounts we store a salted password hash. Choosing Google loads Google’s sign-in service, which receives your IP address. After successful Google sign-in, we store your Google account identifier and verified email to identify your account. Your browser tab keeps a session token in session storage for up to eight hours. Signing out ends the session. To request account deletion, use the contact details above.</p>
                 </div>
 
                 <div className="space-y-3">

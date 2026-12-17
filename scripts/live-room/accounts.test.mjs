@@ -7,6 +7,16 @@ import {generateKeyPair,SignJWT} from 'jose';
 import {googleIdentity} from './google.mjs';
 import {accounts} from './accounts.mjs';
 import {DatabaseSync} from 'node:sqlite';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {WebSocket} from 'ws';
+import {attachCallRoom} from './signaling.mjs';
+
+// Solid 192×192 test swatches from libwebp and libjpeg.
+const webp = 'data:image/webp;base64,';
+const lossless = webp+'UklGRiYAAABXRUJQVlA4TBkAAAAvv8AvAAdQnuK1uf8BIUHC//cmI/qf9r8/AA==';
+const lossy = webp+'UklGRooAAABXRUJQVlA4IH4AAAAwCwCdASrAAMAAPm02mUmkIyKhIEgAgA2JaW7hdrEe3AAAJ7Xoq4QZBDVUmu20XCDIIaqk122i4QZBDVUmu20XCDIIaqk122i4QZBDVUmu20XCDIIaqk122i4QZBDVUmugAAD+/1ZV///oSf/BJ/8En7p//1qF22gAAAAAAAA=';
+const jpeg = 'data:image/jpeg;base64,/9j/2wBDAAYGBgYHBgcICAcKCwoLCg8ODAwODxYQERAREBYiFRkVFRkVIh4kHhweJB42KiYmKjY+NDI0PkxERExfWl98fKf/2wBDAQYGBgYHBgcICAcKCwoLCg8ODAwODxYQERAREBYiFRkVFRkVIh4kHhweJB42KiYmKjY+NDI0PkxERExfWl98fKf/wgARCADAAMADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAWAQEBAQAAAAAAAAAAAAAAAAAABQf/2gAMAwEAAhADEAAAAJIanYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAJD/2gAIAQEAAT8AED//xAAUEQEAAAAAAAAAAAAAAAAAAABw/9oACAECAQE/ABD/xAAUEQEAAAAAAAAAAAAAAAAAAABw/9oACAEDAQE/ABD/2Q==';
 
 test('legacy database, tag/email login, restart and sign-out',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'lucid-test-'));
@@ -19,6 +29,8 @@ test('legacy database, tag/email login, restart and sign-out',async t=>{
   const data={username:'@Studio',email:'studio@example.org',password:'only-a-test-value'};
   const created=await db.request({...data,type:'register'});
   assert.equal(created.name,'studio');
+  assert.equal(created.avatar,'');
+  assert.equal((await db.request({type:'avatar',token:created.token,avatar:lossless})).avatar,lossless);
   assert.equal(db.admin(created.token),false);
   for(const username of ['studio','@LouisLucid','a b']){
     assert.ok((await db.request({...data,type:'register',username,email:'other@example.org'})).error);
@@ -28,6 +40,7 @@ test('legacy database, tag/email login, restart and sign-out',async t=>{
   for(const username of ['@studio','STUDIO@example.org']){
     const login=await db.request({...data,type:'signin',username});
     assert.equal(login.name,'studio');
+    assert.equal(login.avatar,lossless);
     await db.request({type:'logout',token:login.token});
     assert.ok((await db.request({type:'profile',token:login.token})).error);
   }
@@ -50,8 +63,51 @@ test('signed Google fixtures, no email linking, no privileged tags',async t=>{
   for(const claims of [{aud:'other'},{iss:'other'},{email_verified:false},{exp:1}]){
     assert.ok((await google('alex',claims)).error);
   }
-  assert.equal((await google('alex')).name,'alex');
+  const first=await google('alex');
+  assert.equal(first.name,'alex');
+  await db.request({type:'avatar',token:first.token,avatar:jpeg});
+  assert.equal((await google()).avatar,jpeg);
   assert.equal((await google()).name,'alex');
   assert.ok((await google('another',{sub:'two'})).error);
   assert.ok((await db.request({type:'signin',username:'alex',password:'anything'})).error);
+});
+
+test('avatar WebSocket updates are private, validated, revocable and removable',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'lucid-avatar-'));
+  process.env.LUCID_CALL_DATA_DIR=dir;
+  const server=createServer();
+  server.on('request',attachCallRoom(server));
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(async()=>{
+    await new Promise(resolve=>server.close(resolve));
+    rmSync(dir,{recursive:true});
+  });
+  const host='127.0.0.1:'+server.address().port;
+  async function send(msg){
+    const ws=new WebSocket('ws://'+host+'/live-room/socket',{origin:'http://'+host});
+    await once(ws,'open');
+    ws.send(JSON.stringify(msg));
+    const [data]=await once(ws,'message');
+    ws.close();
+    return JSON.parse(data);
+  }
+  const register=username=>send({type:'register',username,email:username+'@example.invalid',password:'only-a-test-value'});
+  const {token}=await register('alex');
+  const other=await register('sara');
+  assert.ok(token&&other.token);
+  const change=avatar=>send({type:'avatar',token,avatar,username:'sara'});
+  assert.equal((await change(lossy)).avatar,lossy);
+  const wrongSize=Buffer.from(lossless.slice(webp.length),'base64');
+  wrongSize[21]=0;
+  for(const avatar of [null,lossy+'!',webp+'A'.repeat(44000),jpeg.replace('jpeg','webp'),jpeg.replace('CADAAMAD','CADAAIAD'),
+    lossless.replace('webp','svg+xml'),webp+wrongSize.toString('base64')]){
+    assert.deepEqual(await change(avatar),{error:true});
+  }
+  assert.equal((await send({type:'profile',token:other.token})).avatar,'');
+  assert.equal((await send({type:'profile',token})).avatar,lossy);
+  assert.equal((await change('')).avatar,'');
+  assert.equal((await send({type:'profile',token})).avatar,'');
+  await send({type:'logout',token});
+  assert.deepEqual(await change(lossy),{error:true});
 });

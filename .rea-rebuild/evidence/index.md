@@ -1,0 +1,5 @@
+# Belege · 17.12.2026
+- H1 [Öffentliche Website](https://www.hubspot.de/) mit separatem Zugang zur Anmeldung. Die eingeloggte App und interne Servertechnik sind unbekannt. Kein verbundener CDP-Endpunkt für die Referenz, kein REA-Laufzeitmitschnitt.
+- H2 [Dokumentation zur Board-Ansicht](https://knowledge.hubspot.com/de/records/use-the-updated-board-view) beschreibt Verschieben von Karten mit Neuberechnung der Spalten und alternative Phasenwahl im Datensatz.
+- H3 [Datensatzseite](https://knowledge.hubspot.com/de/records/work-with-records) beschreibt zugehörige Objekte und durchsuchbare Aktivitäten. [Zuordnungen](https://knowledge.hubspot.com/de/records/associate-activities-with-records) betreffen auch Aktivitäten an mehreren Objekten. Unser Verlauf ist pro Kontakt.
+- A1 bis A3 vom Nutzer im Chat, Screenshot 2026-12-17 at 12.46.58 AM.png (eingeklappter Zugang), 12.50.12 AM.png (Profilsymbol rechts), 12.52.00 AM.png (Anmeldung, Anbieter, E-Mail, Passwortbestätigung). Sichtbare Bedienelemente, kein Beleg über deren Backend.

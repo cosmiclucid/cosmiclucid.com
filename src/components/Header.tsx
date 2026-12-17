@@ -80,14 +80,16 @@ export function Header({
         </Link>
 
         {pathname !== '/' && <PlanetNavigation key={pathname} id={currentWorld?.id} focusId={(pathname.startsWith('/contact') || pathname.startsWith('/about/'))?'about':currentWorld?.id} animate={fxPreference === 'on' && intensity > 0} />}
-        <Link className="header-contact" to={action.to} aria-label={action.contact}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-            <rect x="2" y="5" width="20" height="14" rx="3"/><path d="m3 7 9 6 9-6"/>
-          </svg><span>{action.contact}</span>
-        </Link>
-        <WebsiteSettings fxPreference={fxPreference} onFxPreferenceChange={onFxPreferenceChange}
-          intensity={intensity} onIntensityChange={onIntensityChange}
-          />
+        <div className="header-tools">
+          <Link className="header-contact" to={action.to} aria-label={action.contact}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <rect x="2" y="5" width="20" height="14" rx="3"/><path d="m3 7 9 6 9-6"/>
+            </svg><span>{action.contact}</span>
+          </Link>
+          <WebsiteSettings fxPreference={fxPreference} onFxPreferenceChange={onFxPreferenceChange}
+            intensity={intensity} onIntensityChange={onIntensityChange}
+            />
+        </div>
       </div>
     </motion.header>
   );

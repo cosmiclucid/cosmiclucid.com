@@ -97,7 +97,7 @@ export function attachCallRoom(server) {
             updateQueue();
             return;
           }
-          if (['google','signin','register','profile','logout','save'].includes(msg.type)) {
+          if (['google','signin','register','profile','logout','save','avatar'].includes(msg.type)) {
             if (['google','signin','register'].includes(msg.type)) {
               attempts=attempts.filter(t=>Date.now()-t<60000);
               if (attempts.length>=12) return send(ws,{error:true});

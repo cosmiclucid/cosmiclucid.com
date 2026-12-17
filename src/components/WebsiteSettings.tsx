@@ -1,9 +1,10 @@
 import { liveRoomEnabled } from '../hooks/watchPresence';
 import {Account} from './Account';
+import {accountLabels} from './accountLabels';
 import { playAccent } from './experienceSound';
 import { LucidDial } from './LucidDial';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Globe2, Sparkles, Check, Volume2 } from 'lucide-react';
+import { Globe2, Sparkles, Check, Volume2, UserRound, ChevronRight } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useSoundPreferences, setSoundPreferences } from './experienceSound';
 import { LANGUAGES, useLanguage, translate } from '../i18n/LanguageProvider';
@@ -22,6 +23,7 @@ export function WebsiteSettings({fxPreference,onFxPreferenceChange,intensity,onI
   const {language,setLanguage}=useLanguage();const t=(source:string)=>translate(source,language);
   const menu=useRef<HTMLDetailsElement>(null),trigger=useRef<HTMLElement>(null);const [burst,setBurst]=useState(0);
   const sound = useSoundPreferences();
+  const [accountOpen,setAccountOpen] = useState(false);
   const { key } = useLocation();
   useEffect(() => { if (menu.current) menu.current.open = false; }, [key]);
   useEffect(()=>{
@@ -31,13 +33,21 @@ export function WebsiteSettings({fxPreference,onFxPreferenceChange,intensity,onI
     return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',escape);};
   },[]);
   const enabled=fxPreference==='on';
-  return <details onToggle={event => { if (event.currentTarget.open) playAccent('panel'); }} className="site-settings" ref={menu}>
+  return <>
+    {liveRoomEnabled && <Account fx={fxPreference} intensity={intensity} open={accountOpen} onOpenChange={setAccountOpen}
+      apply={prefs=>{onFxPreferenceChange(prefs.fx);onIntensityChange(prefs.intensity)}}/>}
+    <details onToggle={event => { if (event.currentTarget.open) playAccent('panel'); }} className="site-settings" ref={menu}>
     <summary ref={trigger} className="site-settings__trigger" aria-label={t('Website settings')} title={t('Guide & settings')}>
       <LucidDial />
     </summary>
     <section className="site-settings__panel" aria-label={t('Guide & settings')}>
       <div className="site-settings__heading"><span>{t('Guide & settings')}</span></div>
-      {liveRoomEnabled && <Account fx={fxPreference} intensity={intensity} apply={prefs=>{onFxPreferenceChange(prefs.fx);onIntensityChange(prefs.intensity)}}/>}
+      {liveRoomEnabled && <button className="site-settings__account" aria-haspopup="dialog" type="button" onClick={()=>{
+        if(menu.current)menu.current.open=false;
+        setAccountOpen(true);
+      }}>
+        <UserRound size={17}/>{accountLabels[language].account}<ChevronRight size={16}/>
+      </button>}
       <p className="site-settings__hint">{t('Scroll or swipe through the planets. Select one to travel there.')}</p>
       <div className="site-settings__section-label"><Globe2 size={15} aria-hidden="true"/>{t('Language')}</div>
       <div className="site-settings__languages" role="group" aria-label={t('Choose your language')}>
@@ -82,5 +92,5 @@ export function WebsiteSettings({fxPreference,onFxPreferenceChange,intensity,onI
       </nav>
       <p className="site-settings__saved">{t('Your preferences are saved on this device.')}</p>
     </section>
-  </details>;
+  </details></>;
 }

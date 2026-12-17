@@ -17,7 +17,11 @@ html:not([lang=en]) .hero-headline{font-size:clamp(2rem,4.6vw,3.5rem)!important;
 .site-settings__links :is(a,button) {cursor:pointer;color:#e2d6f5;font-size:12px;text-underline-offset:3px;}
 @media(max-width:720px){.site-settings .site-settings__trigger{height:48px;width:48px;}.site-header .site-header__inner:has(.world-nav){gap:4px;}.site-settings__panel{top:62px;}}
 
-.lucid-account{font:14px/1.5 system-ui;color:#eee7ff;margin-bottom:16px}
-.lucid-account summary{cursor:pointer;color:#dcc7ff;padding:8px 0}
-.lucid-account :is(input,button,a){display:block;width:100%;margin:5px 0 10px;padding:9px;border-radius:12px;border:1px solid #cbbbff42;background:#221a38;color:white}
-.lucid-account :is(button,a):hover{background:#473070}
+.site-settings__account {
+  width:100%;display:flex;align-items:center;gap:10px;margin:12px 0;padding:12px;
+  background:linear-gradient(110deg,#8d5be42b,#9b72ff08);border:1px solid #cbbbff42;color:#f6eeff;
+  font:500 14px/1.4 system-ui;border-radius:13px;cursor:pointer;
+}
+.site-settings__account svg{color:#cdb4ff}
+.site-settings__account svg:last-child{margin-left:auto}
+.site-settings__account:hover{background:#473070}

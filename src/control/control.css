@@ -1,7 +1,7 @@
 dialog.lcc {
   --edge:#ccbaff38;
-  position:fixed;inset:0;margin:auto;padding:0;width:min(940px,96vw);max-width:96vw;
-  height:min(820px,94dvh);max-height:94dvh;color:#f6f4ff;
+  position:fixed;inset:0;margin:auto;padding:0;width:min(1160px,96vw);max-width:96vw;
+  height:min(860px,94dvh);max-height:94dvh;color:#f6f4ff;
   background:radial-gradient(ellipse at 12% -15%,#6238b369,transparent 58%),radial-gradient(ellipse at 100% 100%,#1d4b814a,transparent 50%),#0a0a1bee;
   border:1px solid #c9adff66;border-radius:28px;backdrop-filter:blur(32px);
   box-shadow:inset 0 1px 14px #cdd7ff24,0 30px 100px #000b,0 0 48px #8f45ff26;
@@ -63,19 +63,4 @@ dialog.lcc {
   .lcc footer span:empty{display:none}
   .lcc-actions{gap:4px}
   .lcc-library{grid-template-columns:1fr 1fr}
-}
-.lcc .crm-tools,.lcc .crm-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.lcc .crm-tools{grid-template-columns:1fr auto auto;margin:15px 0 24px}
-.lcc .crm :is(select,textarea){display:block;width:100%;margin-top:5px;border:1px solid var(--edge);background:#100e26;color:white;border-radius:11px;font:16px system-ui;padding:10px;resize:vertical}
-.lcc .crm-tools :is(input,select){margin:0;min-width:0}
-.lcc .crm input{min-width:0}
-.lcc .crm aside{max-height:435px;overflow:auto}
-.lcc .crm aside small{color:#92e4e6}
-.lcc .crm [role=status]{color:#ccbefc;font-size:14px}
-.lcc nav{flex-wrap:wrap}
-@media(max-width:680px){
-  .lcc .crm-tools{grid-template-columns:1fr auto;gap:8px;margin-bottom:12px}
-  .lcc .crm-tools input{grid-column:1/-1}
-  .lcc .crm-fields{grid-template-columns:100%}
-  .lcc nav button{padding:7px 4px}
 }

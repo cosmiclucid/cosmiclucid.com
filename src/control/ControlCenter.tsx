@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {ArrowDown,ArrowUp,ArrowUpRight,History,Images,Layers,Plus,Trash2,Upload,X} from 'lucide-react';
+import {ArrowDown,ArrowUp,ArrowUpRight,History,Images,Users,Layers,Plus,Trash2,Upload,X} from 'lucide-react';
 import {defaults} from '../pages/portfolioDefaults';
 import CRM from './CRM';
 import './control.css';
@@ -13,7 +13,7 @@ const prefix=base+'image/';
 const headers=()=>({Authorization:'Bearer '+sessionStorage.getItem('account-session')});
 async function api(route:string,body?:BodyInit){
   const res=await fetch(base+route,{headers:headers(),method:body?'POST':'GET',body,cache:'no-store',redirect:'error'});
-  if(!res.ok)throw Error(({403:'Bitte erneut als @louislucid anmelden.',409:'Eine neuere Version liegt vor. Bitte das Control Center neu öffnen.',413:'Speicherlimit erreicht oder Bild zu groß.',400:route.startsWith('contacts')?'Bitte Kontaktdaten prüfen.':'Bitte Titel, Kategorie, Bild und Link aller Projekte prüfen.'} as Record<number,string>)[res.status]||'Server nicht erreichbar.');
+  if(!res.ok)throw Error(({403:'Bitte erneut als @louislucid anmelden.',409:'Eine neuere Version liegt vor. Bitte das Control Center neu öffnen.',413:'Speicherlimit erreicht oder Bild zu groß.',400:/^(contacts|deals|activities)/.test(route)?'Bitte prüfe deine Eingaben.':'Bitte Titel, Kategorie, Bild und Link aller Projekte prüfen.'} as Record<number,string>)[res.status]||'Server nicht erreichbar.');
   return res.json();
 }
 function Cover({src}:{src:string}){
@@ -45,7 +45,7 @@ export default function ControlCenter({close}:{close:()=>void}){
   const [state,set]=useState<State>();
   const [items,update]=useState<Project[]>([]);
   const [idx,select]=useState(0);
-  const [tab,open]=useState(0);
+  const [tab,open]=useState(3);
   const [dirty,mark]=useState(false);
   const [busy,lock]=useState(false);
   const [note,say]=useState('Lade Portfolio …');
@@ -87,12 +87,12 @@ export default function ControlCenter({close}:{close:()=>void}){
     }catch(e){say((e as Error).message)}finally{lock(false)}
   }
   const library=[...(state?.media??[]).map(m=>({src:prefix+m.id,title:m.label})),...defaults.map(p=>({src:p.img,title:p.title}))];
-  return createPortal(<dialog ref={dialog} className="lcc" aria-label="LUCID Control Center" onCancel={e=>{e.preventDefault();exit()}} onKeyDown={e=>e.stopPropagation()} onWheel={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
+  return createPortal(<dialog ref={dialog} className="lcc" lang="de" aria-label="LUCID Control Center" onCancel={e=>{e.preventDefault();exit()}} onKeyDown={e=>e.stopPropagation()} onWheel={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
     <header><div><small>LUCIDVERSE　 /　 @louislucid</small><h2>Control Center</h2></div>
       {state&&<span className="lcc-status">{tab===3?(changed?'Ungespeichert':'Privat'):dirty?'Ungespeichert':state.revision!==state.published?'Entwurf':'Live'}</span>}
       <button onClick={exit} aria-label="Schließen"><X/></button></header>
     {state&&current&&<fieldset disabled={busy}>
-      <nav>{[Layers,Images,History].map((Icon,i)=><button key={i} aria-pressed={tab===i} onClick={()=>{if(!changed||confirm('Kontaktänderungen verwerfen?')){track(false);open(i)}}}><Icon/>{['Portfolio','Medien','Versionen'][i]} <b>{[items.length,library.length,state.history.length][i]}</b></button>)}<button aria-pressed={tab===3} onClick={()=>open(3)}>CRM</button></nav>
+      <nav aria-label="Control Center"><button aria-pressed={tab===3} onClick={()=>open(3)}><Users/>CRM</button>{[Layers,Images,History].map((Icon,i)=><button key={i} aria-pressed={tab===i} onClick={()=>{if(!changed||confirm('Ungespeicherte CRM-Änderungen verwerfen?')){track(false);open(i)}}}><Icon/>{['Portfolio','Medien','Versionen'][i]} <b>{[items.length,library.length,state.history.length][i]}</b></button>)}</nav>
       {tab===3?<CRM api={api} mark={track} lock={lock}/>:<section>
       {tab===0?<div className="lcc-grid">
         <aside>{items.map((p,i)=><button key={i} aria-pressed={i===idx} onClick={()=>select(i)}><Cover key={p.img} src={p.img}/><span>{p.title||'Neues Projekt'}</span></button>)}

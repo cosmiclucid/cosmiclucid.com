@@ -6,6 +6,10 @@ import {join} from 'node:path';
 const base='/live-room/cms/';
 const builtin=/^\/(lucidverse\/web-studio\/work[0-4]\.jpg|amnesia-art\/amnesia\.webp)$/;
 function check(condition,status=400){if(!condition)throw Object.assign(new Error(),{status})}
+function validDate(value){
+  return value===''||(typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)
+    &&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value);
+}
 async function body(req,limit){
   const chunks=[];
   let size=0;
@@ -18,18 +22,72 @@ async function body(req,limit){
 }
 export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(homedir(),'Library/Application Support/Lucid Callroom')){
   const db=new DatabaseSync(join(dir,'portfolio.sqlite'));
-  db.exec(`CREATE TABLE IF NOT EXISTS versions(id INTEGER PRIMARY KEY AUTOINCREMENT, live INTEGER, stamp INTEGER, content TEXT);
+  db.exec(`PRAGMA foreign_keys=ON;
+    CREATE TABLE IF NOT EXISTS versions(id INTEGER PRIMARY KEY AUTOINCREMENT, live INTEGER, stamp INTEGER, content TEXT);
     CREATE TABLE IF NOT EXISTS contacts(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, content TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS deals(
+      id TEXT PRIMARY KEY, revision INTEGER NOT NULL,
+      contactId TEXT NOT NULL REFERENCES contacts(id) ON DELETE RESTRICT,
+      title TEXT NOT NULL, stage TEXT NOT NULL, amount INTEGER NOT NULL, next TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS deals_by_contact ON deals(contactId);
+    CREATE TABLE IF NOT EXISTS activities(
+      id TEXT PRIMARY KEY, contactId TEXT NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL, body TEXT NOT NULL, stamp INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS activities_by_contact ON activities(contactId);
     CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY, label TEXT, bytes BLOB);`);
   function contacts(){
     return db.prepare('SELECT * FROM contacts ORDER BY rowid DESC').all()
       .map(({id,revision,content})=>({id,revision,...JSON.parse(content)}));
   }
+  function crm(){
+    return {
+      contacts:contacts(),
+      deals:db.prepare('SELECT * FROM deals ORDER BY rowid DESC').all(),
+      activities:db.prepare('SELECT * FROM activities ORDER BY stamp DESC, rowid DESC').all(),
+    };
+  }
+  function hasContact(id){
+    return typeof id==='string'&&db.prepare('SELECT 1 FROM contacts WHERE id=?').get(id);
+  }
+  function changeDeal({id,revision,contactId,title,stage,amount,next},remove){
+    check(typeof id==='string'&&Number.isSafeInteger(revision));
+    if(remove){
+      check(db.prepare('DELETE FROM deals WHERE id=? AND revision=?').run(id,revision).changes,409);
+      return;
+    }
+    check(hasContact(contactId));
+    check(typeof title==='string'&&title.trim()&&title.length<=120);
+    check(['Anfrage','Gespräch','Angebot','Gewonnen','Verloren'].includes(stage));
+    check(Number.isSafeInteger(amount)&&amount>=0&&amount<=99999999999&&validDate(next));
+    const values=[contactId,title.trim(),stage,amount,next];
+    if(!id){
+      check(revision===0);
+      db.prepare('INSERT INTO deals(id,revision,contactId,title,stage,amount,next) VALUES(?,1,?,?,?,?,?)')
+        .run(randomUUID(),...values);
+    }else{
+      check(db.prepare(`UPDATE deals SET contactId=?,title=?,stage=?,amount=?,next=?,revision=revision+1
+        WHERE id=? AND revision=?`).run(...values,id,revision).changes,409);
+    }
+  }
+  function changeActivity({id,contactId,kind,body},remove){
+    if(remove){
+      check(typeof id==='string'&&id);
+      check(db.prepare('DELETE FROM activities WHERE id=?').run(id).changes,409);
+      return;
+    }
+    check(hasContact(contactId)&&['Notiz','Anruf','E-Mail','Meeting'].includes(kind));
+    check(typeof body==='string'&&body.trim()&&body.length<=4000);
+    db.prepare('INSERT INTO activities(id,contactId,kind,body,stamp) VALUES(?,?,?,?,?)')
+      .run(randomUUID(),contactId,kind,body.trim(),Date.now());
+  }
   function changeContact(data,remove){
     const {id,revision}=data;
     check(typeof id==='string'&&Number.isSafeInteger(revision));
     if(remove){
-      check(db.prepare('DELETE FROM contacts WHERE id=? AND revision=?').run(id,revision).changes,409);
+      check(db.prepare(`DELETE FROM contacts WHERE id=? AND revision=?
+        AND NOT EXISTS (SELECT 1 FROM deals WHERE contactId=contacts.id)`).run(id,revision).changes,409);
       return;
     }
     const contact={};
@@ -40,7 +98,7 @@ export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(home
     const {name,email,stage,next}=contact;
     check(name&&['Neu','Im Gespräch','Angebot','Kunde','Abgeschlossen'].includes(stage));
     check(!email||/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email));
-    check(!next||(/^\d{4}-\d{2}-\d{2}$/.test(next)&&new Date(next).toISOString().slice(0,10)===next));
+    check(validDate(next));
     const content=JSON.stringify(contact);
     if(!id){
       check(revision===0);
@@ -81,15 +139,19 @@ export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(home
       if(get&&path===base+'session')return json({ok:true});
       if(get&&path===base+'state')return json(state());
       if(get&&path===base+'contacts')return json(contacts());
+      if(get&&path===base+'crm')return json(crm());
       const host=req.headers.host;
       const local=['localhost','127.0.0.1'].includes(host?.split(':')[0]);
       const allowed=local?'http://'+host:'https://louislucid.com';
       check(req.method==='POST'&&req.headers.origin===allowed,403);
-      if(path===base+'contacts'||path===base+'contacts/delete'){
+      const mutation=/^\/live-room\/cms\/(contacts|deals|activities)(\/delete)?$/.exec(path);
+      if(mutation){
         const data=JSON.parse((await body(req,32768)).toString());
         check(authorized(),403);
-        changeContact(data,path.endsWith('/delete'));
-        return json(contacts());
+        const [,resource,remove]=mutation;
+        const change={contacts:changeContact,deals:changeDeal,activities:changeActivity}[resource];
+        change(data,Boolean(remove));
+        return json(resource==='contacts'?contacts():crm());
       }
       if(path===base+'upload'){
         const data=await body(req,4*1024*1024);

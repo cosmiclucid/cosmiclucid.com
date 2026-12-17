@@ -1,0 +1,112 @@
+.site-header .header-account {
+  display:flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:4px 13px 4px 6px;
+  font:500 13px/1.2 system-ui;color:#f1e7ff;cursor:pointer;border:1px solid #cbb2ff54;border-radius:32px;
+  background:linear-gradient(115deg,#7251ad47,#3b206633),#100a2099;
+  box-shadow:inset 0 1px 3px #ffffff12;transition:border-color .2s,box-shadow .2s;
+}
+.site-header .header-account:hover,.site-header .header-account:focus-visible {
+  border-color:#c8a9ffb5;box-shadow:0 0 18px #9861ff40
+}
+.site-header .header-account>span+span {max-width:92px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.account-portrait {
+  display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;
+  color:#ebddff;font-weight:600;background:#b99afc26;
+}
+.account-portrait img {width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.account-portrait svg {width:16px;height:16px;stroke-width:1.75;filter:drop-shadow(0 0 4px #b889ff80)}
+@media(max-width:1210px) {
+  .site-header .header-account {width:36px;padding:2px;gap:0}
+  .site-header .header-account>span+span {display:none}
+  .site-header .header-account .account-portrait {background:none;width:30px;height:30px}
+  .site-header .header-account svg {width:18px;height:18px}
+}
+html:has(dialog.account-dialog[open]) {overflow:hidden}
+dialog.account-dialog {
+  position:fixed;inset:0;margin:auto;padding:0;width:min(458px,calc(100vw - 24px));
+  max-width:none;max-height:calc(100dvh - 26px);overflow:auto;overscroll-behavior:contain;
+  color:#f9f8ff;color-scheme:dark;font:15px/1.42 system-ui,sans-serif;text-align:left;
+  border-radius:28px;border:1px solid #c9b5ff5c;
+  background:radial-gradient(ellipse at 18% -10%,#673ec965,transparent 58%),
+    radial-gradient(ellipse at 109% 110%,#303ea24d,transparent 52%),#0f0b20eb;
+  -webkit-backdrop-filter:blur(24px) saturate(130%);backdrop-filter:blur(24px) saturate(130%);
+  box-shadow:inset 0 1px 1px #fff3,inset 0 0 18px #b899ff19,0 30px 90px #000b,0 0 60px #7f49eb30;
+  scrollbar-width:thin;scrollbar-color:#9181bc52 transparent;
+}
+.account-dialog::backdrop {background:#04031394;backdrop-filter:blur(5px)}
+.account-dialog,.account-dialog * {box-sizing:border-box}
+.account-dialog :is(a,button,input[type=file]) {cursor:pointer}
+.account-dialog :is(button,a) {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  color:inherit;text-decoration:none;background:none;border:0;padding:0;font:inherit;
+}
+.account-dialog :is(button,a):hover,.account-photo-actions label:hover {color:#fff}
+.account-dialog button:disabled {opacity:.55;cursor:progress}
+.account-dialog :focus-visible,.account-photo-actions label:focus-within,.header-account:focus-visible {
+  outline:2px solid #b7d9ff;outline-offset:3px
+}
+.account-body {padding:clamp(20px,5vw,34px);touch-action:pan-y pinch-zoom}
+.account-heading,.account-wordmark,.account-switch,.account-divider,.account-identity,.account-photo-actions {display:flex;align-items:center}
+.account-heading {justify-content:space-between;margin-bottom:19px}
+.account-wordmark {gap:11px;font:12px var(--font-display),sans-serif;letter-spacing:.13em;color:#e0d1ff}
+.account-wordmark>span {
+  display:grid;place-items:center;width:34px;height:34px;border-radius:50%;position:relative;
+  border:1px solid #d6bcff80;background:linear-gradient(130deg,#564acb77,#9838e860);box-shadow:0 0 18px #a270ff57;
+}
+.account-wordmark>span::after {
+  content:"";position:absolute;inset:7px -8px;transform:rotate(-30deg);border-radius:50%;
+  border:1px solid #ccbbff99;border-top-color:transparent;
+}
+.account-dialog .account-close {width:36px;height:36px;border-radius:50%;border:1px solid #e8ddff2e;color:#dbd4f1;background:#ffffff07}
+.account-dialog .account-close:hover {background:#ffffff18}
+.account-dialog h2 {margin:0;font-size:clamp(18px,5.6vw,23px);line-height:1.35;letter-spacing:-.02em}
+.account-switch {gap:4px 6px;margin:6px 0 22px;flex-wrap:wrap;font-size:14px;color:#c5bbda}
+.account-switch button {color:#d7adff;font-weight:600;min-height:28px}
+.account-dialog .account-action {
+  min-height:48px;width:100%;padding:11px 15px;gap:10px;font-weight:550;line-height:1.35;
+  border:1px solid #d4c6ff40;border-radius:15px;background:#100e216b;
+  transition:background .2s,border-color .2s,box-shadow .2s;
+}
+.account-dialog .account-action:hover {background-color:#46336f88;border-color:#c7a6ffc9}
+.account-provider {position:relative}
+.account-provider svg {position:absolute;right:14px;color:#decdfa}
+.account-google {display:grid;place-items:center;min-height:48px}
+.account-google:empty::after {content:attr(data-loading);color:#e1cfff;font-size:14px}
+.account-divider {margin:18px 0;gap:15px;font-size:12px;color:#b1a8ca}
+.account-divider::before,.account-divider::after {content:"";height:1px;background:#d4beff2d;flex:1}
+.account-dialog form,.account-profile {display:flex;flex-direction:column;gap:15px}
+.account-dialog form label {display:block;font:500 13px/1.4 system-ui;color:#ded9f3}
+.account-dialog form label>span {
+  display:flex;align-items:center;padding:0 0 0 14px;gap:11px;margin-top:6px;min-height:48px;
+  border:1px solid #ccbcff38;border-radius:13px;background:#05041591;color:#afa0cf;
+}
+.account-dialog form label>span:focus-within {border-color:#b997ffcc;box-shadow:0 0 0 3px #9250ff22;color:#e2d4ff}
+.account-dialog form input {
+  flex:1;min-width:0;background:transparent;color:#fff;outline:0;
+  padding:11px 9px 11px 0;border:0;font:16px/1.4 system-ui;
+}
+.account-dialog form input::placeholder {color:#9891ad}
+.account-dialog form label button {width:42px;height:42px;flex:none}
+.account-dialog .account-primary {
+  background:linear-gradient(120deg,#413bb688,#8026ad99),linear-gradient(0deg,#634fc080,#130f34 42%,#463675cd);
+  border-color:#ac8bff;box-shadow:-4px 0 19px #475fff33,4px 0 19px #b83aff40,inset 0 1px 2px #ffffff38;
+}
+.account-dialog form .account-primary {margin-top:7px}
+.account-dialog .account-primary:hover {box-shadow:0 0 25px #955eff77,inset 0 0 12px #fff1}
+.account-profile {margin-top:20px;gap:10px}
+.account-profile .account-action {justify-content:flex-start;text-align:left}
+.account-profile .account-action svg:last-child:not(:only-child) {margin-left:auto}
+.account-identity {gap:17px;padding-bottom:22px;margin-bottom:10px;border-bottom:1px solid #c5bfff2b}
+.account-identity .account-portrait {width:76px;height:76px;font-size:28px;border:1px solid #d0abff8c;box-shadow:0 0 20px #8441ff38}
+.account-identity strong {display:block;overflow-wrap:anywhere;font-weight:550;font-size:18px}
+.account-photo-actions {flex-wrap:wrap;gap:2px 14px;margin-top:4px;font-size:13px;color:#d9baff}
+.account-photo-actions label,.account-photo-actions button {position:relative;min-height:28px;display:inline-flex;align-items:center;gap:6px}
+.account-photo-actions input {position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.account-dialog .account-logout {color:#c6bbdc;font-size:14px;min-height:34px;margin-top:6px}
+.account-status {margin-top:16px;font-size:14px;color:#edd6ff;text-align:center}
+@media (max-width:390px),(max-height:720px) {
+  .account-dialog .account-body {padding:18px}
+  .account-heading {margin-bottom:12px}
+  .account-switch {margin-bottom:12px}
+  .account-divider {margin:12px 0}
+  .account-dialog form {gap:10px}
+}
