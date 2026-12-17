@@ -1,4 +1,7 @@
 const rows = [
+ ['Dein Raum','Your room','Tu sala','Ваша комната'],
+ ['Melde dich mit deinem Gastgeberkonto an.','Sign in with your host account.','Inicia sesión con tu cuenta de anfitrión.','Войдите в аккаунт организатора.'],
+ ['Raumzugang nicht verfügbar. Öffne deinen Raum erneut.','Room access unavailable. Open your room again.','Acceso no disponible. Vuelve a abrir la sala.','Комната недоступна. Откройте её снова.'],
  ['Kamerawechsel fehlgeschlagen.','Could not switch cameras.','No se pudo cambiar de cámara.','Не удалось сменить камеру.'],
  ['Warte auf Gäste …','Waiting for guests …','Esperando a los invitados …','Ожидание гостей …'],
  ['Nachricht nicht an alle gesendet.','Message did not reach everyone.','El mensaje no llegó a todos.','Сообщение доставлено не всем.'],

@@ -1,4 +1,4 @@
-import {t} from './language.js?v=conference1';
+import {t} from './language.js?v=host2';
 const el = id => document.getElementById(id);
 const limit = 5 * 1024 * 1024;
 

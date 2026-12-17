@@ -102,7 +102,7 @@ export default function App() {
               <Route path="/about" element={<MeetLouis intensity={effects} />} />
               <Route path="/about/live" element={
                 location.hash==='#waitingroom' || location.hash==='#host' || new URLSearchParams(location.hash.slice(1)).has('invite') ?
-                <iframe title="Talk Live with Louis" allow="camera; microphone; fullscreen" allowFullScreen
+                <iframe key={location.hash} title="Talk Live with Louis" allow="camera; microphone; fullscreen" allowFullScreen
                   className="live-room-frame"
                   src={!liveRoomEnabled ? '/live-room/?preview=1#lobby' : '/live-room/' + (location.hash==='#waitingroom' ? '#lobby' : location.hash)} />
                 : <MeetLouis intensity={effects} livePage />

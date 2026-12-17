@@ -1,4 +1,4 @@
-import {setupCall} from './tools.js?v=conference1';
+import {setupCall} from './tools.js?v=host2';
 let cleanup,conference;
 const el = id => document.getElementById(id);
 const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
@@ -25,7 +25,7 @@ function admission() {
   el('join').textContent = invite ? 'Mit Kamera und Mikrofon beitreten' : 'Raum mit Kamera und Mikrofon öffnen';
 }
 import {watchPresence} from './presence.js';
-import {t} from './language.js?v=conference1';
+import {t} from './language.js?v=host2';
 el('back').onclick=()=>window.top.location.href='/about';
 const previewOnly = new URLSearchParams(location.search).get('preview') === '1';
 let presence=previewOnly ? false : null, requested=false;
@@ -48,7 +48,12 @@ function refreshAccess(){
   if (invite) return admission();
   hostSession='';
   el('admission').hidden=true;
-  el('visitor').hidden=false;
+  const hostPage=location.hash==='#host';
+  el('visitor').hidden=hostPage;
+  if(hostPage){
+    el('room-presence').hidden=true;
+    document.querySelector('#lobby h2').textContent=t('Dein Raum');
+  }
   el('intro').textContent='Hier treffen wir uns zu zweit. Mit deinem persönlichen Einladungslink kommst du direkt ins Gespräch.';
   if(location.hash==='#lobby'){
     el('admission').hidden=false;
@@ -57,6 +62,7 @@ function refreshAccess(){
     return;
   }
   const token=sessionStorage.getItem('account-session');
+  if(hostPage)el('intro').textContent=t(token?'Status wird geladen …':'Melde dich mit deinem Gastgeberkonto an.');
   if (!token) {
     if(socket) end('Gespräch beendet.');
     return;
@@ -64,17 +70,37 @@ function refreshAccess(){
   const url=new URL('/live-room/socket',location.href);
   url.protocol=location.protocol==='https:'?'wss:':'ws:';
   const client=new WebSocket(url);
+  const timer=setTimeout(()=>client.close(),10000);
+  client.onclose=()=>{
+    clearTimeout(timer);
+    if(version===check && hostPage && !hostSession)el('intro').textContent=t('Raumzugang nicht verfügbar. Öffne deinen Raum erneut.');
+  };
   client.onopen=()=>client.send(JSON.stringify({type:'profile',token}));
   client.onmessage=event=>{
     if(version!==check)return;
     if(JSON.parse(event.data).name==='louislucid'){
+      clearTimeout(timer);
       hostSession=token;
       admission();
     }
   };
 }
 refreshAccess();
-window.addEventListener('storage',event=>{if(event.key==='account-session')refreshAccess()});
+function syncHost(){
+  if(location.hash!=='#host')return;
+  if(socket && hostSession && hostSession===sessionStorage.getItem('account-session'))return;
+  if(socket || media || el('join').disabled)end('');
+  refreshAccess();
+}
+window.addEventListener('storage',event=>{if(event.key==='account-session')syncHost()});
+if(parent!==window){
+  parent.addEventListener('account-changed',syncHost);
+  parent.addEventListener('lucid-host-request',syncHost);
+  window.addEventListener('pagehide',()=>{
+    parent.removeEventListener('account-changed',syncHost);
+    parent.removeEventListener('lucid-host-request',syncHost);
+  });
+}
 const localOnly = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
 el('local-only').hidden = !localOnly;
 el('send-invite').hidden = localOnly || !navigator.share;
@@ -128,6 +154,12 @@ function renderIdentity(label,profile,fallback){
     badge.setAttribute('aria-hidden','true');
   }
   label.prepend(badge);
+  if(profile.name==='louislucid'){
+    const admin=document.createElement('small');
+    admin.className='admin-badge';
+    admin.textContent='Admin';
+    label.append(admin);
+  }
 }
 function reportCall(active){
   if(parent!==window)parent.postMessage({type:'lucid-call',active},location.origin);
@@ -208,6 +240,10 @@ function end(message) {
 el('admission').onsubmit = async event => {
   event.preventDefault();
   if (el('join').disabled) return;
+  if(location.hash==='#host' && (!hostSession || hostSession!==sessionStorage.getItem('account-session'))){
+    syncHost();
+    return;
+  }
   const run = ++generation;
   const group=groupInvite || (!!hostSession && el('group-mode').checked);
   const demo=!!hostSession && group && el('demo-mode').checked;

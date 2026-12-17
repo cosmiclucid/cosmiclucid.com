@@ -208,6 +208,7 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
   function expire(){
     sessionStorage.removeItem(sessionKey);
     setProfile(undefined);reset();setStatus('expired');
+    window.dispatchEvent(new Event('account-changed'));
   }
   useEffect(()=>{
     if(!open)return;
@@ -287,13 +288,13 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
           <button type="button" className="account-close" aria-label={t.close} onClick={close} disabled={busy}><X size={19}/></button>
         </div>
         <h2 id="account-title">{title}</h2>
-        {mode?<form key={mode} onSubmit={event=>{event.preventDefault();passwordSubmit(event.currentTarget)}}>
-          {mode==='forgot'?<label>{t.email}<span><Mail size={17}/><input autoFocus required type="email" defaultValue={email} name="email" autoComplete="email" maxLength={254}/></span></label>:<>
+        {mode?<form autoComplete="off" key={mode} onSubmit={event=>{event.preventDefault();passwordSubmit(event.currentTarget)}}>
+          {mode==='forgot'?<label>{t.email}<span><Mail size={17}/><input autoFocus required type="email" defaultValue={email} name="email" autoComplete="off" maxLength={254}/></span></label>:<>
             {mode==='code'?<>
               <p className="account-status" role="status">{t.sent}</p>
               <label>{t.code}<span><Mail size={17}/><input autoFocus required name="code" inputMode="numeric" pattern="[0-9]{10}" maxLength={10} autoComplete="one-time-code"/></span></label>
-            </>:<label>{t.current}<span><LockKeyhole size={17}/><input autoFocus required name="password" type="password" autoComplete="current-password" maxLength={256}/></span></label>}
-            <label>{t.next}<span><LockKeyhole size={17}/><input required name="next" aria-describedby="new-password-help" type={reveal?'text':'password'} autoComplete="new-password" placeholder={t.min} minLength={12} maxLength={256}/>
+            </>:<label>{t.current}<span><LockKeyhole size={17}/><input autoFocus required name="password" type="password" autoComplete="off" maxLength={256}/></span></label>}
+            <label>{t.next}<span><LockKeyhole size={17}/><input required name="next" aria-describedby="new-password-help" type={reveal?'text':'password'} autoComplete="new-password" minLength={12} maxLength={256}/>
               <button type="button" aria-label={reveal?t.hide:t.reveal} onClick={()=>setReveal(!reveal)}>{reveal?<EyeOff size={17}/>:<Eye size={17}/>}</button>
             </span></label>
             <p className="account-help" id="new-password-help">{t.passwordInvalid}</p>
@@ -330,7 +331,10 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
               <LayoutDashboard size={18}/> Control Center <ChevronRight size={18}/>
             </button>
             {center&&<Suspense fallback={<span>{t.loading}</span>}><ControlCenter close={()=>showCenter(false)}/></Suspense>}
-            <Link className="account-action" onClick={e=>{if(busy)e.preventDefault();else close()}} to="/about/live#host"><Video size={18}/>{t.room}<ArrowUpRight size={18}/></Link>
+            <Link className="account-action" onClick={e=>{if(busy)e.preventDefault();else {
+              close();
+              window.dispatchEvent(new Event('lucid-host-request'));
+            }}} to="/about/live#host"><Video size={18}/>{t.room}<ArrowUpRight size={18}/></Link>
           </>}
           <button type="button" className="account-action" disabled={busy} onClick={()=>submit('save',{prefs:{language,fx,intensity,...sound}})}><SlidersHorizontal size={17}/>{t.save}</button>
           {profile?.googleOnly?<p className="account-status">{t.googleOnly}</p>:
@@ -352,15 +356,15 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
               <div className="account-divider">{t.alternate}</div>
             </>}
           </>}
-          {register&&!registrationEmail?<form key="registration-email" onSubmit={event=>{
+          {register&&!registrationEmail?<form autoComplete="off" key="registration-email" onSubmit={event=>{
             event.preventDefault();
             const address=String(new FormData(event.currentTarget).get('email')).trim();
             if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)){setStatus('emailInvalid');return}
             setEmail(address);setRegistrationEmail(address);setStatus(undefined);
           }}>
-            <label>{t.email}<span><Mail size={17}/><input autoFocus required type="email" name="email" defaultValue={email} autoComplete="email" maxLength={254} placeholder="alex@example.com"/></span></label>
+            <label>{t.email}<span><Mail size={17}/><input autoFocus required type="email" name="email" defaultValue={email} autoComplete="off" maxLength={254}/></span></label>
             <button className="account-action account-primary" disabled={busy}>{t.continueLabel}<ArrowRight size={17}/></button>
-          </form>:<form key={link?'link':credential?'tag':register?'register':'login'} onSubmit={event=>{
+          </form>:<form autoComplete="off" key={link?'link':credential?'tag':register?'register':'login'} onSubmit={event=>{
             event.preventDefault();
             if(busy)return;
             const fields=new FormData(event.currentTarget);
@@ -381,11 +385,11 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
               <strong>@{link.name}</strong>
               <span>{link.email}</span>
               <p>{t.linkInfo}</p>
-              <input name="username" type="hidden" autoComplete="username" value={link.email}/>
+              <input name="username" type="hidden" autoComplete="off" value={link.email}/>
             </div>:creating?<div>
               <label>{t.tag}
                 <span><AtSign size={17}/><input name="username" required autoFocus={!!credential||!!registrationEmail} autoCapitalize="none" spellCheck={false}
-                  autoComplete="username" placeholder="alex.studio" value={tag} maxLength={33} aria-describedby="account-tag-help"
+                  autoComplete="off" value={tag} maxLength={33} aria-describedby="account-tag-help"
                   aria-invalid={!!tagIssue} onChange={event=>{
                     const value=event.currentTarget.value.replace(/^@/,'');
                     setTag(value);
@@ -396,20 +400,20 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
                 {tagIssue?t[tagIssue]:t.tagInvalid}
               </p>
             </div>:<label>{t.identity}
-              <span><AtSign size={17}/><input type="text" name="username" required autoCapitalize="none" spellCheck={false} autoComplete="username"
-                placeholder={t.identity} maxLength={254}/></span>
+              <span><AtSign size={17}/><input type="text" name="username" required autoCapitalize="none" spellCheck={false} autoComplete="off"
+                maxLength={254}/></span>
             </label>}
             {(!credential||link)&&<>
               {register&&<input type="hidden" name="email" value={registrationEmail}/>}
               <label>{link?t.current:t.password}
                 <span><LockKeyhole size={17}/>
                   <input required name="password" aria-describedby={register?"new-password-help":undefined} autoFocus={!!link} type={reveal?'text':'password'} minLength={register?12:1} maxLength={256}
-                    placeholder={register?t.min:'••••••••••••'} autoComplete={register?'new-password':'current-password'}/>
+                    autoComplete={register?'new-password':'off'}/>
                   <button type="button" aria-label={reveal?t.hide:t.reveal} onClick={()=>setReveal(!reveal)}>{reveal?<EyeOff size={17}/>:<Eye size={17}/>}</button>
                 </span>
               </label>
               {register&&<p className="account-help" id="new-password-help">{t.passwordInvalid}</p>}
-              {register&&<label>{t.confirm}<span><LockKeyhole size={17}/><input required name="confirm" type={reveal?'text':'password'} minLength={12} maxLength={256} placeholder="••••••••••••" autoComplete="new-password"/></span></label>}
+              {register&&<label>{t.confirm}<span><LockKeyhole size={17}/><input required name="confirm" type={reveal?'text':'password'} minLength={12} maxLength={256} autoComplete="new-password"/></span></label>}
             </>}
             {(!creating||status==='emailTaken')&&<div className="account-switch account-forgot">
               <button type="button" disabled={busy} onClick={event=>{

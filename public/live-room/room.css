@@ -244,3 +244,21 @@ body:has(#session.meeting){overflow:hidden}
 @media(max-aspect-ratio: 1/1){
   #session.meeting .stage:has(#tiles>:nth-child(9)){grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+#session.meeting .stage :is(#my-name,#tiles span){
+  font-size:clamp(11px,1vw,13px);line-height:1.2;gap:6px;flex-wrap:wrap;
+  padding:4px 9px;border-radius:15px;backdrop-filter:blur(8px)
+}
+#session.meeting .stage .owner .admin-badge{
+  background:linear-gradient(110deg,#fff1bc,#ffc861);color:#322009;
+  font:700 10px/1.5 system-ui;letter-spacing:.06em;text-transform:uppercase;
+  text-shadow:none;border-radius:8px;padding:1px 6px
+}
+#session.meeting .stage .preview{container-type:inline-size}
+#session.meeting .stage .preview #my-name{max-width:calc(100% - 180px);overflow-wrap:anywhere}
+@container(max-width:420px){
+  #session.meeting .stage .preview label{inset:6px 6px auto auto;width:36px;height:36px;justify-content:center}
+  #session.meeting .stage .preview #effect{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+  #session.meeting .stage #camera-source{max-width:calc(100% - 64px)}
+  #session.meeting .stage .preview #my-name{max-width:calc(100% - 32px)}
+}
