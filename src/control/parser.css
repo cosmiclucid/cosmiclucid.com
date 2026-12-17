@@ -1,0 +1,13 @@
+.lcc nav[aria-label="Control Center"]{flex-wrap:wrap}
+.lcc .lp{user-select:text;overscroll-behavior:contain}
+.lp .lp-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lp .lp-row:first-child{justify-content:space-between}
+.lp .lp-row input{min-width:120px;flex:1;width:auto}
+.lp .lp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:14px;align-items:start}
+.lp .lp-grid article{padding:20px;border-radius:20px;border:1px solid var(--edge);background:#aca0ff0b;overflow-wrap:anywhere;min-width:0}
+.lp .lp-grid h3{margin:8px 0;font:600 20px/1.25 system-ui;color:#fafaff}
+.lp .lp-grid p,.lp>p{color:#d0cdea;white-space:pre-line;line-height:1.55;margin:14px 0}
+.lp .lp-grid a{color:#bcafff;display:inline-flex;align-items:center;gap:4px;padding:8px 0;cursor:pointer!important}
+.lp .lp-grid small{color:#b4d7d4;display:block;margin-bottom:8px}
+.lp .lp-grid b{color:#afe8db}
+@media(max-width:600px){.lcc .lp .lp-row input{flex-basis:100%}.lp .lp-grid article{padding:14px}}

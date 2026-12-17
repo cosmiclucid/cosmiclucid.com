@@ -1,3 +1,4 @@
+import Parser from './Parser';
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {ArrowDown,ArrowUp,ArrowUpRight,History,Images,Users,Layers,Plus,Trash2,Upload,X} from 'lucide-react';
@@ -89,11 +90,11 @@ export default function ControlCenter({close}:{close:()=>void}){
   const library=[...(state?.media??[]).map(m=>({src:prefix+m.id,title:m.label})),...defaults.map(p=>({src:p.img,title:p.title}))];
   return createPortal(<dialog ref={dialog} className={tab===3?"lcc lcc-crm":"lcc"} lang="de" aria-label="LUCID Control Center" onCancel={e=>{e.preventDefault();exit()}} onKeyDown={e=>e.stopPropagation()} onWheel={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
     <header><div><small>LUCIDVERSE　 /　 @louislucid</small><h2>Control Center</h2></div>
-      {state&&<span className="lcc-status">{tab===3?(changed?'Ungespeichert':'Privat'):dirty?'Ungespeichert':state.revision!==state.published?'Entwurf':'Live'}</span>}
+      {state&&<span className="lcc-status">{tab>=3?(changed?'Ungespeichert':'Privat'):dirty?'Ungespeichert':state.revision!==state.published?'Entwurf':'Live'}</span>}
       <button onClick={exit} aria-label="Schließen"><X/></button></header>
     {state&&current&&<fieldset disabled={busy}>
-      <nav aria-label="Control Center"><button aria-pressed={tab===3} onClick={()=>open(3)}><Users/>CRM</button>{[Layers,Images,History].map((Icon,i)=><button key={i} aria-pressed={tab===i} onClick={()=>{if(!changed||confirm('Ungespeicherte CRM-Änderungen verwerfen?')){track(false);open(i)}}}><Icon/>{['Portfolio','Medien','Versionen'][i]} <b>{[items.length,library.length,state.history.length][i]}</b></button>)}</nav>
-      {tab===3?<CRM api={api} mark={track} lock={lock}/>:<section>
+      <nav aria-label="Control Center"><button aria-pressed={tab===3} onClick={()=>open(3)}><Users/>CRM</button><button aria-pressed={tab===4} onClick={()=>{if(!changed||confirm('Ungespeicherte CRM-Änderungen verwerfen?')){track(false);open(4)}}}>Parser</button>{[Layers,Images,History].map((Icon,i)=><button key={i} aria-pressed={tab===i} onClick={()=>{if(!changed||confirm('Ungespeicherte CRM-Änderungen verwerfen?')){track(false);open(i)}}}><Icon/>{['Portfolio','Medien','Versionen'][i]} <b>{[items.length,library.length,state.history.length][i]}</b></button>)}</nav>
+      {tab===4?<Parser api={api}/>:tab===3?<CRM api={api} mark={track} lock={lock}/>:<section>
       {tab===0?<div className="lcc-grid">
         <aside>{items.map((p,i)=><button key={i} aria-pressed={i===idx} onClick={()=>select(i)}><Cover key={p.img} src={p.img}/><span>{p.title||'Neues Projekt'}</span></button>)}
           <button disabled={items.length>=40} onClick={()=>edit([...items,{title:'',type:'',path:'',img:''}],items.length)}><Plus/> Projekt</button></aside>
@@ -112,6 +113,6 @@ export default function ControlCenter({close}:{close:()=>void}){
           {[...state.history,{id:0,stamp:0,items:defaults}].map(v=><button key={v.id} className="lcc-version" onClick={()=>{if(!dirty||confirm('Aktuelle Änderungen ersetzen?')){edit(v.items,0);open(0)}}}><History/>{v.id?new Date(v.stamp).toLocaleString('de-DE'):'Original'} · {v.items.length} Projekte</button>)}</>}
       </section>}
     </fieldset>}
-    {(!state||tab!==3)&&<footer><span role="status">{note}</span>{state&&<><button disabled={busy||!dirty} onClick={()=>save(false)}>Entwurf speichern</button><button className="lcc-primary" disabled={busy||(!dirty&&state.revision===state.published)} onClick={()=>save(true)}>Veröffentlichen <ArrowUpRight/></button></>}</footer>}
+    {(!state||tab<3)&&<footer><span role="status">{note}</span>{state&&<><button disabled={busy||!dirty} onClick={()=>save(false)}>Entwurf speichern</button><button className="lcc-primary" disabled={busy||(!dirty&&state.revision===state.published)} onClick={()=>save(true)}>Veröffentlichen <ArrowUpRight/></button></>}</footer>}
   </dialog>,document.body);
 }

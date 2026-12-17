@@ -1,3 +1,4 @@
+import {readFileSync as readParser} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {randomUUID} from 'node:crypto';
 import {homedir} from 'node:os';
@@ -247,6 +248,12 @@ export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(home
       check(authorized(),403);
       if(get&&path===base+'session')return json({ok:true});
       if(get&&path===base+'state')return json(state());
+      if(get&&path===base+'parser'){
+        const snapshot=JSON.parse(readParser(join(dir,'parser.json'),'utf8'));
+        const leads=contacts().filter(c=>/^\[Lucid Parser (meta|parser):/.test(c.notes))
+          .map(({name,company,phone,stage,notes})=>({name,company,phone,stage,notes}));
+        return json({...snapshot,leads});
+      }
       if(get&&path===base+'contacts')return json(contacts());
       if(get&&path===base+'crm')return json(crm());
       check(req.method==='POST'&&origin===allowed,403);
