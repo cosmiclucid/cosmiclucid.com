@@ -146,6 +146,7 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
   const [center,showCenter]=useState(false);
   const [profile,setProfile]=useState<Result>();
   const [photo,preview]=useState<string>();
+  const [registrationEmail,setRegistrationEmail]=useState('');
   const [register,setRegister]=useState(false);
   const [reveal,setReveal]=useState(false);
   const [link,setLink]=useState<{name:string;email:string}>();
@@ -166,7 +167,7 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
     const timer=setTimeout(()=>setResend(resend-1),1000);
     return ()=>clearTimeout(timer);
   },[resend]);
-  const title=mode==='change'?t.changePass:mode?t.resetPass:name?t.account:link?t.linkTitle:credential?t.choose:register?t.create:t.signIn;
+  const title=mode==='change'?t.changePass:mode?t.resetPass:name?t.account:link?t.linkTitle:(credential||registrationEmail)?t.choose:register?t.create:t.signIn;
 
   async function passwordSubmit(form:HTMLFormElement){
     if(busy)return;
@@ -194,7 +195,7 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
     }finally{setBusy(false)}
   }
   function reset(){
-    setMode(undefined);setEmail('');setResend(0);
+    setRegistrationEmail('');setMode(undefined);setEmail('');setResend(0);
     setCredential('');setLink(undefined);setTag('');setRegister(false);setReveal(false);preview(undefined);setStatus(undefined);
   }
   function close(){
@@ -332,7 +333,10 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
             <button type="button" className="account-action" disabled={busy} onClick={()=>{reset();setMode('change')}}><LockKeyhole size={17}/>{t.changePass}</button>}
           <button type="button" className="account-logout" disabled={busy} onClick={()=>submit('logout')}><LogOut size={15}/>{t.logout}</button>
         </div>:<>
-          {credential?<div className="account-switch">
+          {registrationEmail?<div className="account-switch">
+            <span>{registrationEmail}</span>
+            <button type="button" disabled={busy} onClick={()=>{setRegistrationEmail('');setStatus(undefined);setReveal(false)}}>{t.editEmail}</button>
+          </div>:credential?<div className="account-switch">
             <button type="button" disabled={busy} onClick={reset}>{t.back}</button>
           </div>:<>
             <div className="account-switch">
@@ -344,7 +348,15 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
               <div className="account-divider">{t.alternate}</div>
             </>}
           </>}
-          <form key={link?'link':credential?'tag':register?'register':'login'} onSubmit={event=>{
+          {register&&!registrationEmail?<form key="registration-email" onSubmit={event=>{
+            event.preventDefault();
+            const address=String(new FormData(event.currentTarget).get('email')).trim();
+            if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)){setStatus('emailInvalid');return}
+            setEmail(address);setRegistrationEmail(address);setStatus(undefined);
+          }}>
+            <label>{t.email}<span><Mail size={17}/><input autoFocus required type="email" name="email" defaultValue={email} autoComplete="email" maxLength={254} placeholder="alex@example.com"/></span></label>
+            <button className="account-action account-primary" disabled={busy}>{t.continueLabel}<ArrowRight size={17}/></button>
+          </form>:<form key={link?'link':credential?'tag':register?'register':'login'} onSubmit={event=>{
             event.preventDefault();
             if(busy)return;
             const fields=new FormData(event.currentTarget);
@@ -367,7 +379,7 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
               <input name="username" type="hidden" autoComplete="username" value={link.email}/>
             </div>:creating?<div>
               <label>{t.tag}
-                <span><AtSign size={17}/><input name="username" required autoFocus={!!credential} autoCapitalize="none" spellCheck={false}
+                <span><AtSign size={17}/><input name="username" required autoFocus={!!credential||!!registrationEmail} autoCapitalize="none" spellCheck={false}
                   autoComplete="username" placeholder="alex.studio" value={tag} maxLength={33} aria-describedby="account-tag-help"
                   aria-invalid={!!tagIssue} onChange={event=>{
                     const value=event.currentTarget.value.replace(/^@/,'');
@@ -378,12 +390,12 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
               <p id="account-tag-help" className="account-help" data-invalid={!!tagIssue} aria-live="polite">
                 {tagIssue?t[tagIssue]:t.tagInvalid}
               </p>
-            </div>:<label>{t.identity}
-              <span><AtSign size={17}/><input name="username" required autoCapitalize="none" spellCheck={false} autoComplete="username"
+            </div>:<label>{t.email}
+              <span><Mail size={17}/><input type="email" name="username" required autoCapitalize="none" spellCheck={false} autoComplete="username"
                 placeholder="alex@example.com" maxLength={254}/></span>
             </label>}
             {(!credential||link)&&<>
-              {register&&<label>{t.email}<span><Mail size={17}/><input required type="email" name="email" autoComplete="email" maxLength={254} placeholder="alex@example.com"/></span></label>}
+              {register&&<input type="hidden" name="email" value={registrationEmail}/>}
               <label>{link?t.current:t.password}
                 <span><LockKeyhole size={17}/>
                   <input required name="password" autoFocus={!!link} type={reveal?'text':'password'} minLength={register?12:1} maxLength={256}
@@ -401,7 +413,7 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
               }}>{t.forgot}</button>
             </div>}
             <button className="account-action account-primary" disabled={busy}>{busy?t.loading:link?t.linkSubmit:creating?t.create:t.signIn}<ArrowRight size={17}/></button>
-          </form>
+          </form>}
         </>}
         {status&&!tagIssue&&<div className="account-status" data-success={['changed','saved','photoSaved'].includes(status)} role="status">{t[status]}</div>}
       </div>
