@@ -113,7 +113,10 @@ export default function Datenschutz() {
                 <div className="space-y-3">
                   <h3 className="text-white text-sm tracking-[0.12em] uppercase" style={{ marginTop: '0.4rem' }}>Kontaktaufnahme</h3>
                   <p className="text-white/70 leading-relaxed" style={{ lineHeight: 1.7 }}>
-                    Wenn Sie per E-Mail Kontakt aufnehmen, verarbeite ich Ihre Angaben zur Bearbeitung der Anfrage.
+                    Wenn Sie mich per E-Mail oder Kontaktformular erreichen, verarbeite ich Ihre Angaben zur Bearbeitung der Anfrage.
+                    Beim Kontaktformular speichere ich Name, E-Mail-Adresse, Betreff, Nachricht und Eingangszeit in meinem privaten CRM auf meinem Server.
+                    Zur Bearbeitung kann ich die Nachricht einem Kontakt zuordnen und eine Aufgabe zur Rückmeldung anlegen.
+                    Für die Zustellung nutzt das Formular je nach Konfiguration n8n oder Web3Forms.
                     Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Vertrag/Anbahnung) und lit. f DSGVO (berechtigtes Interesse).
                   </p>
                 </div>
@@ -240,7 +243,9 @@ export default function Datenschutz() {
                 <div className="space-y-3">
                   <h3 className="text-white text-sm tracking-[0.12em] uppercase" style={{ marginTop: '0.4rem' }}>Contact</h3>
                   <p className="text-white/70 leading-relaxed" style={{ lineHeight: 1.7 }}>
-                    If you contact me by email, the data you provide will be processed to handle your request.
+                    If you contact me by email or via the contact form, I process your details to handle your request.
+                    I store the name, email address, subject, message and submission time from the form in my private CRM on my server.
+                    I may link the message to a contact and create a follow-up task. The form uses n8n or Web3Forms for delivery depending on configuration.
                     Legal basis: Art. 6(1)(b) GDPR (contract/pre-contractual) and Art. 6(1)(f) GDPR (legitimate interests).
                   </p>
                 </div>

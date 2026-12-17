@@ -101,6 +101,20 @@ export default function ContactForm() {
     formData.set("subject", subject);
     formData.set("message", bodyMessage);
 
+    // Keep website enquiries pending until the owner reviews them. A failed
+    // CRM write must not interrupt the existing notification channels.
+    const inbox = fetch('/live-room/cms/inquiry', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      credentials: 'omit',
+      redirect: 'error',
+      signal: AbortSignal.timeout?.(8000),
+      body: JSON.stringify({
+        name: firstName+' '+lastName, email,
+        subject: subject || 'Kontaktformular', message: bodyMessage
+      })
+    }).then(response => response.status === 202).catch(() => false);
+
     // 1) Try n8n first (newsletter signup + Google Sheets + double opt-in)
     const n8nPayload = {
       Email: email,
@@ -166,14 +180,17 @@ export default function ContactForm() {
           throw new Error(data.message || "Web3Forms failed");
         }
       } catch (err) {
-        setStatus("error");
-        setMessage("Something went wrong. Please try again.");
-        setErrorDetail(err instanceof Error ? err.message : null);
-        return;
+        if (!(await inbox)) {
+          setStatus("error");
+          setMessage("Something went wrong. Please try again.");
+          setErrorDetail(err instanceof Error ? err.message : null);
+          return;
+        }
       }
     }
 
-    // 3) Success UI (either path)
+    // Finish the local handoff before the visitor navigates away.
+    await inbox;
     setStatus("success");
     setMessage("Message sent! Thank you for getting in touch.");
     form.reset();
@@ -202,7 +219,9 @@ export default function ContactForm() {
           <input
             id="first_name"
             name="first_name"
+            maxLength={60}
             type="text"
+            disabled={status === "loading"}
             required
             placeholder="First Name"
             onChange={(e) => {
@@ -218,7 +237,9 @@ export default function ContactForm() {
           <input
             id="last_name"
             name="last_name"
+            maxLength={59}
             type="text"
+            disabled={status === "loading"}
             required
             placeholder="Last Name"
             onChange={(e) => {
@@ -235,6 +256,8 @@ export default function ContactForm() {
         <input
           id="email"
           name="email"
+          disabled={status === "loading"}
+          maxLength={254}
           type="email"
           required
           placeholder="Email Address"
@@ -251,6 +274,8 @@ export default function ContactForm() {
         <input
           id="subject" defaultValue={service?.title}
           name="subject"
+          disabled={status === "loading"}
+          maxLength={180}
           type="text"
           placeholder="Subject"
           onChange={(e) => {
@@ -266,6 +291,8 @@ export default function ContactForm() {
         <textarea
           id="message"
           name="message"
+          disabled={status === "loading"}
+          maxLength={4000}
           required
           minLength={10}
           placeholder="Write your message here..."

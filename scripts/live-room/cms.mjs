@@ -5,6 +5,9 @@ import {join} from 'node:path';
 
 const base='/live-room/cms/';
 const builtin=/^\/(lucidverse\/web-studio\/work[0-4]\.jpg|amnesia-art\/amnesia\.webp)$/;
+const emailPattern=/^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const inquiryLimits={name:120,email:254,subject:180,message:4000};
+const maxPending=250;
 function check(condition,status=400){if(!condition)throw Object.assign(new Error(),{status})}
 function validDate(value){
   return value===''||(typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -31,12 +34,36 @@ export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(home
       title TEXT NOT NULL, stage TEXT NOT NULL, amount INTEGER NOT NULL, next TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS deals_by_contact ON deals(contactId);
+    CREATE TABLE IF NOT EXISTS tasks(
+      id TEXT PRIMARY KEY, revision INTEGER NOT NULL,
+      contactId TEXT NOT NULL REFERENCES contacts(id) ON DELETE RESTRICT,
+      title TEXT NOT NULL, next TEXT NOT NULL, priority TEXT NOT NULL,
+      done INTEGER NOT NULL CHECK(done IN (0,1))
+    );
+    CREATE INDEX IF NOT EXISTS tasks_by_contact ON tasks(contactId);
     CREATE TABLE IF NOT EXISTS activities(
       id TEXT PRIMARY KEY, contactId TEXT NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
       kind TEXT NOT NULL, body TEXT NOT NULL, stamp INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS activities_by_contact ON activities(contactId);
+    CREATE TABLE IF NOT EXISTS inquiries(
+      id TEXT PRIMARY KEY, stamp INTEGER NOT NULL,
+      name TEXT NOT NULL, email TEXT NOT NULL COLLATE NOCASE,
+      subject TEXT NOT NULL, message TEXT NOT NULL,
+      UNIQUE(name,email,subject,message)
+    );
     CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY, label TEXT, bytes BLOB);`);
+  function transaction(action){
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      const result=action();
+      db.exec('COMMIT');
+      return result;
+    }catch(error){
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
   function contacts(){
     return db.prepare('SELECT * FROM contacts ORDER BY rowid DESC').all()
       .map(({id,revision,content})=>({id,revision,...JSON.parse(content)}));
@@ -46,6 +73,9 @@ export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(home
       contacts:contacts(),
       deals:db.prepare('SELECT * FROM deals ORDER BY rowid DESC').all(),
       activities:db.prepare('SELECT * FROM activities ORDER BY stamp DESC, rowid DESC').all(),
+      tasks:db.prepare('SELECT * FROM tasks ORDER BY rowid DESC').all()
+        .map(row=>({...row,done:Boolean(row.done)})),
+      inquiries:db.prepare('SELECT * FROM inquiries ORDER BY stamp DESC, rowid DESC').all(),
     };
   }
   function hasContact(id){
@@ -71,6 +101,26 @@ export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(home
         WHERE id=? AND revision=?`).run(...values,id,revision).changes,409);
     }
   }
+  function changeTask({id,revision,contactId,title,next,priority,done},remove){
+    check(typeof id==='string'&&Number.isSafeInteger(revision));
+    if(remove){
+      check(db.prepare('DELETE FROM tasks WHERE id=? AND revision=?').run(id,revision).changes,409);
+      return;
+    }
+    check(hasContact(contactId));
+    check(typeof title==='string'&&title.trim()&&title.length<=160);
+    check(next!==''&&validDate(next));
+    check(['Niedrig','Normal','Hoch'].includes(priority)&&typeof done==='boolean');
+    const values=[contactId,title.trim(),next,priority,Number(done)];
+    if(!id){
+      check(revision===0);
+      db.prepare('INSERT INTO tasks(id,revision,contactId,title,next,priority,done) VALUES(?,1,?,?,?,?,?)')
+        .run(randomUUID(),...values);
+    }else{
+      check(db.prepare(`UPDATE tasks SET contactId=?,title=?,next=?,priority=?,done=?,revision=revision+1
+        WHERE id=? AND revision=?`).run(...values,id,revision).changes,409);
+    }
+  }
   function changeActivity({id,contactId,kind,body},remove){
     if(remove){
       check(typeof id==='string'&&id);
@@ -79,15 +129,19 @@ export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(home
     }
     check(hasContact(contactId)&&['Notiz','Anruf','E-Mail','Meeting'].includes(kind));
     check(typeof body==='string'&&body.trim()&&body.length<=4000);
+    addActivity(contactId,kind,body.trim(),Date.now());
+  }
+  function addActivity(contactId,kind,body,stamp){
     db.prepare('INSERT INTO activities(id,contactId,kind,body,stamp) VALUES(?,?,?,?,?)')
-      .run(randomUUID(),contactId,kind,body.trim(),Date.now());
+      .run(randomUUID(),contactId,kind,body,stamp);
   }
   function changeContact(data,remove){
     const {id,revision}=data;
     check(typeof id==='string'&&Number.isSafeInteger(revision));
     if(remove){
       check(db.prepare(`DELETE FROM contacts WHERE id=? AND revision=?
-        AND NOT EXISTS (SELECT 1 FROM deals WHERE contactId=contacts.id)`).run(id,revision).changes,409);
+        AND NOT EXISTS (SELECT 1 FROM deals WHERE contactId=contacts.id)
+        AND NOT EXISTS (SELECT 1 FROM tasks WHERE contactId=contacts.id)`).run(id,revision).changes,409);
       return;
     }
     const contact={};
@@ -97,15 +151,60 @@ export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(home
     }
     const {name,email,stage,next}=contact;
     check(name&&['Neu','Im Gespräch','Angebot','Kunde','Abgeschlossen'].includes(stage));
-    check(!email||/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email));
+    check(!email||emailPattern.test(email));
     check(validDate(next));
     const content=JSON.stringify(contact);
     if(!id){
       check(revision===0);
-      db.prepare('INSERT INTO contacts VALUES(?,1,?)').run(randomUUID(),content);
+      const createdId=randomUUID();
+      db.prepare('INSERT INTO contacts VALUES(?,1,?)').run(createdId,content);
+      return createdId;
     }else{
       check(db.prepare('UPDATE contacts SET content=?,revision=revision+1 WHERE id=? AND revision=?').run(content,id,revision).changes,409);
     }
+  }
+  let inquiryAttempts=[];
+  function limitInquiries(address){
+    const now=Date.now();
+    // Only the socket peer is known. A reverse proxy may share the same limit for all clients.
+    inquiryAttempts=inquiryAttempts.filter(entry=>entry.time>now-60000);
+    check(inquiryAttempts.length<60&&inquiryAttempts.filter(entry=>entry.address===address).length<20,429);
+    inquiryAttempts.push({time:now,address});
+  }
+  function submitInquiry(data){
+    check(data&&typeof data==='object'&&Object.keys(data).length===Object.keys(inquiryLimits).length);
+    const inquiry={};
+    for(const [field,max] of Object.entries(inquiryLimits)){
+      const value=data[field];
+      check(typeof value==='string'&&value.length<=max&&value.trim());
+      check(!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value));
+      check(field==='message'||!/[\r\n\t]/.test(value));
+      inquiry[field]=value.trim();
+    }
+    const {name,email,subject,message}=inquiry;
+    check(emailPattern.test(email));
+    transaction(()=>{
+      check(db.prepare('SELECT count(*) AS total FROM inquiries').get().total<maxPending,503);
+      db.prepare('INSERT INTO inquiries(id,stamp,name,email,subject,message) VALUES(?,?,?,?,?,?) ON CONFLICT(name,email,subject,message) DO NOTHING')
+        .run(randomUUID(),Date.now(),name,email,subject,message);
+    });
+  }
+  function acceptInquiry({id,contactId,next}){
+    check(typeof id==='string'&&id&&typeof contactId==='string'&&next!==''&&validDate(next));
+    return transaction(()=>{
+      const inquiry=db.prepare('DELETE FROM inquiries WHERE id=? RETURNING *').get(id);
+      check(inquiry,409);
+      const {name,email,subject,message,stamp}=inquiry;
+      const matches=contacts().filter(contact=>contact.email.toLowerCase()===email.toLowerCase());
+      check(contactId?matches.some(contact=>contact.id===contactId):matches.length===0,409);
+      const acceptedContactId=contactId||changeContact({
+        id:'',revision:0,name,email,company:'',phone:'',stage:'Neu',next:'',notes:''
+      });
+      addActivity(acceptedContactId,'Anfrage',subject+'\n\n'+message,stamp);
+      const title=('Antwort auf '+subject).slice(0,160).replace(/[\uD800-\uDBFF]$/,'');
+      changeTask({id:'',revision:0,contactId:acceptedContactId,title,next,priority:'Normal',done:false});
+      return acceptedContactId;
+    });
   }
   const latest=live=>db.prepare('SELECT * FROM versions '+(live?'WHERE live=1 ':'')+'ORDER BY id DESC LIMIT 1').get();
   const items=row=>row?JSON.parse(row.content):[];
@@ -127,6 +226,16 @@ export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(home
       const path=req.url.split('?')[0];
       const get=req.method==='GET';
       if(get&&path===base+'public')return json({items:items(latest(true))});
+      const {host,origin}=req.headers;
+      const local=['localhost','127.0.0.1'].includes(host?.split(':')[0]);
+      const allowed=local?'http://'+host:'https://louislucid.com';
+      if(path===base+'inquiry'){
+        check(req.method==='POST'&&(origin===allowed||(!local&&origin==='https://www.louislucid.com')),403);
+        check(/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type']??''),415);
+        limitInquiries(req.socket.remoteAddress);
+        submitInquiry(JSON.parse((await body(req,32768)).toString()));
+        return json({ok:true},202);
+      }
       const authorized=()=>admin(/^Bearer ([\w-]{43})$/.exec(req.headers.authorization??'')?.[1]);
       if(get&&path.startsWith(base+'image/')){
         check(items(latest(true)).some(p=>p.img===path)||authorized(),404);
@@ -140,16 +249,24 @@ export function createCMS(admin,dir=process.env.LUCID_CALL_DATA_DIR || join(home
       if(get&&path===base+'state')return json(state());
       if(get&&path===base+'contacts')return json(contacts());
       if(get&&path===base+'crm')return json(crm());
-      const host=req.headers.host;
-      const local=['localhost','127.0.0.1'].includes(host?.split(':')[0]);
-      const allowed=local?'http://'+host:'https://louislucid.com';
-      check(req.method==='POST'&&req.headers.origin===allowed,403);
-      const mutation=/^\/live-room\/cms\/(contacts|deals|activities)(\/delete)?$/.exec(path);
+      check(req.method==='POST'&&origin===allowed,403);
+      if(path===base+'inquiries/accept'||path===base+'inquiries/delete'){
+        const data=JSON.parse((await body(req,32768)).toString());
+        check(authorized(),403);
+        if(path===base+'inquiries/accept'){
+          const acceptedContactId=acceptInquiry(data);
+          return json({...crm(),acceptedContactId});
+        }
+        check(typeof data.id==='string'&&data.id);
+        check(db.prepare('DELETE FROM inquiries WHERE id=?').run(data.id).changes,409);
+        return json(crm());
+      }
+      const mutation=/^\/live-room\/cms\/(contacts|deals|activities|tasks)(\/delete)?$/.exec(path);
       if(mutation){
         const data=JSON.parse((await body(req,32768)).toString());
         check(authorized(),403);
         const [,resource,remove]=mutation;
-        const change={contacts:changeContact,deals:changeDeal,activities:changeActivity}[resource];
+        const change={contacts:changeContact,deals:changeDeal,activities:changeActivity,tasks:changeTask}[resource];
         change(data,Boolean(remove));
         return json(resource==='contacts'?contacts():crm());
       }

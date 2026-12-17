@@ -13,7 +13,7 @@ const prefix=base+'image/';
 const headers=()=>({Authorization:'Bearer '+sessionStorage.getItem('account-session')});
 async function api(route:string,body?:BodyInit){
   const res=await fetch(base+route,{headers:headers(),method:body?'POST':'GET',body,cache:'no-store',redirect:'error'});
-  if(!res.ok)throw Error(({403:'Bitte erneut als @louislucid anmelden.',409:'Eine neuere Version liegt vor. Bitte das Control Center neu öffnen.',413:'Speicherlimit erreicht oder Bild zu groß.',400:/^(contacts|deals|activities)/.test(route)?'Bitte prüfe deine Eingaben.':'Bitte Titel, Kategorie, Bild und Link aller Projekte prüfen.'} as Record<number,string>)[res.status]||'Server nicht erreichbar.');
+  if(!res.ok)throw Error(({403:'Bitte erneut als @louislucid anmelden.',409:'Eine neuere Version liegt vor. Bitte das Control Center neu öffnen.',413:'Speicherlimit erreicht oder Bild zu groß.',400:/^(contacts|deals|activities|tasks|inquiries)/.test(route)?'Bitte prüfe deine Eingaben.':'Bitte Titel, Kategorie, Bild und Link aller Projekte prüfen.'} as Record<number,string>)[res.status]||'Server nicht erreichbar.');
   return res.json();
 }
 function Cover({src}:{src:string}){
@@ -87,7 +87,7 @@ export default function ControlCenter({close}:{close:()=>void}){
     }catch(e){say((e as Error).message)}finally{lock(false)}
   }
   const library=[...(state?.media??[]).map(m=>({src:prefix+m.id,title:m.label})),...defaults.map(p=>({src:p.img,title:p.title}))];
-  return createPortal(<dialog ref={dialog} className="lcc" lang="de" aria-label="LUCID Control Center" onCancel={e=>{e.preventDefault();exit()}} onKeyDown={e=>e.stopPropagation()} onWheel={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
+  return createPortal(<dialog ref={dialog} className={tab===3?"lcc lcc-crm":"lcc"} lang="de" aria-label="LUCID Control Center" onCancel={e=>{e.preventDefault();exit()}} onKeyDown={e=>e.stopPropagation()} onWheel={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
     <header><div><small>LUCIDVERSE　 /　 @louislucid</small><h2>Control Center</h2></div>
       {state&&<span className="lcc-status">{tab===3?(changed?'Ungespeichert':'Privat'):dirty?'Ungespeichert':state.revision!==state.published?'Entwurf':'Live'}</span>}
       <button onClick={exit} aria-label="Schließen"><X/></button></header>

@@ -1,0 +1,66 @@
+.crm-task-filters {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) repeat(4,auto);
+  gap:8px;
+  margin-bottom:16px;
+}
+.crm .crm-task-filters .crm-search{width:100%;min-width:0;order:0}
+.crm .crm-task-filters :is(input,select){margin:0;min-height:44px;font-size:14px}
+.crm-task-group{margin-top:20px}
+.crm .crm-task-group h4{margin-bottom:8px}
+.crm-task-group h4 em{margin:0;color:#d4beff;font-variant-numeric:tabular-nums}
+.crm-task-group ul{display:grid;gap:8px;list-style:none;padding:0;margin:0}
+.crm-task {
+  display:grid;
+  grid-template-columns:44px minmax(0,1fr);
+  align-items:start;
+  border:1px solid var(--edge);
+  border-radius:17px;
+  background:linear-gradient(125deg,#d1bcff0e,#9692ff05);
+  padding:4px;
+}
+.crm-task:focus-within,.crm-task:hover{border-color:#b699ff99}
+.lcc .crm-task button{border:0;background:transparent;padding:6px;min-width:0;text-align:left}
+.lcc .crm-task button:hover{background:#9473ff20}
+.lcc .crm-task-check svg{width:22px;height:22px;color:#c6a9ff}
+.lcc .crm-task[data-done=true] .crm-task-check svg{color:#84eed5}
+.crm-task[data-done=true] b{text-decoration:line-through;color:#c5bddf}
+.lcc .crm-task-edit {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 92px 100px auto;
+  justify-items:start;
+  gap:12px;
+}
+.crm-task-edit .crm-tag{display:flex;align-items:center;gap:6px}
+.crm-task-edit .crm-tag svg{width:13px;height:13px}
+.crm-task-edit [data-priority=Hoch]{color:#ffb5c9;background:#ff639415}
+.crm-task-edit [data-priority=Niedrig]{color:#d6c6ed;background:#bb98ff15}
+.crm-task-edit .crm-date{font-variant-numeric:tabular-nums}
+.lcc .crm-task-contact {
+  grid-column:2;
+  justify-self:start;
+  max-width:100%;
+  min-height:36px;
+  gap:6px;
+  font-size:13px;
+  color:#c8baf2;
+}
+.lcc .crm-task-contact svg{width:15px;height:15px}
+.crm .crm-task-done{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;align-self:start}
+.lcc .crm-task-done,.lcc .crm-task-done input{cursor:pointer!important}
+.lcc .crm-task-done input{width:20px;height:20px;margin:0;padding:0;accent-color:#8350cd}
+@media(max-width:800px){
+  .crm-task-filters{grid-template-columns:repeat(3,minmax(0,1fr)) auto}
+  .crm-task-filters .crm-search{grid-column:1/-1}
+  .crm .crm-task-filters :is(input,select){font-size:16px}
+}
+@media(max-width:680px){
+  .lcc .crm-task-edit{grid-template-columns:auto minmax(0,1fr) auto;gap:8px}
+  .crm-task-edit b{grid-column:1/3}
+  .crm-task-edit>svg{grid-column:3;grid-row:1/3}
+  .lcc .crm-task-contact{min-height:44px}
+}
+@media(max-width:540px){
+  .crm-task-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .crm .crm-task-filters select{padding-inline:6px}
+}
