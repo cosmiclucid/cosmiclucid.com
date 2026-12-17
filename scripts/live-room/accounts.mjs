@@ -9,6 +9,8 @@ import { username, verify, changePassword } from './admin.mjs';
 
 import { googleIdentity } from './google.mjs';
 
+const validNewPassword = value => typeof value==='string' && value.length<=256 &&
+  Array.from(value).length>=12 && /[\p{P}\p{S}]/u.test(value);
 const failure = code => ({error:true,code});
 function tagError(name){
   if(!/^[a-z0-9_.-]{3,32}$/.test(name))return failure('tagInvalid');
@@ -136,7 +138,8 @@ export function accounts(verifyGoogle = googleIdentity, mail = smtp(), onAdminCh
   }
   async function updatePassword(name,msg){
     const {password,next}=msg;
-    if(!name || changing.has(name) || typeof next!=='string' || next.length<12 || next.length>256)return {error:true};
+    if(!validNewPassword(next))return failure('passwordInvalid');
+    if(!name || changing.has(name))return {error:true};
     changing.add(name);
     try {
       const row=byTag.get(name);
@@ -164,6 +167,7 @@ export function accounts(verifyGoogle = googleIdentity, mail = smtp(), onAdminCh
         const row=validEmail(email)?byEmail.get(email):null;
         return codes.issue(email,row?.hash||row?.name===username ? row.name : null);
       }
+      if(!validNewPassword(msg.next))return failure('passwordInvalid');
       return updatePassword(codes.consume(email,msg.code),msg);
     }
     if(msg.type==='profile-password')return updatePassword(name,msg);
@@ -211,7 +215,7 @@ export function accounts(verifyGoogle = googleIdentity, mail = smtp(), onAdminCh
           const error=tagError(name);
           if(error)return error;
           if(!validEmail(email))return failure('emailInvalid');
-          if(typeof msg.password!=='string'||msg.password.length<12||msg.password.length>256)return failure('passwordInvalid');
+          if(!validNewPassword(msg.password))return failure('passwordInvalid');
           const salt = randomBytes(16).toString('hex');
           const hash = await derive(msg.password,salt,32);
           const result = db.prepare('INSERT OR IGNORE INTO accounts(name,email,salt,hash) VALUES(?,?,?,?)').run(name,email,salt,hash);

@@ -13,7 +13,7 @@ test('admin session, private drafts and covers, publish, conflict, logout and pe
   process.env.LUCID_CALL_DATA_DIR=dir;
   const {changePassword}=await import('./admin.mjs');
   const {attachCallRoom}=await import('./signaling.mjs');
-  const password=randomBytes(24).toString('hex');
+  const password=randomBytes(24).toString('hex')+'!';
   await changePassword(password);
   const server=createServer();
   server.on('request',attachCallRoom(server));

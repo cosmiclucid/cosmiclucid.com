@@ -13,7 +13,7 @@ test('invite-only groups, routing, departures and private call isolation', {time
   process.env.LUCID_CALL_DATA_DIR=dir;
   const {changePassword}=await import('./admin.mjs');
   const {attachCallRoom}=await import('./signaling.mjs');
-  const password=randomBytes(24).toString('hex');
+  const password=randomBytes(24).toString('hex')+'!';
   await changePassword(password);
   const server=createServer();
   attachCallRoom(server);

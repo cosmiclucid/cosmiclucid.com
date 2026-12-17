@@ -27,6 +27,9 @@ test('legacy database, tag/email login, restart and sign-out',async t=>{
   let db=accounts();
   t.after(()=>{db.close();rmSync(dir,{recursive:true})});
   const data={username:'@Studio',email:'studio@example.org',password:'only-a-test-value'};
+  for(const password of ['short!','LongButNoSymbol123','spaces only 123','a'.repeat(256)+'!']){
+    assert.equal((await db.request({...data,type:'register',password})).code,'passwordInvalid');
+  }
   const created=await db.request({...data,type:'register'});
   assert.equal(created.name,'studio');
   assert.equal(created.avatar,'');
@@ -38,7 +41,7 @@ test('legacy database, tag/email login, restart and sign-out',async t=>{
   assert.equal((await db.request({...data,type:'register',username:'another',email:'STUDIO@example.org'})).code,'emailTaken');
   db.close();
   db=accounts();
-  for(const username of ['@studio','STUDIO@example.org']){
+  for(const username of ['@studio','Studio','STUDIO@example.org']){
     const login=await db.request({...data,type:'signin',username});
     assert.equal(login.name,'studio');
     assert.equal(login.avatar,lossless);

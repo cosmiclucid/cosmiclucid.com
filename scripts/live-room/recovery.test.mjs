@@ -36,6 +36,7 @@ test('password change and email reset isolate users and revoke sessions',async t
   assert.equal(google.googleOnly,true);
   assert.ok((await req('profile-password',{password,next})).error);
   assert.ok((await req('profile-password',{token,password:'wrong',next})).error);
+  assert.equal((await req('profile-password',{token,password,next:'missingSymbol123'})).code,'passwordInvalid');
   assert.ok((await req('profile-password',{token,password,next})).ok);
   assert.ok((await req('profile',{token})).error);
   assert.ok((await req('signin',{username:email,password})).error);
@@ -48,6 +49,7 @@ test('password change and email reset isolate users and revoke sessions',async t
   assert.equal(sent.length,1);
   const reset={email,code:sent[0].code,next:'third-test-password'};
   assert.ok((await req('reset-password',{...reset,email:'bob@example.org'})).error);
+  assert.equal((await req('reset-password',{...reset,next:'missingSymbol123'})).code,'passwordInvalid');
   assert.ok((await req('reset-password',reset)).ok);
   assert.ok((await req('reset-password',reset)).error);
   assert.ok((await req('profile',{token:login.token})).error);

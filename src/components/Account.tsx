@@ -21,6 +21,8 @@ function tagHint(value:string){
   if(/[^a-zA-Z0-9_.-]/.test(value)||value.length>32)return 'tagInvalid';
   if(['louislucid','louis','admin','louiskuschnir'].includes(value.toLowerCase()))return 'tagReserved';
 }
+const validNewPassword=(value:FormDataEntryValue|null)=>typeof value==='string' &&
+  value.length<=256 && Array.from(value).length>=12 && /[\p{P}\p{S}]/u.test(value);
 const issueCodes=['tagInvalid','tagReserved','tagTaken','emailTaken','passwordInvalid','emailInvalid','googleError','linkFailed','badLogin','rateLimit'] as const;
 type Issue=typeof issueCodes[number];
 class AccountError extends Error {
@@ -173,6 +175,7 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
     if(busy)return;
     const data=new FormData(form);
     const password=data.get('password'),next=data.get('next');
+    if(mode!=='forgot'&&!validNewPassword(next))return setStatus('passwordInvalid');
     if(next && next!==data.get('confirm'))return setStatus('mismatch');
     if(next && next===password)return setStatus('different');
     setBusy(true);setStatus(undefined);
@@ -290,9 +293,10 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
               <p className="account-status" role="status">{t.sent}</p>
               <label>{t.code}<span><Mail size={17}/><input autoFocus required name="code" inputMode="numeric" pattern="[0-9]{10}" maxLength={10} autoComplete="one-time-code"/></span></label>
             </>:<label>{t.current}<span><LockKeyhole size={17}/><input autoFocus required name="password" type="password" autoComplete="current-password" maxLength={256}/></span></label>}
-            <label>{t.next}<span><LockKeyhole size={17}/><input required name="next" type={reveal?'text':'password'} autoComplete="new-password" placeholder={t.min} minLength={12} maxLength={256}/>
+            <label>{t.next}<span><LockKeyhole size={17}/><input required name="next" aria-describedby="new-password-help" type={reveal?'text':'password'} autoComplete="new-password" placeholder={t.min} minLength={12} maxLength={256}/>
               <button type="button" aria-label={reveal?t.hide:t.reveal} onClick={()=>setReveal(!reveal)}>{reveal?<EyeOff size={17}/>:<Eye size={17}/>}</button>
             </span></label>
+            <p className="account-help" id="new-password-help">{t.passwordInvalid}</p>
             <label>{t.confirm}<span><LockKeyhole size={17}/><input required name="confirm" type={reveal?'text':'password'} autoComplete="new-password" minLength={12} maxLength={256}/></span></label>
           </>}
           <button className="account-action account-primary" disabled={busy}>{busy?t.loading:mode==='forgot'?t.sendCode:title}<ArrowRight size={17}/></button>
@@ -369,6 +373,7 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
               return;
             }
             if(credential){submit('google',{credential,username});return}
+            if(register&&!validNewPassword(password))return setStatus('passwordInvalid');
             if(register&&password!==fields.get('confirm')){setStatus('mismatch');return}
             submit(register?'register':'signin',{username,password,email:fields.get('email')});
           }}>
@@ -390,19 +395,20 @@ export function Account({fx,intensity,apply,open,onOpenChange}:Props){
               <p id="account-tag-help" className="account-help" data-invalid={!!tagIssue} aria-live="polite">
                 {tagIssue?t[tagIssue]:t.tagInvalid}
               </p>
-            </div>:<label>{t.email}
-              <span><Mail size={17}/><input type="email" name="username" required autoCapitalize="none" spellCheck={false} autoComplete="username"
-                placeholder="alex@example.com" maxLength={254}/></span>
+            </div>:<label>{t.identity}
+              <span><AtSign size={17}/><input type="text" name="username" required autoCapitalize="none" spellCheck={false} autoComplete="username"
+                placeholder={t.identity} maxLength={254}/></span>
             </label>}
             {(!credential||link)&&<>
               {register&&<input type="hidden" name="email" value={registrationEmail}/>}
               <label>{link?t.current:t.password}
                 <span><LockKeyhole size={17}/>
-                  <input required name="password" autoFocus={!!link} type={reveal?'text':'password'} minLength={register?12:1} maxLength={256}
+                  <input required name="password" aria-describedby={register?"new-password-help":undefined} autoFocus={!!link} type={reveal?'text':'password'} minLength={register?12:1} maxLength={256}
                     placeholder={register?t.min:'••••••••••••'} autoComplete={register?'new-password':'current-password'}/>
                   <button type="button" aria-label={reveal?t.hide:t.reveal} onClick={()=>setReveal(!reveal)}>{reveal?<EyeOff size={17}/>:<Eye size={17}/>}</button>
                 </span>
               </label>
+              {register&&<p className="account-help" id="new-password-help">{t.passwordInvalid}</p>}
               {register&&<label>{t.confirm}<span><LockKeyhole size={17}/><input required name="confirm" type={reveal?'text':'password'} minLength={12} maxLength={256} placeholder="••••••••••••" autoComplete="new-password"/></span></label>}
             </>}
             {(!creating||status==='emailTaken')&&<div className="account-switch account-forgot">
