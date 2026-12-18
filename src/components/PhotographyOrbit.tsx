@@ -51,41 +51,12 @@ export function PhotographyOrbit({ intensity, arrival, atlas = photographyAtlas,
   const selectedRegion = work && photoRegions.find(region => region.id === work.region);
   const still = !!reduced || intensity <= 0;
 
-  const videoFrame = useRef<HTMLIFrameElement>(null);
-  const videoId = work?.videoId;
-  // Spotify opens outside the site. Its playback state isn't available here,
-  // and an embedded player can send transient pause events while loading.
-  // Hold the audio planet's music until the visitor closes the player/card.
-  const holdMusic = world === 'audio' && !!(openMarker || videoId);
+  // Keep the same hold through pauses, buffering and switching films.
+  // Closing the player or Spotify card releases it, as does leaving the planet.
+  const holdMusic = !!work?.videoId || (world === 'audio' && !!openMarker);
   useLayoutEffect(() => {
     if (holdMusic) return focusAudioPreview();
   }, [holdMusic]);
-  useEffect(() => {
-    const frame = videoFrame.current;
-    if (holdMusic || !videoId || !frame) return;
-    const origin = 'https://www.youtube-nocookie.com';
-    let release: (() => void) | undefined = focusAudioPreview();
-    function listen() {
-      frame?.contentWindow?.postMessage(JSON.stringify({event:'listening', id:'lucid-player', channel:'widget'}), origin);
-    }
-    function onMessage(event: MessageEvent) {
-      if (event.origin !== origin || event.source !== frame?.contentWindow) return;
-      let message;
-      try { message = JSON.parse(event.data); } catch { return; }
-      if (!message) return;
-      if (message.event === 'onReady' || message.event === 'initialDelivery') {
-        clearInterval(handshake);
-        frame?.contentWindow?.postMessage(JSON.stringify({event:'command',func:'addEventListener',args:['onStateChange']}), origin);
-      }
-      const state = message.event === 'onStateChange' ? message.info : message.info?.playerState;
-      if (state === 1 || state === 3) release ??= focusAudioPreview();
-      if (state === 0 || state === 2 || message.event === 'onError') { release?.(); release = undefined; }
-    }
-    const handshake = window.setInterval(listen, 500);
-    window.addEventListener('message', onMessage);
-    listen();
-    return () => { clearInterval(handshake); window.removeEventListener('message', onMessage); release?.(); };
-  }, [holdMusic, videoId]);
 
   useEffect(() => {
     const connection = (navigator as Navigator & {connection?: {saveData?: boolean; effectiveType?: string}}).connection;
@@ -226,7 +197,7 @@ export function PhotographyOrbit({ intensity, arrival, atlas = photographyAtlas,
           <h2>Secret Sound</h2>
           <p>8 Lucid Frequencies + 4 bonus frequencies<br/>WAV / MP3</p>
           <a className="lucid-action" href={work.offerUrl} target="_blank" rel="noopener noreferrer">Unlock Secret Sound <ArrowUpRight size={17}/></a>
-        </div> : work.videoId ? <iframe ref={videoFrame} key={work.videoId} style={{width:'min(92vw, 1100px, 128dvh)', aspectRatio:'16 / 9', border:0}} src={`https://www.youtube-nocookie.com/embed/${work.videoId}?enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}&autoplay=1${work.startSeconds ? `&start=${work.startSeconds}` : ''}`} title={photoOrbitTitle(work, language)} referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen /> : <img src={work.src} alt={photoOrbitTitle(work, language)} width={work.width} height={work.height} />}
+        </div> : work.videoId ? <iframe key={work.videoId} style={{width:'min(92vw, 1100px, 128dvh)', aspectRatio:'16 / 9', border:0}} src={`https://www.youtube-nocookie.com/embed/${work.videoId}?autoplay=1${work.startSeconds ? `&start=${work.startSeconds}` : ''}`} title={photoOrbitTitle(work, language)} referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen /> : <img src={work.src} alt={photoOrbitTitle(work, language)} width={work.width} height={work.height} />}
         {work && !work.offerUrl && <figcaption>
           <span>{selectedRegion && <small className="photo-orbit__viewer-region">{selectedRegion.title[language]}</small>}{photoOrbitTitle(work, language)} {work.videoId && <a className="lucid-action" href={`https://www.youtube.com/watch?v=${work.videoId}`} target="_blank" rel="noreferrer">YouTube ↗</a>}</span>
           <div>
