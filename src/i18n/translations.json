@@ -1,5 +1,7 @@
 {
   "de": {
+    "Listen to all my tracks on Spotify": "Hör dir alle meine Tracks auf Spotify an",
+    "Open artist profile": "Künstlerprofil öffnen",
     "Creator": "Kreativer",
     "Orbit": "Umlaufbahn",
     "Apps": "Apps",
@@ -729,6 +731,8 @@
     "Offline": "Offline"
   },
   "es": {
+    "Listen to all my tracks on Spotify": "Escucha todas mis canciones en Spotify",
+    "Open artist profile": "Abrir perfil de artista",
     "Creator": "Autor",
     "Orbit": "Órbita",
     "Apps": "Apps",
@@ -1458,6 +1462,8 @@
     "Offline": "Sin conexión"
   },
   "ru": {
+    "Listen to all my tracks on Spotify": "Слушай все мои треки в Spotify",
+    "Open artist profile": "Открыть профиль исполнителя",
     "Creator": "Автор",
     "Orbit": "Орбита",
     "Apps": "Приложения",

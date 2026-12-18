@@ -5,7 +5,7 @@ import { focusAudioPreview } from './experienceSound';
 import { AudioOrbitPreview, SecretWave } from './AudioOrbitPreview';
 import type { PhotoRegion } from './photoOrbitWorks';
 import { NearbyPlanets } from './PlanetNavigation';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Minus, Play, Plus, RotateCcw, X } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import { useLanguage, translate } from '../i18n/LanguageProvider';
@@ -21,7 +21,14 @@ const copy = {
   es: { drag: 'Gira con dos dedos · Sepáralos para acercar · Haz clic en una foto', touch: 'Desliza para girar · Separa dos dedos para acercar · Toca para abrir', keys: 'Gira con las flechas y ajusta el zoom con más o menos. Usa Tab para elegir una colección y una foto. Intro abre la foto y Escape recoge la colección.', zoomIn: 'Acercar', zoomOut: 'Alejar', reset: 'Restablecer vista', close: 'Cerrar', back: 'Foto anterior', next: 'Foto siguiente' },
   ru: { drag: 'Вращайте двумя пальцами · Разведите их для увеличения · Нажмите на фото', touch: 'Смахните для вращения · Разведите пальцы для увеличения · Коснитесь для открытия', keys: 'Вращайте стрелками, меняйте масштаб плюсом и минусом. Выберите коллекцию и снимок клавишей Tab. Enter открывает снимок, Escape сворачивает коллекцию.', zoomIn: 'Приблизить', zoomOut: 'Отдалить', reset: 'Сбросить вид', close: 'Закрыть', back: 'Предыдущее фото', next: 'Следующее фото' },
 };
-export function PhotographyOrbit({ intensity, arrival, atlas = photographyAtlas, world = 'photography' }: { intensity: number; arrival?: PhotoOrbitArrival; atlas?: typeof photographyAtlas; world?: 'photography' | 'film' | 'audio' }) {
+type OrbitMarker = {
+  longitude: number; latitude: number; label: string; icon: ReactNode; content: ReactNode;
+};
+
+export function PhotographyOrbit({ intensity, arrival, atlas = photographyAtlas, world = 'photography', marker }: {
+  intensity: number; arrival?: PhotoOrbitArrival; atlas?: typeof photographyAtlas;
+  world?: 'photography' | 'film' | 'audio'; marker?: OrbitMarker;
+}) {
   const { language } = useLanguage();
   const { works: photoOrbitWorks, regions: photoRegions } = atlas;
   const text = copy[language];
@@ -37,17 +44,25 @@ export function PhotographyOrbit({ intensity, arrival, atlas = photographyAtlas,
   const presentedArrival = useRef<PhotoOrbitArrival | undefined>(undefined);
   const viewer = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
-  const [selected, setSelected] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | 'marker' | null>(null);
   const [activeRegion, setActiveRegion] = useState<PhotoRegion>();
-  const work = selected === null ? null : photoOrbitWorks[selected];
+  const work = typeof selected === 'number' ? photoOrbitWorks[selected] : null;
+  const openMarker = selected === 'marker' ? marker : undefined;
   const selectedRegion = work && photoRegions.find(region => region.id === work.region);
   const still = !!reduced || intensity <= 0;
 
   const videoFrame = useRef<HTMLIFrameElement>(null);
   const videoId = work?.videoId;
+  // Spotify opens outside the site. Its playback state isn't available here,
+  // and an embedded player can send transient pause events while loading.
+  // Hold the audio planet's music until the visitor closes the player/card.
+  const holdMusic = world === 'audio' && !!(openMarker || videoId);
+  useLayoutEffect(() => {
+    if (holdMusic) return focusAudioPreview();
+  }, [holdMusic]);
   useEffect(() => {
     const frame = videoFrame.current;
-    if (!videoId || !frame) return;
+    if (holdMusic || !videoId || !frame) return;
     const origin = 'https://www.youtube-nocookie.com';
     let release: (() => void) | undefined = focusAudioPreview();
     function listen() {
@@ -70,7 +85,7 @@ export function PhotographyOrbit({ intensity, arrival, atlas = photographyAtlas,
     window.addEventListener('message', onMessage);
     listen();
     return () => { clearInterval(handshake); window.removeEventListener('message', onMessage); release?.(); };
-  }, [videoId]);
+  }, [holdMusic, videoId]);
 
   useEffect(() => {
     const connection = (navigator as Navigator & {connection?: {saveData?: boolean; effectiveType?: string}}).connection;
@@ -110,7 +125,7 @@ export function PhotographyOrbit({ intensity, arrival, atlas = photographyAtlas,
     if (selected !== null && viewer.current && !viewer.current.open) viewer.current.showModal();
   }, [selected]);
   function nextPhoto(delta: number) {
-    if (!work || selected === null) return;
+    if (!work || typeof selected !== 'number') return;
     const indices = photoOrbitWorks.flatMap((item, index) => item.region === work.region ? [index] : []);
     setSelected(indices[(indices.indexOf(selected) + delta + indices.length) % indices.length]);
   }
@@ -139,6 +154,15 @@ export function PhotographyOrbit({ intensity, arrival, atlas = photographyAtlas,
         </div>
       </div>
       <NearbyPlanets id={world} intensity={still ? 0 : intensity} />
+      {marker && <button type="button" className="photo-orbit__marker" hidden
+        data-longitude={marker.longitude} data-latitude={marker.latitude}
+        aria-label={marker.label} aria-haspopup="dialog" aria-expanded={!!openMarker}
+        onClick={e => {
+          trigger.current = e.currentTarget;
+          setSelected('marker');
+        }}>
+        {marker.icon}
+      </button>}
       {film && <div className="film-card-lights" aria-hidden="true">{photoOrbitWorks.map((item, index) =>
         <i key={index} data-card-light={index} style={{color: photoRegions.find(r => r.id === item.region)?.light}} />)}</div>}
       <canvas className="photo-orbit__surface" aria-hidden="true" />
@@ -181,7 +205,8 @@ export function PhotographyOrbit({ intensity, arrival, atlas = photographyAtlas,
         <button type="button" className="photo-orbit__reset" onClick={() => orbit.current?.reset()} aria-label={text.reset} title={text.reset}><RotateCcw size={15} /></button>
     </>, slot)}
     <p className="sr-only" id="photo-orbit-keys">{mediaText(text.keys)}</p>
-    <dialog ref={viewer} className="photo-orbit__viewer" data-offer={work?.offerUrl ? "" : undefined} aria-label={work ? photoOrbitTitle(work, language) : title}
+    <dialog ref={viewer} className="photo-orbit__viewer" data-offer={work?.offerUrl || openMarker ? "" : undefined}
+      aria-label={work ? photoOrbitTitle(work, language) : openMarker?.label ?? title}
       onClose={() => {
         setSelected(null);
         (trigger.current && !trigger.current.hidden ? trigger.current : stage.current)?.focus({ preventScroll: true });
@@ -192,17 +217,17 @@ export function PhotographyOrbit({ intensity, arrival, atlas = photographyAtlas,
           e.preventDefault(); nextPhoto(e.key === 'ArrowLeft' ? -1 : 1);
         }
       }}>
-      {work && <figure>
+      {(work || openMarker) && <figure>
         <div className="photo-orbit__viewer-bar">
           <button type="button" autoFocus aria-label={text.close} onClick={() => viewer.current?.close()}><X size={20} /></button>
         </div>
-        {work.offerUrl ? <div className="audio-secret-offer">
+        {!work ? openMarker?.content : work.offerUrl ? <div className="audio-secret-offer">
           <SecretWave/>
           <h2>Secret Sound</h2>
           <p>8 Lucid Frequencies + 4 bonus frequencies<br/>WAV / MP3</p>
           <a className="lucid-action" href={work.offerUrl} target="_blank" rel="noopener noreferrer">Unlock Secret Sound <ArrowUpRight size={17}/></a>
         </div> : work.videoId ? <iframe ref={videoFrame} key={work.videoId} style={{width:'min(92vw, 1100px, 128dvh)', aspectRatio:'16 / 9', border:0}} src={`https://www.youtube-nocookie.com/embed/${work.videoId}?enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}&autoplay=1${work.startSeconds ? `&start=${work.startSeconds}` : ''}`} title={photoOrbitTitle(work, language)} referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen /> : <img src={work.src} alt={photoOrbitTitle(work, language)} width={work.width} height={work.height} />}
-        {!work.offerUrl && <figcaption>
+        {work && !work.offerUrl && <figcaption>
           <span>{selectedRegion && <small className="photo-orbit__viewer-region">{selectedRegion.title[language]}</small>}{photoOrbitTitle(work, language)} {work.videoId && <a className="lucid-action" href={`https://www.youtube.com/watch?v=${work.videoId}`} target="_blank" rel="noreferrer">YouTube ↗</a>}</span>
           <div>
             <button type="button" aria-label={mediaText(text.back)} onClick={() => nextPhoto(-1)}><ArrowLeft size={18}/></button>

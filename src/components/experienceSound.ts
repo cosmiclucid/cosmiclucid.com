@@ -410,21 +410,26 @@ function createMixer() {
       }
     }).catch(() => { if (priming === audio) priming = undefined; });
   }
-  function quietForFilm() {
+  // Stop every theme, including both sides of a crossfade, without suspending
+  // the Web Audio context used by the preview. Keep each deck's playhead.
+  function pauseMusic() {
     ++generation;
     requested = undefined;
     window.clearTimeout(cleanup);
     const at = ctx.currentTime;
-    introGate.gain.cancelScheduledValues(at);
-    introGate.gain.setValueAtTime(0, at);
     for (const deck of decks.values()) {
       deck.audio.pause();
       deck.gain.gain.cancelScheduledValues(at);
       deck.gain.gain.setValueAtTime(0, at);
     }
-    priming = undefined;
     musicPlaying = false;
     window.dispatchEvent(new Event('lucid-music-state'));
+  }
+  function quietForFilm() {
+    introGate.gain.cancelScheduledValues(ctx.currentTime);
+    introGate.gain.setValueAtTime(0, ctx.currentTime);
+    priming = undefined;
+    pauseMusic();
   }
   function openAfterFilm() {
     for (const deck of decks.values()) deck.audio.muted = false;
@@ -435,6 +440,12 @@ function createMixer() {
     if (document.hidden || !preferences.enabled) return;
     if (introFilmPlaying) { primeUniverse(); return; }
     mix();
+    // Gestures, tab changes and volume changes all call play(), even when
+    // a player owns the sound. Only unlock the context in that case.
+    if (audioSpotlight) {
+      if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+      return;
+    }
     if (requested === desiredTheme && ctx.state === 'running' && !decks.get(desiredTheme)?.audio.paused) return;
     const theme = desiredTheme;
     requested = theme;
@@ -470,16 +481,7 @@ function createMixer() {
   function pause() {
     syncNeon();
     setCursorSound(0);
-    musicPlaying = false;
-    window.dispatchEvent(new Event('lucid-music-state'));
-    ++generation;
-    requested = undefined;
-    window.clearTimeout(cleanup);
-    for (const deck of decks.values()) {
-      deck.audio.pause();
-      deck.gain.gain.cancelScheduledValues(ctx.currentTime);
-      deck.gain.gain.setValueAtTime(0, ctx.currentTime);
-    }
+    pauseMusic();
     if (ctx.state !== 'closed') void ctx.suspend().catch(() => {});
   }
   function splash() {
@@ -517,13 +519,18 @@ function createMixer() {
       controller.abort();
       if (!source) { gain.disconnect(); meter?.disconnect(); return; }
       const at = ctx.currentTime;
-      gain.gain.cancelAndHoldAtTime(at);
+      if (gain.gain.cancelAndHoldAtTime) gain.gain.cancelAndHoldAtTime(at);
+      else {
+        const level = gain.gain.value;
+        gain.gain.cancelScheduledValues(at);
+        gain.gain.setValueAtTime(level, at);
+      }
       gain.gain.linearRampToValueAtTime(0, at + .18);
       source.stop(at + .2);
       window.setTimeout(() => { source?.disconnect(); gain.disconnect(); meter?.disconnect(); }, 230);
     };
   }
-  return { outfitWave, syncNeon, quietForFilm, openAfterFilm, play, pause, mix, splash, preview, switchTheme, warmOrbitSounds, orbitCue, clickCue, accent, setCursorSound };
+  return { outfitWave, syncNeon, quietForFilm, openAfterFilm, play, pause, pauseMusic, mix, splash, preview, switchTheme, warmOrbitSounds, orbitCue, clickCue, accent, setCursorSound };
 }
 
 let mixer: ReturnType<typeof createMixer> | undefined;
@@ -764,16 +771,18 @@ export function playStoneSplash() { mixer?.splash(); }
 
 export function focusAudioPreview(file?: string, finished?: (failed?:boolean) => void, onMeter?: (meter:AnalyserNode, endsAt:number)=>void) {
   audioSpotlight++;
+  if (audioSpotlight === 1) mixer?.pauseMusic();
   wake();
-  mixer?.mix();
   const stop = file && mixer?.preview(file, finished, onMeter);
   let released = false;
   return () => {
     if (released) return;
     released = true;
-    if (stop) stop();
-    audioSpotlight--;
-    mixer?.mix();
+    try { if (stop) stop(); }
+    finally {
+      audioSpotlight--;
+      if (!audioSpotlight) wake();
+    }
   };
 }
 

@@ -1,4 +1,5 @@
 import { useLocation } from 'react-router-dom';
+import { ArrowUpRight } from 'lucide-react';
 import { usePhotoOrbitArrival } from '../components/photoOrbitArrival';
 import { PhotographyOrbit } from '../components/PhotographyOrbit';
 import { makeOrbit, region } from '../components/photoOrbitRegions';
@@ -60,8 +61,28 @@ const audioAtlas = makeOrbit(audioRegions, [...tracks, {
 
 export const openingArtwork = [...new Set(audioAtlas.works.map(work => work.thumb))];
 
+function SpotifyBadge() {
+  return <span className="audio-spotify-badge" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
+      <path fillRule="evenodd" d="M12 0a12 12 0 1 0 0 24 12 12 0 1 0 0-24ZM4.65 7.07c4.27-1.3 10.77-1.07 15.03 1.46a1.13 1.13 0 0 1-1.15 1.94C14.87 8.29 9.02 8 5.31 9.23a1.13 1.13 0 0 1-.66-2.16Zm.55 4.18c3.9-1.18 8.96-.82 12.57 1.4a.94.94 0 0 1-.98 1.6c-3.1-1.9-7.63-2.25-11.04-1.2a.94.94 0 1 1-.55-1.8Zm.72 3.99c3.87-.9 7.4-.55 10.37 1.26a.75.75 0 0 1-.78 1.28c-2.56-1.57-5.7-1.93-9.25-1.08a.75.75 0 0 1-.34-1.46Z" />
+    </svg>
+  </span>;
+}
+
+const spotify = {
+  longitude: -7, latitude: 43, label: 'Spotify',
+  icon: <SpotifyBadge />,
+  content: <div className="audio-spotify">
+    <SpotifyBadge />
+    <h2>Listen to all my tracks on Spotify</h2>
+    <a className="lucid-action" href="https://open.spotify.com/artist/7yXTGAY4f9K4IB2p0qSJNH" target="_blank" rel="noopener noreferrer">
+      Open artist profile <ArrowUpRight size={18} aria-hidden="true" />
+    </a>
+  </div>,
+};
+
 export default function Audio({ intensity = 1 }: { intensity?: number }) {
   const { state } = useLocation();
   const arrival = usePhotoOrbitArrival(state?.photoArrivalToken);
-  return <PhotographyOrbit arrival={arrival} world="audio" atlas={audioAtlas} intensity={intensity} />;
+  return <PhotographyOrbit arrival={arrival} world="audio" atlas={audioAtlas} intensity={intensity} marker={spotify} />;
 }

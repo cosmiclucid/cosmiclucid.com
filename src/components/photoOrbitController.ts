@@ -1,6 +1,6 @@
 import { projectTrack, studioTracks, studioView } from './studioOrbits';
 import { playOrbitCue } from './experienceSound';
-import { attachPhotoGlobe, createSectorLights, PHOTO_GLOBE_RADIUS } from './photoOrbitGeometry';
+import { attachPhotoGlobe, createSectorLights, PHOTO_GLOBE_RADIUS, projectPhoto } from './photoOrbitGeometry';
 import type { PhotoRegion } from './photoOrbitWorks';
 import { photographyAtlas } from './photoOrbitRegions';
 import { createPhotoClusters } from './photoOrbitClusters';
@@ -23,6 +23,7 @@ export function createPhotoOrbit(
   const photoRegions = atlas.regions;
   const globe = attachPhotoGlobe(canvas, world);
   const setLightView = createSectorLights(planet, photoRegions);
+  const marker = stage.querySelector<HTMLButtonElement>('.photo-orbit__marker');
   const clusters = createPhotoClusters(stage, lessMotion, schedule, atlas);
   let pinned: PhotoRegion | undefined;
   let downRegion: PhotoRegion | undefined;
@@ -128,6 +129,21 @@ export function createPhotoOrbit(
     planet.style.transform = `translate3d(${centerX - diameter / 2}px,${centerY - diameter / 2}px,0)`;
     globe?.setView(current.yaw, current.pitch);
     setLightView(current.yaw, current.pitch);
+    if (marker) {
+      // Pin the action to the same globe as the artwork, without activating a preview region.
+      const { x, y, z } = projectPhoto(Number(marker.dataset.longitude) * Math.PI / 180,
+        Number(marker.dataset.latitude) * Math.PI / 180, current.yaw, current.pitch);
+      const left = centerX + x * diameter * .52;
+      const top = centerY + y * diameter * .52;
+      const size = clamp(diameter * .18, 48, 96);
+      marker.hidden = z <= .1 || progress < .35 || left < 0 || left > width || top < mapTop || top > height;
+      if (!marker.hidden) {
+        const angle = Math.atan2(y, x);
+        marker.style.width = size + 'px';
+        marker.style.opacity = String(clamp((z - .1) / .3, 0, 1) * easeOut((progress - .35) / .65));
+        marker.style.transform = `translate3d(${left}px,${top}px,0) translate(-50%,-50%) rotate(${angle}rad) scaleX(${.38 + z * .62}) rotate(${-angle}rad)`;
+      }
+    }
     clusters.paint({ x: centerX, y: centerY, radius, zoom: current.zoom, yaw: current.yaw, pitch: current.pitch,
       width, height, top: mapTop, bottom: mapBottom, approach: progress, gather });
     const percentage = Math.round(current.zoom * 100) + '%';
@@ -190,6 +206,7 @@ export function createPhotoOrbit(
     if (e.pointerType !== 'mouse' || e.buttons || pointers.size || dragging || coasting) return;
     if (hoverPoint?.x === e.clientX && hoverPoint.y === e.clientY) return;
     hoverPoint = { x: e.clientX, y: e.clientY };
+    if (e.target === marker) { closeGroup(); return; }
     const id = groupOf(e.target);
     if (!id || id === clusters.active) {
       cancelHoverIntent();
@@ -210,6 +227,7 @@ export function createPhotoOrbit(
   }
   function focusIn(e: FocusEvent) {
     if (!(e.target instanceof HTMLElement) || !e.target.matches(':focus-visible')) return;
+    if (e.target === marker) { closeGroup(); return; }
     clearHover();
     const id = groupOf(e.target);
     if (id) { if (pinned !== id) pinned = undefined; showGroup(id); }
