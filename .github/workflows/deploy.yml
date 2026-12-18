@@ -96,8 +96,8 @@ jobs:
             cp -al '$WEB_ROOT/.' '$DEPLOY_ROOT/$release-backup/' ||
               rsync -rltp --ignore-existing '$WEB_ROOT/' '$DEPLOY_ROOT/$release-backup/'"
           # Put assets in place before publishing any HTML that references them.
-          rsync -ac --chmod=D755,F644 --exclude='*.html' --exclude=.DS_Store build/ "$target:$WEB_ROOT/"
-          rsync -ac --chmod=D755,F644 --exclude=/index.html --include='*/' --include='*.html' --exclude='*' build/ "$target:$WEB_ROOT/"
+          rsync -rc --chmod=D755,F644 --exclude='*.html' --exclude=.DS_Store build/ "$target:$WEB_ROOT/"
+          rsync -rc --chmod=D755,F644 --exclude=/index.html --include='*/' --include='*.html' --exclude='*' build/ "$target:$WEB_ROOT/"
           scp build/index.html "$target:$WEB_ROOT/.index-$release.html"
           ssh "$target" "chmod 644 '$WEB_ROOT/.index-$release.html' && mv '$WEB_ROOT/.index-$release.html' '$WEB_ROOT/index.html'"
 
