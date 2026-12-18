@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { useModelZoom } from './LucidHud';
 import { flushSync } from 'react-dom';
 import { FitnessGlobe, OverviewGlobe, useFitnessGalaxy } from './OverviewGlobe';
+import { PlanetTitle } from './PlanetTitle';
 import { landingDiameter } from './planetRenderer';
 import { usePlanetJourney } from './PlanetLanding';
 import { preparePhotoOrbitArrival } from './photoOrbitArrival';
@@ -145,7 +146,7 @@ export function Lucidverse({ intensity }: { intensity: number }) {
       });
       stopTrails?.();
       stopTrails=drawCreationTrails(field,globes,durations);
-      for(const label of field.querySelectorAll('.lv-world-label,.lv-orbit-track')){
+      for(const label of field.querySelectorAll('.lv-world-label,.lv-equator,.lv-orbit-track')){
         animations.push(label.animate([{opacity:0,offset:0},{opacity:0,offset:.36},{opacity:1}],{duration:1450}));
       }
     }
@@ -154,14 +155,20 @@ export function Lucidverse({ intensity }: { intensity: number }) {
   },[still,intensity]);
 
   useEffect(() => {
-    if (still || covered) return;
+    if (covered) return;
     // The sun shares its fixed centre with the orbit tracks. Its hover scale
     // must never feed back into the pilot's collision springs.
+    const sun=scene.current!.querySelector<HTMLElement>('[data-world="production"] .lv-globe-body')!;
+    const sunTitle=scene.current!.querySelector<HTMLElement>('[data-world="production"] .lv-equator')!;
     const bodies = Array.from(scene.current!.querySelectorAll<HTMLAnchorElement>('.lv-destination:not([data-world=production])'), link => ({
-      link, globe:link.querySelector<HTMLElement>('.lv-globe-body')!, x:0, y:0, vx:0, vy:0, side:0,
+      link, world:link.dataset.world, bx:0, by:0, radius:0, globe:link.querySelector<HTMLElement>('.lv-globe-body')!, x:0, y:0, vx:0, vy:0, side:0,
+      title:link.querySelector<HTMLElement>('.lv-equator')!, titleRadius:0,
       orbitStyle:link.matches('[data-world=audio],[data-world=film],[data-world=photography]') ? getComputedStyle(link) : null,
       scale:1, applied:'',
     }));
+    const gold=bodies.find(b=>b.world==='marketing')!;
+    const galaxy=bodies.find(b=>b.world==='fitness')!;
+    const web=bodies.find(b=>b.world==='websites')!;
     let frameId=0, previous=performance.now();
     function drift(now:number) {
       if (travelling.current) return;
@@ -179,24 +186,35 @@ export function Lucidverse({ intensity }: { intensity: number }) {
       const crossing=isNear!==node.hasAttribute('data-pilot-near');
       let clear=true;
       const viewportWidth=window.innerWidth;
+      const star=sun.getBoundingClientRect();
+      const sunTitleRadius=sunTitle.offsetWidth/2;
+      const sx=star.left+star.width/2, sy=star.top+star.height/2;
+      const galaxyBounds=galaxy.link.getBoundingClientRect();
+      const galaxyRight=viewportWidth-10-galaxyBounds.right+galaxy.x;
+      // Stay above the stage's bottom fade, including the full FITNESS title.
+      const galaxyBottom=innerHeight-Math.max(14,innerHeight*.035)-galaxyBounds.bottom+galaxy.y;
       const targets=bodies.map(b=>{
         const r=b.globe.getBoundingClientRect();
         if(b.orbitStyle)b.scale=Number(b.orbitStyle.scale)||1;
+        b.titleRadius=b.title.offsetWidth*b.scale/2;
         const actualX=r.left+r.width/2-cx, actualY=r.top+r.height/2-cy;
         const dx=actualX-b.x, dy=actualY-b.y;
+        b.bx=cx+dx; b.by=cy+dy;
+        b.radius=r.width * (b.world==='fitness' ? .28 : b.world==='about' ? .76 : .5);
+        if(still)return {x:0,y:0};
         // Below the waist only the legs and the bright galaxy core need clearance.
         const lowerGalaxy = b.link.dataset.world === 'fitness' && dy > body.height * .22;
         const clearance = lowerGalaxy
           ? body.width * .18 + r.width * .36 + 12
           : body.width * .38 + r.width / 2 + 12;
         const halfHeight=body.height*.48+r.height/2+10;
-        if(Math.abs(actualX)<clearance && Math.abs(actualY)<halfHeight)clear=false;
+        if(b!==galaxy && Math.abs(actualX)<clearance && Math.abs(actualY)<halfHeight)clear=false;
         const proximity=Math.max(Math.abs(dx)/(clearance*1.65),Math.abs(dy)/(halfHeight*1.4));
         if(proximity>=1){b.side=0;return {x:0,y:0};}
         // Keep the chosen passing side until Louis clears the orbit.
         const weight=smooth((1-proximity)*4);
         // Keep small orbiters outside the visible silhouette, allowing for transparent pilot padding.
-        if (b.orbitStyle && viewportWidth <= 1024 && dx < 0) {
+        if (b.orbitStyle && viewportWidth <= 1024 && (dx < 0 || cx > sx + star.width * .7)) {
           const edge = body.width * .23 + r.width / 2 + 5;
           const leftLimit = 12 - (r.left - b.x);
           return { x: Math.max(leftLimit, Math.min(0, -edge - dx) * weight), y: 0 };
@@ -204,11 +222,10 @@ export function Lucidverse({ intensity }: { intensity: number }) {
         if(b.link.dataset.world==='about' && Math.abs(dx)<clearance*.6 && dy>0){
           return {x:0,y:Math.max(0,halfHeight-dy)*weight};
         }
-        // The wide galaxy can pass below the pilot without leaving the viewport.
-        if (b.link.dataset.world === 'fitness' && dy > 0) {
-          const room = Math.max(0, viewportWidth - 14 - (r.right - b.x));
-          const x = Math.min(room, Math.max(0, clearance - dx)) * weight;
-          return { x, y: dx + x < clearance ? Math.max(0, halfHeight - dy) * weight : 0 };
+        // Let the pilot pass in front instead of pushing the caption off screen.
+        if (b===galaxy) {
+          const x=Math.min(Math.max(0,galaxyRight),Math.max(0,clearance-dx))*weight;
+          return {x,y:0};
         }
         if(!b.side)b.side=dx<0?-1:1;
         const push = b.side*Math.max(0,clearance+14-b.side*dx)*weight;
@@ -226,16 +243,70 @@ export function Lucidverse({ intensity }: { intensity: number }) {
         b.vx+=((targets[i].x-b.x)*85-b.vx*18)*dt;
         b.vy+=((targets[i].y-b.y)*85-b.vy*18)*dt;
         b.x+=b.vx*dt; b.y+=b.vy*dt;
+      });
+      // Project the springs onto non-overlapping discs before writing transforms.
+      // Keep the sun stationary and let small orbiters yield to the larger worlds.
+      for(let pass=0;pass<6;pass++){
+        let moved=false;
+        for(let i=0;i<bodies.length;i++){
+          const a=bodies[i];
+          for(let j=-1;j<i;j++){
+            const b=bodies[j];
+            const dx=a.bx+a.x-(b ? b.bx+b.x : sx);
+            const dy=a.by+a.y-(b ? b.by+b.y : sy);
+            // Same-height titles extend beyond the small orbiters on a phone.
+            const discGap=a.radius+(b ? b.radius : star.width/2)+7;
+            const titleGap=a.titleRadius+(b ? b.titleRadius : sunTitleRadius)+4;
+            const gap=a.orbitStyle ? discGap+Math.max(0,titleGap-discGap)*smooth((32-Math.abs(dy))/18) : discGap;
+            const d2=dx*dx+dy*dy;
+            if(d2>=gap*gap)continue;
+            const d=Math.sqrt(d2);
+            const px=d ? dx*(gap-d)/d : gap, py=d ? dy*(gap-d)/d : 0;
+            const share=b ? b.radius/(a.radius+b.radius) : 1;
+            a.x+=px*share; a.y+=py*share;
+            if(b){b.x-=px*(1-share);b.y-=py*(1-share)}
+            moved=true;
+          }
+          const edge=Math.max(a.radius+4,a.titleRadius+6);
+          a.x=Math.max(edge-a.bx,Math.min(viewportWidth-edge-a.bx,a.x));
+          a.y=Math.max(a.radius+4-a.by,Math.min(innerHeight-a.radius-4-a.by,a.y));
+        }
+        // Reserve the web satellites' upper arc below the gold planet's moons.
+        const overlap=gold.by+gold.y+gold.radius*1.52+8-(web.by+web.y-web.radius*1.48);
+        if(overlap>0){
+          gold.y-=overlap*.66; web.y+=overlap*.34;
+          moved=true;
+        }
+        // Keep the galaxy's luminous wing clear of the web satellite orbit.
+        galaxy.x=Math.min(galaxyRight,galaxy.x);
+        galaxy.y=Math.min(galaxyBottom,galaxy.y);
+        const separation=Math.hypot(web.bx+web.x-galaxy.bx-galaxy.x,
+          galaxy.by+galaxy.y-web.by-web.y);
+        const reserve=web.radius*1.86+galaxy.radius*1.36+8-separation;
+        if(reserve>0){
+          const down=Math.min(galaxyBottom-galaxy.y,reserve*.5);
+          galaxy.y+=down;
+          web.y-=reserve-down;
+          moved=true;
+        }
+        if(!moved)break;
+      }
+      bodies.forEach(b=>{
         // The CSS orbit owns the independent translate/scale properties.
         // Apply collision offsets in screen pixels without changing layout.
         const offset=Math.abs(b.x)<.01 && Math.abs(b.y)<.01 ? '' :
           `translate(-50%, -50%) translate(${(b.x/b.scale).toFixed(2)}px,${(b.y/b.scale).toFixed(2)}px)`;
         if(offset!==b.applied){ b.link.style.transform=offset; b.applied=offset; }
       });
-      frameId=requestAnimationFrame(drift);
+      if(!still)frameId=requestAnimationFrame(drift);
     }
+    const observer=still ? new ResizeObserver(()=>{
+      cancelAnimationFrame(frameId);
+      frameId=requestAnimationFrame(drift);
+    }) : null;
+    observer?.observe(scene.current!);
     frameId=requestAnimationFrame(drift);
-    return ()=>{cancelAnimationFrame(frameId);bodies.forEach(({link})=>{link.style.transform='';});};
+    return ()=>{observer?.disconnect();cancelAnimationFrame(frameId);bodies.forEach(({link})=>{link.style.transform='';});};
   },[still,covered]);
 
   useLayoutEffect(() => {
@@ -496,7 +567,7 @@ export function Lucidverse({ intensity }: { intensity: number }) {
           <span key={id} className="lv-orbit-track" data-orbiter={id} aria-hidden="true" />
         ))}
         {worlds.map(world => (
-          <Link className="lv-destination" key={world.id} data-world={world.id} to={world.path} onClick={event => travel(event, world)}
+          <Link className="lv-destination" aria-label={world.title} key={world.id} data-world={world.id} to={world.path} onClick={event => travel(event, world)}
             onFocus={() => warmDestination(world)}
             onPointerEnter={event => {
               if (event.pointerType === 'mouse' && !travelling.current) {
@@ -510,14 +581,13 @@ export function Lucidverse({ intensity }: { intensity: number }) {
             onWheel={() => { if (!travelling.current && world.id !== 'websites') setOverviewHover(world.id); }}
             onPointerDown={() => warmDestination(world)}>
             <OverviewGlobe world={world} intensity={still || covered ? 0 : intensity} approaching={destination === world.id}/>
-            <span className="lv-world-label">{world.title}</span>
           </Link>
         ))}
-        <a className="lv-destination" data-world="fitness" href="https://fitness.louislucid.com/"
+        <a className="lv-destination" data-world="fitness" aria-label="FITNESS" href="https://fitness.louislucid.com/"
           onClick={event => travel(event, { id: 'fitness', path: event.currentTarget.href })}
           onPointerEnter={event => { if (event.pointerType === 'mouse') playOrbitCue('pop'); }}>
           <FitnessGlobe still={Boolean(still)}/>
-          <span className="lv-world-label">Fitness Galaxy</span>
+          <PlanetTitle id="fitness"/>
         </a>
       </div>
       {destination && <div className="lv-slipstream" aria-hidden="true">

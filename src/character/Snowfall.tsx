@@ -11,7 +11,7 @@ export function Snowfall({strength}:{strength:number}) {
     const ctx=canvas?.getContext('2d')
     if(!canvas || !ctx) return
     const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-    const flakes=Array.from({length:96},()=>({
+    const flakes=Array.from({length:126},()=>({
       x:Math.random(),y:Math.random(),depth:Math.random(),phase:Math.random()*6.28
     }))
     let frame=0,last=0,width=0,height=0
@@ -30,7 +30,7 @@ export function Snowfall({strength}:{strength:number}) {
       }
       ctx!.clearRect(0,0,width,height)
       ctx!.fillStyle='#e6f4ff'
-      const count=Math.min(flakes.length,Math.max(32,width*height/15400))*strength
+      const count=Math.min(flakes.length,Math.max(42,width*height/11700))*strength
       for(let i=0;i<count;i++){
         const f=flakes[i]
         f.y=(f.y+dt*(22+42*f.depth)/(height+8))%1

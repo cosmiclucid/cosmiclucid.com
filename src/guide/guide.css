@@ -31,4 +31,3 @@ body:has(.lucid-guide-panel) :is(.lv-guide-tip,.companion-bubble){visibility:hid
 .lucid-glass-hint:is([data-side=left],[data-side=right]){max-width:min(240px,calc(100vw - 106px))}
 .lucid-glass-hint[data-side=left]::after{top:16px;left:100%;transform:translateX(-4px) rotate(-90deg)}
 .lucid-glass-hint[data-side=right]::after{top:16px;left:0;transform:translateX(-11px) rotate(90deg)}
-.lucid-guide-panel .lucid-welcome-retry{font-size:.85rem;color:#ded2ff;background:#926aff20;padding:4px 12px;margin:4px auto}

@@ -44,7 +44,17 @@ test('a failed recovery backs off to avoid repeatedly switching detail', () => {
   assert.deepEqual(events, ['high', 'balanced', 'high']);
 });
 
-test('manual and light modes need no sampler, hidden tabs resume with fresh timestamps', t => {
+test('mobile quality recovers without exceeding the balanced ceiling', () => {
+  const events = [];
+  const sample = createFxSampler('balanced', q => events.push(q), 'balanced');
+  feed(sample, 16, 500);
+  assert.deepEqual(events, []);
+  feed(sample, 32, 50);
+  feed(sample, 16, 1500);
+  assert.deepEqual(events, ['low', 'balanced']);
+});
+
+test('low quality needs no sampler, hidden tabs resume with fresh timestamps', t => {
   const doc = new EventTarget();
   doc.documentElement = { dataset: {} };
   const motion = new EventTarget();
@@ -59,13 +69,12 @@ test('manual and light modes need no sampler, hidden tabs resume with fresh time
   globalThis.matchMedia = () => motion;
   globalThis.requestAnimationFrame = callback => { next = callback; return 1; };
   globalThis.cancelAnimationFrame = () => { next = undefined; };
-  monitorFxQuality(true, true);
+  monitorFxQuality('low');
   assert.equal(getFxQuality(), 'low');
   assert.equal(next, undefined);
-  monitorFxQuality(false, false);
+  const stop = monitorFxQuality('high');
   assert.equal(getFxQuality(), 'high');
-  assert.equal(next, undefined);
-  const stop = monitorFxQuality(true, false);
+  assert.equal(typeof next, 'function');
   for (let n = 1; n <= 26; n++) next(32*n);
   doc.hidden = true;
   doc.dispatchEvent(new Event('visibilitychange'));

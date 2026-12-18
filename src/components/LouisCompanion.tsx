@@ -20,7 +20,7 @@ const webHints:Record<string,string[]> = {
   Why:['Here’s how I connect design and film.','Hier treffen mein Webdesign und meine Filmarbeit zusammen.','Así combino diseño y cine.','Здесь я соединяю дизайн и кино.'],
   Services:['Open a service to see what’s included.','Öffne eine Leistung für die Details.','Abre un servicio para ver los detalles.','Открой услугу, чтобы узнать подробности.'],
   Works:['Open a project to explore it.','Öffne ein Projekt und erkunde es.','Abre un proyecto y explóralo.','Открой проект и изучи его.'],
-  Partners:['Swipe the globe to see the partners.','Wische über den Globus, um die Partner zu sehen.','Elige un nombre para leer su opinión.','Нажми на имя, чтобы прочитать отзыв.'],
+  Partners:['Swipe the globe to see the partners.','Wische über den Globus, um die Partner zu sehen.','Desliza el dedo sobre el planeta para ver los socios.','Проведи по планете, чтобы увидеть партнёров.'],
 };
 export function LouisCompanion({still}:{still:boolean}) {
   const action=useContactAction();
@@ -55,14 +55,14 @@ export function LouisCompanion({still}:{still:boolean}) {
       setDiscovered(true);
       setVisible(false);
       flips++;
-      if(flips===1)reactToTrick(language==='de'?'Landung geglückt. ✦':'Stuck the landing. ✦');
-      if(flips===3)reactToTrick(language==='de'?'Drei Saltos! Wo ist jetzt oben?':'Three flips! Which way is up?');
+      if(flips===1)reactToTrick('Stuck the landing. ✦');
+      if(flips===3)reactToTrick('Three flips! Which way is up?');
     }
     function dropped(){
       if(!host.hasAttribute('data-placed'))return;
       const box=host.getBoundingClientRect();
       if(box.top<innerHeight*.15 && box.left<innerWidth*.2)
-        reactToTrick(language==='de'?'Hier oben wohnt mein Logo.':'Hey, this is where my logo lives.');
+        reactToTrick('Hey, this is where my logo lives.');
     }
     host.addEventListener('lucid-landed',landed);
     host.addEventListener('pointerup',dropped);
@@ -99,7 +99,7 @@ export function LouisCompanion({still}:{still:boolean}) {
     es:touch?'¡Tócame dos veces para ver una voltereta!':'¡Haz doble clic en mí para ver una voltereta!',
     ru:touch?'Коснись меня дважды — сделаю сальто!':'Дважды кликни по мне — сделаю сальто!',
   }[language];
-  const hint=pathname==='/contact' ? (!still && !discovered ? trickHint : "Tell me about your vision. I’ll help you bring it to life.") : (pathname==='/websites'  ? webHints[webStation] ?? webHints.Visual : hints[key])[0];
+  const hint=pathname==='/contact' ? (!still && !discovered ? trickHint : "Tell me about your vision. I’ll help you bring it to life.") : (pathname==='/websites'  ? webHints[webStation] ?? webHints.Visual : hints[key])[['en','de','es','ru'].indexOf(language)];
   const message=surprise || (visible ? hint : undefined);
   return <aside ref={companion} data-section={key} className="louis-companion" onKeyDown={e=>{if(e.key==='Escape'){setVisible(false);setSurprise('');}}}>
     {energy && <Link className="energy-link" to={action.to}

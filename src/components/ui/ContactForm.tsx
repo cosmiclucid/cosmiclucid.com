@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
+import { useLanguage, translate } from '../../i18n/LanguageProvider';
 import { worlds } from '../planetWorlds';
 "use client";
 
@@ -41,9 +42,9 @@ export default function ContactForm() {
   const service = worlds.find(w => w.id === params.get('service'));
   const [status, setStatus] = useState<FormStatus>("idle");
   const [message, setMessage] = useState("");
-  const [errorDetail, setErrorDetail] = useState<string | null>(null);
+  const { language } = useLanguage();
   const [touched, setTouched] = useState<Record<string, boolean>>({});
-  const buttonLabel = status === "loading" ? "Sending..." : "Send Message";
+  const buttonLabel = translate(status === "loading" ? "Sending..." : "Send Message",language);
 
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -52,7 +53,6 @@ export default function ContactForm() {
 
     setStatus("loading");
     setMessage("Sending your message...");
-    setErrorDetail(null);
 
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -83,7 +83,6 @@ export default function ContactForm() {
       });
       setStatus("error");
       setMessage("Please fill in all required fields.");
-      setErrorDetail(null);
       return;
     }
 
@@ -91,7 +90,6 @@ export default function ContactForm() {
       setTouched((prev) => ({ ...prev, email: true }));
       setStatus("error");
       setMessage("Please enter a valid email address.");
-      setErrorDetail(null);
       return;
     }
 
@@ -179,11 +177,10 @@ export default function ContactForm() {
         if (!data.success) {
           throw new Error(data.message || "Web3Forms failed");
         }
-      } catch (err) {
+      } catch {
         if (!(await inbox)) {
           setStatus("error");
           setMessage("Something went wrong. Please try again.");
-          setErrorDetail(err instanceof Error ? err.message : null);
           return;
         }
       }
@@ -272,7 +269,7 @@ export default function ContactForm() {
       <div className={`contact-field ${touched.subject ? "contact-field--error" : ""}`}>
         <label htmlFor="subject">Subject</label>
         <input
-          id="subject" defaultValue={service?.title}
+          id="subject" defaultValue={service && translate(service.title,language)}
           name="subject"
           disabled={status === "loading"}
           maxLength={180}
@@ -321,11 +318,6 @@ export default function ContactForm() {
             style={{ marginTop: "-0.5rem" }}
           >
             {message}
-            {status === "error" && errorDetail && (
-              <span className="contact-status-detail">
-                ({errorDetail})
-              </span>
-            )}
           </div>
         )}
       </div>

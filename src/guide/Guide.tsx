@@ -5,7 +5,7 @@ import {createPortal} from 'react-dom';
 import {Link,useLocation} from 'react-router-dom';
 import {useVoiceInput} from './useVoiceInput';
 import {Mic, Send, Square, Volume2, VolumeX, X} from 'lucide-react';
-import {lucid,demo,demoAnswer,englishNames,replyLinks,pageContext,safeActions,inFitness,type Action} from './client';
+import {lucid,demo,demoAnswer,replyLinks,pageContext,safeActions,inFitness,type Action} from './client';
 import {useWelcome} from './welcome';
 import './guide.css';
 
@@ -17,13 +17,23 @@ function requestedAction(message:string) {
 }
 
 const asleep = 'LUCID is asleep. Try again later.';
+// The voice client also reports German and browser-specific errors. Keep
+// transport details out of the UI and translate the message when rendering.
+function guideError(detail:unknown) {
+  const message=String(detail);
+  if(message.startsWith('Sprachausgabe:'))return 'Voice playback failed. You can still chat.';
+  if(message==='Audio per Klick aktivieren')return 'Tap to enable sound.';
+  if(message==='Antwortgenerierung wurde abgebrochen')return 'Reply interrupted.';
+  if(/failed to fetch|load failed|networkerror|Sitzung/i.test(message))return asleep;
+  return 'LUCID is currently unavailable.';
+}
 
 export function Guide({children,className,hint:tip}:{hint?:string;children:(open:boolean)=>ReactNode;className:string}) {
   const anchor = useRef<HTMLButtonElement>(null), panel = useRef<HTMLDivElement>(null), bubble = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null), serial = useRef(0);
   const [open,show] = useState(false), [question,write] = useState('');
   const [answer,setAnswer] = useState(''), [error,fail] = useState(''), [busy,setBusy] = useState(false);
-  const [state,status] = useState('bereit'), [actions,links] = useState<Action[]>([]), [muted,mute] = useState(false);
+  const [state,status] = useState('Ready'), [actions,links] = useState<Action[]>([]), [muted,mute] = useState(false);
   const {language} = useLanguage();
   const t = (value:string)=>translate(value,language);
   const [connection,setConnection] = useState('Connecting');
@@ -75,20 +85,21 @@ export function Guide({children,className,hint:tip}:{hint?:string;children:(open
     };
   },[className,open,muted,welcome.start,welcome.stop]);
   const [hovered,setHovered] = useState(false);
-  const hint = welcome.caption || (hovered ? t("Ask LUCID") : tip);
+  const caption = t(welcome.caption);
+  const hint = caption || (hovered ? t('Ask LUCID') : tip && t(tip));
   function cancel() {
     welcome.stop();
     voice.stop();
     character()?.stopSpeech?.();
     serial.current++; mockRequest.current?.abort(); void lucid?.stop();
-    setBusy(false); status('bereit'); anchor.current?.style.removeProperty('--voice-energy');
+    setBusy(false); status('Ready'); anchor.current?.style.removeProperty('--voice-energy');
   }
   function close() { cancel(); show(false); }
   function unlock() {
     void lucid?.unlockAudio().catch(()=>fail('Audio could not start. You can still chat.'));
   }
   useEffect(()=>{
-    show(false); setBusy(false); status('bereit'); write(''); setAnswer(''); fail(''); links([]);
+    show(false); setBusy(false); status('Ready'); write(''); setAnswer(''); fail(''); links([]);
   },[path]);
   useEffect(()=>{
     if (!open) return;
@@ -135,8 +146,8 @@ export function Guide({children,className,hint:tip}:{hint?:string;children:(open
         }
       },
       actions:e=>links(safeActions(e.detail)),
-      state:e=>{setBusy(e.detail!=='ready');status(e.detail==='speaking'?'Speaking':e.detail==='thinking'?'Thinking':'bereit');},
-      error:e=>{const message=/failed to fetch|load failed|networkerror/i.test(String(e.detail)) && !String(e.detail).startsWith('Sprachausgabe') ? asleep : String(e.detail);if(message===asleep){voice.stop();setConnection('Offline');}fail(message);},
+      state:e=>{setBusy(e.detail!=='ready');status(e.detail==='speaking'?'Speaking':e.detail==='thinking'?'Thinking':'Ready');},
+      error:e=>{const message=guideError(e.detail);if(message===asleep){voice.stop();setConnection('Offline');}fail(message);},
       playback:e=>{
         const {type,rms}=e.detail;
         character()?.setVoiceLevel?.(type==='frame' && Number.isFinite(rms) ? rms : 0);
@@ -227,7 +238,7 @@ export function Guide({children,className,hint:tip}:{hint?:string;children:(open
     try {
       if(lucid){await lucid.ask(msg,context);return;}
       if(import.meta.env.PROD){
-        setAnswer('LUCID is offline. You can still explore the planets or send Louis a message.');
+        fail('LUCID is offline. You can still explore the planets or send Louis a message.');
         links([{label:'Contact Louis',path:'/contact'},{label:'Explore the planets',path:'/#services'}]);
         return;
       }
@@ -236,9 +247,9 @@ export function Guide({children,className,hint:tip}:{hint?:string;children:(open
       await demoAnswer(request.signal,text=>setAnswer(previous=>previous+text));
       links([{label:'Film',path:'/portfolio/film'}]);
     } catch(e) {if(id===serial.current)fail('LUCID is currently unavailable.');}
-    finally {if(id===serial.current && !lucid){setBusy(false);status('bereit');}}
+    finally {if(id===serial.current && !lucid){setBusy(false);status('Ready');}}
   }
-  const reply=englishNames(answer);
+  const reply=answer;
   return <><button type="button" ref={anchor} className={className+' guide-anchor'} aria-label={t("Ask LUCID")} aria-expanded={open}
     aria-controls={open?'lucid-guide-form':undefined}
     onPointerEnter={e=>setHovered(e.pointerType==='mouse')} onPointerLeave={()=>setHovered(false)}
@@ -279,13 +290,12 @@ export function Guide({children,className,hint:tip}:{hint?:string;children:(open
       if(!e.detail)openChat();
       else tap.current={timer:window.setTimeout(openChat,330),x:e.clientX,y:e.clientY};
     }}>{children(open)}</button>
-    {!open && hint && createPortal(<div ref={bubble} lang="en" translate="no" className="lucid-guide-answer lucid-glass-hint"><div className="lucid-guide-answer-scroll">{hint}</div></div>,document.body)}
+    {!open && hint && createPortal(<div ref={bubble} lang={language} translate="no" className="lucid-guide-answer lucid-glass-hint"><div className="lucid-guide-answer-scroll">{hint}</div></div>,document.body)}
     {open && createPortal(<>
       <div ref={panel} className="lucid-guide-panel" id="lucid-guide-form">
         <div className="lucid-guide-tools"><small>LUCID – {t(demo?'Offline':connection)}{busy?' · '+t(state):''}</small>
-          <button type="button" aria-label={t("Mute voice")} aria-pressed={muted} onClick={()=>{welcome.stop();if(!muted)character()?.stopSpeech?.();lucid?.setMuted(!muted);mute(!muted);if(muted)unlock();}}>{muted?<VolumeX/>:<Volume2/>}</button>
+          <button type="button" aria-label={t(muted?"Unmute voice":"Mute voice")} aria-pressed={muted} onClick={()=>{welcome.stop();if(!muted)character()?.stopSpeech?.();lucid?.setMuted(!muted);mute(!muted);if(muted)unlock();}}>{muted?<VolumeX/>:<Volume2/>}</button>
           <button type="button" aria-label={t("Close chat")} onClick={dismiss}><X/></button></div>
-        {welcome.state==='blocked' && <button className="lucid-welcome-retry" type="button" onClick={()=>{unlock();welcome.start(muted,true);}}>Begrüßung abspielen</button>}
         <form onSubmit={e=>{
           e.preventDefault();unlock();
           if(voice.mode==='recording' || voice.mode==='processing')voice.finish(true);
@@ -297,13 +307,13 @@ export function Guide({children,className,hint:tip}:{hint?:string;children:(open
           <div className="lucid-compose-actions">
           <select aria-label={t('Dictation language')} title={t('Dictation language')} disabled={voice.mode!=='off'} value={spokenLanguage ?? language}
             onChange={e=>{const next=e.target.value as Language;setSpokenLanguage(next);try{localStorage.setItem('lucid-dictation-language',next);}catch{}}}>
-            {LANGUAGES.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+            {LANGUAGES.map(item=><option key={item.id} lang={item.id} value={item.id}>{item.name}</option>)}
           </select>
           <button type="button" title={t(voice.mode==='recording'?'Finish recording':'Dictate question')} aria-label={t(voice.mode==='recording'?'Finish recording':'Dictate question')}
             aria-pressed={voice.mode==='recording'} disabled={busy || lucid?.playing || voice.mode==='permission' || voice.mode==='processing'}
             onClick={()=>{if(voice.mode==='recording'){voice.finish();return;}welcome.stop();fail('');unlock();void voice.start();}}>
             {voice.mode==='recording'?<Square/>:<Mic/>}</button>
-          {welcome.state==='playing' && <button type="button" aria-label={t("Stop reply")} onClick={welcome.stop}><Square/></button>}
+          {welcome.state==='playing' && <button type="button" aria-label={t("Stop greeting")} onClick={welcome.stop}><Square/></button>}
           {busy && <button type="button" aria-label={t("Stop reply")} onClick={cancel}><Square/></button>}
           <button type="submit" disabled={voice.queued || voice.mode==='permission' || (voice.mode==='off' && (!question.trim() || question.length>4000))} title={t("Send question")} aria-label={t("Send question")}><Send/></button></div>
         </form>
@@ -312,11 +322,11 @@ export function Guide({children,className,hint:tip}:{hint?:string;children:(open
           {voice.mode==='recording' && <meter ref={voice.meter} min="0" max="1" aria-label={t('Microphone level')}/>}
         </div>}
       </div>
-      {(welcome.caption||answer||busy||error||actions.length>0) && <div ref={bubble} lang="en" translate="no" className="lucid-guide-answer"><div className="lucid-guide-answer-scroll">
-        {welcome.caption}
-        <p aria-live="polite" aria-busy={busy}>{reply || (busy?'LUCID is thinking …':'')}</p>
+      {(welcome.caption||answer||busy||error||actions.length>0) && <div ref={bubble} lang={language} translate="no" className="lucid-guide-answer"><div className="lucid-guide-answer-scroll">
+        {caption}
+        <p aria-live="polite" aria-busy={busy}>{reply || (busy?t('LUCID is thinking …'):'')}</p>
         {error && <p role="alert">{t(error)}</p>}
-        {replyLinks(reply,actions).map(a=><Link key={a.path+a.label} to={a.path} target={inFitness?'_top':undefined} onClick={close}>{a.label} ↗</Link>)}
+        {replyLinks(reply,actions).map(a=><Link key={a.path+a.label} to={a.path} target={inFitness?'_top':undefined} onClick={close}>{t(a.label)} ↗</Link>)}
       </div></div>}
     </>,document.body)}</>;
 }

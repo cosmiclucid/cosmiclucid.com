@@ -37,7 +37,7 @@ if (intro) {
 }
 
 export function useWelcome(path:string, level:(rms:number)=>void) {
-  const [state,setState] = useState<'idle'|'playing'|'blocked'>('idle');
+  const [state,setState] = useState<'idle'|'playing'>('idle');
   const [caption,setCaption] = useState('');
   const current = useRef<(() => void) | null>(null);
   function stop() { current.current?.(); }
@@ -48,8 +48,8 @@ export function useWelcome(path:string, level:(rms:number)=>void) {
     return ()=>{off();window.removeEventListener('pagehide',stop);stop();};
   },[path]);
 
-  function start(muted:boolean, retry=false) {
-    if (retry ? state!=='blocked' : consumed) return;
+  function start(muted:boolean) {
+    if (consumed) return;
     consumed = true;
     stop();
     if (muted || lucid?.muted || lucid?.playing || !soundEnabled()) return;
@@ -79,14 +79,6 @@ export function useWelcome(path:string, level:(rms:number)=>void) {
     const timeout = window.setTimeout(finish,20000);
     current.current = finish;
     setState('playing');
-    function failed(error:unknown) {
-      if (current.current !== finish) return;
-      finish();
-      if ((error as Error)?.name === 'NotAllowedError') {
-        current.current = () => {current.current=null;setState('idle');};
-        setState('blocked');
-      }
-    }
     function animate(clock:()=>number) {
       if(current.current!==finish)return;
       setNarrating(true);
@@ -116,9 +108,9 @@ export function useWelcome(path:string, level:(rms:number)=>void) {
       }else{
         const element=audio=new Audio(url);
         element.onended=element.onerror=element.onpause=finish;
-        void element.play().then(()=>animate(()=>element.currentTime)).catch(failed);
+        void element.play().then(()=>animate(()=>element.currentTime)).catch(finish);
       }
-    } catch (error) { failed(error); }
+    } catch { finish(); }
   }
   return {state,start,stop,caption};
 }

@@ -1,4 +1,5 @@
 import { createElement, useEffect } from 'react';
+import { PlanetTitle } from './PlanetTitle';
 import { PlanetSurface } from './PlanetSurface';
 import type { World } from './planetWorlds';
 import '../styles/lucidverse.css';
@@ -27,6 +28,7 @@ export function OverviewGlobe({world, intensity, approaching=false}: {world: Wor
         {['#ae5fff','#35f1cb','#ffa84e','#546bff','#ff539f','#91deff'].map((color,i)=>
           <span key={color} className="lv-satellite" style={{'--start':(180-i*60)+'deg','--moon':color} as React.CSSProperties}/>)}
       </span>}
+      <PlanetTitle id={world.id}/>
     </span>
   );
 }

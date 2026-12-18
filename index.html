@@ -163,6 +163,25 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           let replay=false;
           try { replay=!!sessionStorage.getItem(key); } catch {}
           const intro = document.querySelector('#arrival-template').content.firstElementChild.cloneNode(true);
+          // The loading screen is visible before React or its catalogue loads.
+          let lang;
+          try { lang = localStorage.getItem('louislucid-language'); } catch {}
+          const introCopy = {
+            de: ['LUCIDVERSE wird geladen', 'Betritt das', 'Schalte den Ton für das volle Erlebnis ein.', 'Intro überspringen', 'LUCIDVERSE-Intro'],
+            es: ['Cargando LUCIDVERSE', 'Entra en el', 'Activa el sonido para disfrutar de la experiencia completa.', 'Saltar intro', 'Introducción a LUCIDVERSE'],
+            ru: ['Загрузка LUCIDVERSE', 'Войти в', 'Включи звук для полного погружения.', 'Пропустить', 'Вступление LUCIDVERSE']
+          };
+          if (Object.hasOwn(introCopy,lang)) {
+            const [loading,enter,sound,skip,film] = introCopy[lang];
+            intro.lang = lang;
+            intro.querySelector('.arrival-status > span').textContent = loading;
+            intro.querySelector('.arrival-track').setAttribute('aria-label',loading);
+            intro.querySelector('.enter-lucidverse small').textContent = enter;
+            intro.querySelector('.arrival-sound-tip').textContent = sound;
+            intro.querySelector('.arrival-skip').textContent = skip+' ↗';
+            intro.querySelector('.arrival-skip').setAttribute('aria-label',skip);
+            intro.querySelectorAll('dialog,video').forEach(el=>el.setAttribute('aria-label',film));
+          }
           document.documentElement.classList.remove('arrival-reveal');
           document.documentElement.classList.add('arrival-active');
           document.body.append(intro);

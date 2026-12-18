@@ -24,7 +24,7 @@ const stationLabels: Record<typeof stations[number], string> = {
 const compactLabels = {
   en:['Orbit','Design','Speed','Creator','Services','Work','Partners'],
   de:['Orbit','Design','Tempo','Creator','Service','Werke','Partner'],
-  es:['Orbit','Diseño','Rapidez','Autor','Servicios','Obras','Socios'],
+  es:['Órbita','Diseño','Rapidez','Autor','Servicios','Obras','Socios'],
   ru:['Орбита','Дизайн','Скорость','Автор','Услуги','Работы','Партнёры'],
 };
 import {clientSites,defaults} from './portfolioDefaults';
@@ -241,7 +241,7 @@ export default function Websites({intensity = 1}:{intensity?:number}) {
     </nav></div>
 
     <section {...stationAttrs(0)}>
-      <h1 className="web-title">Websites <span className="web-apps">&amp; <em className="web-accent">Apps</em></span></h1>
+      <h1 className="web-title">Websites <span className="web-apps">{language==='es'?'y':language==='ru'?'и':'&'} <em className="web-accent">Apps</em></span></h1>
       <a className="web-explore" href="#web-visual" onClick={e=>travel(e,1)}><span><ArrowDown size={17}/></span>{text('Scroll to explore','Scrollen zum Erkunden')}</a>
     </section>
 
