@@ -89,7 +89,12 @@ jobs:
           set -euo pipefail
           target="$VPS_USER@$VPS_HOST"
           release="${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          ssh "$target" "cp -al '$WEB_ROOT' '$DEPLOY_ROOT/$release-backup'"
+          # Foreign-owned uploads may be readable but protected from hard linking.
+          # Keep successful links and copy missing files before publishing.
+          ssh "$target" "set -e
+            mkdir '$DEPLOY_ROOT/$release-backup'
+            cp -al '$WEB_ROOT/.' '$DEPLOY_ROOT/$release-backup/' ||
+              rsync -rltp --ignore-existing '$WEB_ROOT/' '$DEPLOY_ROOT/$release-backup/'"
           # Put assets in place before publishing any HTML that references them.
           rsync -ac --chmod=D755,F644 --exclude='*.html' --exclude=.DS_Store build/ "$target:$WEB_ROOT/"
           rsync -ac --chmod=D755,F644 --exclude=/index.html --include='*/' --include='*.html' --exclude='*' build/ "$target:$WEB_ROOT/"
