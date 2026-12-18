@@ -1,3 +1,4 @@
+import {activeRig,christmas} from './season.mjs';
 import {modelBlob,warmIsland} from './modelAssets.js';
 import {mountMeetSurface} from './meetSurface.js';
 import {createLucidMotion} from './lucid-motion.js';
@@ -383,7 +384,8 @@ class LouisFloat extends HTMLElement {
       layoutDirty=true;
       const wide=flight?3:energyLink?2.12:1.55;
       canvas.style.width=wide*100+'%';canvas.style.left=(1-wide)*50+'%';
-      const tall=energyLink?1.7:1.5;
+      // Extend the canvas and frustum together, retaining the original pixels per unit.
+      const tall=(energyLink?1.7:1.5)+(christmas ? .12/height:0);
       canvas.style.height=tall*100+'%';canvas.style.top=(1-tall)*50+'%';
       camera.left=-height*aspect*wide/2;camera.right=-camera.left;camera.top=height*tall/2;camera.bottom=-camera.top;camera.updateProjectionMatrix();
       const ratio=Math.min(window.devicePixelRatio||1,energyLink?2:1.65,1800/(w*wide),1700/(h*tall));
@@ -421,7 +423,7 @@ class LouisFloat extends HTMLElement {
     const loader=new GLTFLoader().setDRACOLoader(draco);
     const about=location.pathname.replace(/\/$/,'')==='/about';
     if(about)warmIsland();
-    loadModel(loader,controller.signal,'LUCID-v12-lite.bin','LUCID-v12.glb').then(async gltf=>{
+    loadModel(loader,controller.signal,activeRig.packed,activeRig.raw).then(async gltf=>{
       await nextFrame();
       if(disposed){disposeModel(gltf.scene);return;}
       const clip=THREE.AnimationClip.findByName(gltf.animations,'Schweben');

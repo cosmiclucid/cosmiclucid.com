@@ -1,3 +1,4 @@
+import { Snowfall } from './character/Snowfall';
 import { liveRoomEnabled } from './hooks/watchPresence';
 import { useCardHover } from './components/useCardHover';
 import { useActionLight } from './components/useActionLight';
@@ -66,6 +67,7 @@ export default function App() {
   return (
     <PlanetJourney>
       <CardGlass />
+      <Snowfall strength={effects} />
       <LogoCursor intensity={effects} />
       <div className={planetView ? "planet-viewport" : "relative min-h-screen overflow-x-hidden"} style={{ isolation: 'isolate' }}>
         <Suspense fallback={null}>

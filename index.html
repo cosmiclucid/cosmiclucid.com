@@ -253,14 +253,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             filmURL = URL.createObjectURL(blob);
             video.src = filmURL;
           }).catch(()=>{ if (!finished) video.src = film; });
-          if (typeof DecompressionStream === 'function') {
-            const rig = document.createElement('link');
-            rig.rel = 'preload';
-            rig.as = 'fetch';
-            rig.crossOrigin = 'anonymous';
-            rig.href = '/louis/LUCID-v12-lite.bin';
-            document.head.append(rig);
-          }
           const enter = intro.querySelector('.enter-lucidverse');
           const status = intro.querySelector('.arrival-status');
           const track = status.querySelector('.arrival-track');
@@ -378,6 +370,15 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       <div id="root"></div>
       <script type="module">
         import '/src/arrivalCursor.ts';
+        import {activeRig} from '/src/character/season.mjs';
+        if (document.querySelector('#studio-intro') && typeof DecompressionStream === 'function') {
+          const rig = document.createElement('link');
+          rig.rel = 'preload';
+          rig.as = 'fetch';
+          rig.crossOrigin = 'anonymous';
+          rig.href = '/louis/' + activeRig.packed;
+          document.head.append(rig);
+        }
 
         import('/src/main.tsx');
         // The page can start while Three.js and the character loader arrive.

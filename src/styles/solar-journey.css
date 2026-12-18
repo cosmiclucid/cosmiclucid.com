@@ -518,12 +518,19 @@ body:has(.glass-journey[data-finale]) .lucid-glass-hint{visibility:hidden}
   }
   .glass-journey { overflow-anchor:none; }
 }
-/* Keep the canvas on the viewport compositor layer while Safari moves
-   its toolbars. The intro and chapter scroll distances stay in svh. */
-@media (any-pointer:coarse), (max-width: 760px) {
-  html:has(.glass-journey) { overscroll-behavior-y:none; }
+/* Pin to the scrolling document while phone toolbars collapse. Cancel
+   the full backdrop height so chapter offsets keep using the small viewport. */
+@media (any-pointer:coarse), (max-width:760px) {
+  html:has(.glass-journey) { overscroll-behavior-y:none; background:#060810 }
+  .glass-journey {
+    --backdrop-height:calc(100vh + 16px);
+    overflow-anchor:none;
+  }
+  @supports (height:100lvh) {
+    .glass-journey { --backdrop-height:calc(100lvh + 16px + env(safe-area-inset-bottom,0px)) }
+  }
   .glass-journey .solar-stage {
-    position:fixed; inset:0 0 auto; margin:0;
-    height:100vh; height:100lvh;
+    position:sticky; top:0; height:var(--backdrop-height);
+    margin-bottom:calc(-1 * var(--backdrop-height));
   }
 }

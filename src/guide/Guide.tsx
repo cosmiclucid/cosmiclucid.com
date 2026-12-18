@@ -1,3 +1,4 @@
+import {christmas} from '../character/season.mjs';
 import { LANGUAGES, type Language, useLanguage, translate } from '../i18n/LanguageProvider';
 import {useEffect,useLayoutEffect,useRef,useState, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
@@ -164,7 +165,7 @@ export function Guide({children,className,hint:tip}:{hint?:string;children:(open
       const bounds=actor?.getBoundingClientRect() ?? r;
       const crown=actor?.getCrownPoint?.();
       const headX=bounds.left+bounds.width*(crown?.x ?? .5);
-      const headY=bounds.top+bounds.height*(crown?.y ?? .2);
+      const headY=bounds.top+bounds.height*((crown?.y ?? .2) - (actor && christmas ? .047 : 0));
       // Read both boxes before moving either one. Only the transform changes
       // while the character floats, so the browser can reuse the layout.
       const panelHeight=panel.current?.offsetHeight ?? 0;

@@ -330,11 +330,18 @@ body:has(.web-tour[data-clear-pilot]) > .lucid-glass-hint{
   visibility:hidden;
 }
 
-/* Size the backing canvas once for the largest phone viewport. Fixed
-   positioning takes it out of flow, so no sticky offset is needed. */
+/* Pin to the scrolling document while phone toolbars collapse. Cancel
+   the full backdrop height so chapter offsets keep using the small viewport. */
 @media (any-pointer:coarse), (max-width:760px) {
-  html:has(.web-tour) {overscroll-behavior-y:none}
-  .web-space {position:fixed;inset:0 0 auto;height:100vh;height:100lvh}
-  .web-space + .web-nav-shell {margin-top:0}
+  html:has(.web-tour) { overscroll-behavior-y:none; background:#060810 }
+  .web-tour {
+    --backdrop-height:calc(100vh + 16px);
+    overflow-anchor:none;
+  }
+  @supports (height:100lvh) {
+    .web-tour { --backdrop-height:calc(100lvh + 16px + env(safe-area-inset-bottom,0px)) }
+  }
+  .web-space {position:sticky;top:0;height:var(--backdrop-height)}
+  .web-space + .web-nav-shell {margin-top:calc(-1 * var(--backdrop-height))}
   .web-finale-stars [data-starfield] {height:100vh;height:100lvh}
 }

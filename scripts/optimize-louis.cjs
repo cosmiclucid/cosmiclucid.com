@@ -9,7 +9,9 @@ const {gzipSync,gunzipSync}=require('node:zlib');
 const {createHash}=require('node:crypto');
 const assert=require('node:assert/strict');
 
-const raw=readFileSync('public/louis/LUCID-v12.glb');
+const christmas=process.argv.includes('--christmas');
+if(christmas && !lite) throw Error('Use --christmas with --lite');
+const raw=readFileSync(christmas?'public/louis/xmas/LUCID.glb':'public/louis/LUCID-v12.glb');
 const length=raw.readUInt32LE(12);
 const doc=JSON.parse(raw.subarray(20,20+length));
 const views=doc.bufferViews.map(v=>{
@@ -132,6 +134,6 @@ async function pack(){
   head.writeUInt32LE(bytes,20+size);head.writeUInt32LE(0x004e4942,24+size);
   const result=gzipSync(Buffer.concat([head,...chunks]),{level:9});
   console.log(raw.length,'->',result.length);
-  writeFileSync(lite ? 'public/louis/LUCID-v12-lite.bin' : 'public/louis/LUCID-v12-web.bin',result);
+  writeFileSync(christmas ? 'public/louis/xmas/LUCID-lite.bin' : lite ? 'public/louis/LUCID-v12-lite.bin' : 'public/louis/LUCID-v12-web.bin',result);
 }
 pack().catch(e=>{console.error(e);process.exitCode=1;});
