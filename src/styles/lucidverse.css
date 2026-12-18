@@ -600,6 +600,10 @@ html:has(.lv-stage),body:has(.lv-stage){overflow:hidden;overscroll-behavior:none
   .lv-scene [data-world=websites] {top:54%}
   .lv-scene [data-world=marketing] {top:23%}
 }
+/* On wider displays the gold planet can rise beside the heading at full zoom. */
+@media(min-width:681px) and (min-height:621px) {
+  .lv-scene .lv-destination[data-world=marketing] {left:76%}
+}
 @media(max-height:620px) and (orientation:landscape) {
   .lv-stage .lv-caption {top:12px}
   .lv-stage .lv-caption h1 {font-size:11px!important}
@@ -609,7 +613,12 @@ html:has(.lv-stage),body:has(.lv-stage){overflow:hidden;overscroll-behavior:none
     top:clamp(64px,15svh,88px); bottom:12px;
     --system-x:20%; --system-y:43%; --orbit-unit:22svh;
   }
-  .lv-stage .lv-pilot {width:min(28vw,35svh,calc(var(--pilot-size) * var(--lucid-body-scale,1)));top:45%}
+  .lv-stage .lv-pilot {
+    /* The head stays below the caption while the feet clear the fixed HUD. */
+    --close-up:calc(var(--lucid-portrait-scale,1) - 1);
+    width:min(28vw,calc(35svh - 35px * var(--close-up)),calc(var(--pilot-size) * var(--lucid-body-scale,1)));
+    top:calc(45% - 27% * var(--close-up));
+  }
   .lv-scene .lv-destination[data-world=production] {--diameter:16svh}
   .lv-scene .lv-destination:is([data-world=audio],[data-world=film],[data-world=photography]) {--diameter:clamp(28px,8svh,46px)}
   .lv-scene .lv-destination[data-world=marketing] {left:67%;top:24%;--diameter:15svh}
