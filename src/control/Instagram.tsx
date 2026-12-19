@@ -91,29 +91,40 @@ function Trend({report,period,format}:{report:Report,period:number,format:(rate:
    new Date(Date.parse(report.today)-(period-1-i)*86400000).toISOString().slice(0,10))
  const short=(date:string)=>date.slice(8)+'.'+date.slice(5,7)+'.'
  const prior=dates.map(d=>new Date(Date.parse(d)-period*86400000).toISOString().slice(0,10))
+ const metrics=['Aufrufe','Besucher','Terminquote','Anfragequote']
+ const isRate=metric>=2
  const pointsFor=(id:string,windowDates:string[])=>windowDates.map(date=>{
      const row=report.days[date]?.[id]
-     if(date<(report.conversionsSince||report.start)||!row?.[1])return null
-     const count=row[metric]??0
-     return {rate:count/row[1],count,visitors:row[1]}
+     if(date<report.start)return null
+     const count=row?.[metric]??0
+     const visitors=row?.[1]??0
+     if(isRate&&(date<(report.conversionsSince||report.start)||!visitors))return null
+     return {value:isRate?count/visitors:count,count,visitors}
    })
  const series=Object.entries(labels).map(([id,name],i)=>({
    id,name,color:colors[i],points:pointsFor(id,dates),previous:pointsFor(id,prior)
  }))
  const visible=series.filter(s=>!hidden.includes(s.id))
- const values=visible.flatMap(s=>(compare?s.points.concat(s.previous):s.points).flatMap(p=>p?[p.rate]:[]))
- const peak=Math.max(0,...values)*100
- const max=[1,2,5,10,20,40,60,80,100].find(n=>n>=peak)??Math.ceil(peak)
+ const values=visible.flatMap(s=>(compare?s.points.concat(s.previous):s.points).flatMap(p=>p?[p.value]:[]))
+ const peak=Math.max(0,...values)*(isRate?100:1)
+ const step=10**Math.max(0,Math.floor(Math.log10(Math.max(1,peak/4))))
+ const countMax=4*step*([1,2,2.5,5,10].find(n=>Number.isInteger(n*step)&&n*step*4>=peak)??10)
+ const max=!isRate?countMax:[1,2,5,10,20,40,60,80,100].find(n=>n>=peak)??Math.ceil(peak)
  const x=(i:number)=>100*i/(period-1)
- const y=(rate:number)=>100-rate*10000/max
+ const y=(value:number)=>100-value*(isRate?10000:100)/max
  const ticks=period===7?[0,2,4,6]:[0,7,14,21,29]
- const metricName=metric===2?'Terminquote':'Anfragequote'
+ const metricName=metrics[metric]
+ const describe=(p:ReturnType<typeof pointsFor>[number])=>{
+   if(!p)return '—'
+   if(!isRate)return p.count.toLocaleString('de-DE')
+   return p.count+' / '+p.visitors+' · '+format(p.value)
+ }
  const group={display:'flex',gap:6,flexWrap:'wrap' as const,alignItems:'center'}
  return <section aria-label="Tagesverlauf" style={{padding:14,margin:'18px 0',border:'1px solid #ffffff24',borderRadius:18,background:'#100c25',minWidth:0}}>
   <div style={{...group,justifyContent:'space-between'}}>
    <h4>Tagesverlauf · {period} Tage</h4>
-   <div style={group}>{['Terminquote','Anfragequote'].map((name,i)=>
-    <button key={name} aria-pressed={metric===i+2} style={{background:metric===i+2?'#6744bf':undefined}} onClick={()=>setMetric(i+2)}>{name}</button>)}</div>
+   <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,115px),1fr))',gap:6,width:'min(100%,500px)'}}>{metrics.map((name,i)=>
+    <button key={name} aria-pressed={metric===i} style={{background:metric===i?'#6744bf':undefined}} onClick={()=>setMetric(i)}>{name}</button>)}</div>
   </div>
   <div style={{...group,marginTop:14}}>
    {series.map(({id,name,color})=>{
@@ -134,7 +145,7 @@ function Trend({report,period,format}:{report:Report,period:number,format:(rate:
     onPointerMove={e=>{if(e.pointerType==='mouse'||e.buttons){const rect=e.currentTarget.getBoundingClientRect();setOffset(Math.round((1-Math.min(1,Math.max(0,(e.clientX-rect.left)/rect.width)))*(period-1)))}}}
     onPointerDown={e=>{const rect=e.currentTarget.getBoundingClientRect();setOffset(Math.round((1-(e.clientX-rect.left)/rect.width)*(period-1)))}}>
    {[0,1,2,3,4].map(v=><div key={v} style={{position:'absolute',top:v*25+'%',width:'100%',borderTop:'1px solid #ffffff1f'}}>
-    <span style={{position:'absolute',right:'102%',transform:'translateY(-50%)',fontSize:11,color:'#c9c4df',whiteSpace:'nowrap'}}>{(max*(4-v)/4).toLocaleString('de-DE')} %</span>
+    <span style={{position:'absolute',right:'102%',transform:'translateY(-50%)',fontSize:11,color:'#c9c4df',whiteSpace:'nowrap'}}>{(max*(4-v)/4).toLocaleString('de-DE')}{isRate?' %':''}</span>
    </div>)}
    {ticks.map(i=><span key={i} style={{position:'absolute',top:'105%',whiteSpace:'nowrap',left:x(i)+'%',fontSize:'clamp(10px,2.5vw,12px)',transform:'translateX(-50%)',color:'#c9c4df'}}>{short(dates[i])}</span>)}
    <svg role="img" aria-label={metricName+' pro Highlight und Tag'} width="100%" height="100%" style={{position:'absolute',inset:0,width:'100%',height:'100%',overflow:'visible'}}>
@@ -144,8 +155,8 @@ function Trend({report,period,format}:{report:Report,period:number,format:(rate:
       if(!p)return null
       const prev=previous[i-1]
       return <g key={i}>
-       {prev&&<line x1={x(i-1)+'%'} y1={y(prev.rate)+'%'} x2={x(i)+'%'} y2={y(p.rate)+'%'} strokeWidth={2} strokeDasharray="5 4"/>}
-       {(i===index||(!prev&&!previous[i+1]))&&<circle cx={x(i)+'%'} cy={y(p.rate)+'%'} r={i===index?8:4} fill="none" strokeWidth={2} strokeDasharray="3 2"/>}
+       {prev&&<line x1={x(i-1)+'%'} y1={y(prev.value)+'%'} x2={x(i)+'%'} y2={y(p.value)+'%'} strokeWidth={2} strokeDasharray="5 4"/>}
+       {(i===index||(!prev&&!previous[i+1]))&&<circle cx={x(i)+'%'} cy={y(p.value)+'%'} r={i===index?8:4} fill="none" strokeWidth={2} strokeDasharray="3 2"/>}
       </g>
      })}
     </g>)}
@@ -153,8 +164,8 @@ function Trend({report,period,format}:{report:Report,period:number,format:(rate:
      {points.map((p,i)=>{
       const prev=points[i-1]
       return p&&<g key={i}>
-       {prev&&<line x1={x(i-1)+'%'} y1={y(prev.rate)+'%'} x2={x(i)+'%'} y2={y(p.rate)+'%'} strokeWidth={2.25}/>}
-       <circle cx={x(i)+'%'} cy={y(p.rate)+'%'} r={i===index?5:3} fill={i===index?color:'#100c25'} strokeWidth={2}/>
+       {prev&&<line x1={x(i-1)+'%'} y1={y(prev.value)+'%'} x2={x(i)+'%'} y2={y(p.value)+'%'} strokeWidth={2.25}/>}
+       <circle cx={x(i)+'%'} cy={y(p.value)+'%'} r={i===index?5:3} fill={i===index?color:'#100c25'} strokeWidth={2}/>
       </g>
      })}
     </g>)}
@@ -170,11 +181,11 @@ function Trend({report,period,format}:{report:Report,period:number,format:(rate:
    {visible.map(({name,id,color,points,previous})=>{
     const p=points[index],before=previous[index]
     return <div key={id} style={{...group,justifyContent:'space-between',fontSize:13,background:'#ffffff08',borderRadius:9,padding:'8px 10px'}}>
-     <span style={{color}}>{name}</span><span>{p?p.count+' / '+p.visitors+' · '+format(p.rate):'—'}</span>
-     {compare&&<span style={{width:'100%',display:'flex',justifyContent:'space-between',color:'#cec4e4'}}><span>Vorher</span><span>{before?before.count+' / '+before.visitors+' · '+format(before.rate):'—'}</span></span>}
+     <span style={{color}}>{name}</span><span>{describe(p)}</span>
+     {compare&&<span style={{width:'100%',display:'flex',justifyContent:'space-between',color:'#cec4e4'}}><span>Vorher</span><span>{describe(before)}</span></span>}
     </div>
    })}
   </div>
-  <p style={{fontSize:13,color:'#cec4e4',marginBottom:0}}>Tag antippen oder mit den Pfeilen wählen. Die Werte zeigen Abschlüsse je geschätztem Tagesbesucher. Lücken bedeuten fehlende Besucherdaten. Gleiche Werte können sich überlagern.</p>
+  <p style={{fontSize:13,color:'#cec4e4',marginBottom:0}}>Tag antippen oder mit den Pfeilen wählen. {isRate?'Abschlüsse je geschätztem Tagesbesucher. Ohne Besucher bleibt die Quote offen.':metric===1?'Geschätzte Besucher je Tag und Highlight.':'Alle erfassten Aufrufe je Tag, einschließlich wiederholter Besuche.'} Tage vor Messbeginn bleiben leer. Gleiche Werte können sich überlagern.</p>
  </section>
 }
