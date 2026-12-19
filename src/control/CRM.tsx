@@ -1,3 +1,4 @@
+import Instagram from './Instagram';
 import CRMReview from './CRMReview';
 import {useEffect, useRef, useState} from 'react';
 import {ArrowLeft, Building2, CalendarDays, CheckCircle2, ChevronRight, CircleDollarSign, Clock3,
@@ -12,7 +13,7 @@ import './crm.css';
 
 const kinds = ['Notiz', 'Anruf', 'E-Mail', 'Meeting'];
 const sections:Record<View,typeof Users>={
-  'Übersicht':LayoutDashboard, Eingang:Inbox, Prüfliste:CheckCircle2, Kontakte:Users, Unternehmen:Building2,
+  'Übersicht':LayoutDashboard, Instagram:LayoutDashboard, Eingang:Inbox, Prüfliste:CheckCircle2, Kontakte:Users, Unternehmen:Building2,
   Pipeline:Columns3, Aufgaben:ListChecks, Wiedervorlagen:Clock3
 };
 type Props = {
@@ -185,6 +186,7 @@ export default function CRM({api,mark,lock}:Props){
       </div>
       <CRMTasks tasks={tasks} contacts={contacts} today={today} onContact={editContact} edit={editTask} toggle={toggle}/>
     </div>}
+    {!detail&&view==='Instagram'&&<Instagram api={api}/>}
     {!detail&&view==='Übersicht'&&<CRMOverview data={data} today={today} go={go} open={editContact} editDeal={editDeal} editTask={editTask}/>}
     {!detail&&view==='Unternehmen'&&<Companies contacts={contacts} deals={deals} open={editContact} create={company=>editContact({...blankContact,company})}/>}
     {!detail&&view==='Eingang'&&<CRMInbox inquiries={inquiries} contacts={contacts} today={today} refresh={refresh}

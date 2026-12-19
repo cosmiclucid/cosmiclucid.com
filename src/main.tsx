@@ -6,6 +6,8 @@ import "./index.css";
 import "./styles/globals.css";
 import { ScrollToTop } from "./components/ScrollToTop";
 
+import { listenHighlights } from './attribution';
+listenHighlights();
 const root = document.getElementById("root")!;
 
 createRoot(root).render(

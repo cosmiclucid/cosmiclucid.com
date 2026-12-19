@@ -3,6 +3,7 @@ import { useLanguage, translate } from '../../i18n/LanguageProvider';
 import { worlds } from '../planetWorlds';
 "use client";
 
+import { conversion } from '../../attribution';
 import React, { useState } from "react";
 
 
@@ -188,6 +189,7 @@ export default function ContactForm() {
 
     // Finish the local handoff before the visitor navigates away.
     await inbox;
+    conversion("inquiry");
     setStatus("success");
     setMessage("Message sent! Thank you for getting in touch.");
     form.reset();

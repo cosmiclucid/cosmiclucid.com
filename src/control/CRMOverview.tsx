@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {Building2, CalendarDays, ChevronRight, CircleCheck, Columns3, Inbox, ListChecks, UserRound, Users} from 'lucide-react';
 import {displayDate, openDeal, phases, total, type Contact, type Data, type Deal, type Task} from './crmModel';
 
-export type View = 'Übersicht'|'Prüfliste'|'Eingang'|'Kontakte'|'Unternehmen'|'Pipeline'|'Aufgaben'|'Wiedervorlagen';
+export type View = 'Übersicht'|'Instagram'|'Prüfliste'|'Eingang'|'Kontakte'|'Unternehmen'|'Pipeline'|'Aufgaben'|'Wiedervorlagen';
 type Props = {
   data:Data, today:string, go:(v:View)=>void,
   open:(c:Contact)=>void, editTask:(t:Task)=>void, editDeal:(d:Deal)=>void
