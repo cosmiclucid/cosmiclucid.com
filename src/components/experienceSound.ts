@@ -425,13 +425,27 @@ function createMixer() {
     musicPlaying = false;
     window.dispatchEvent(new Event('lucid-music-state'));
   }
+  let filmFadeTimer: number | undefined;
   function quietForFilm() {
-    introGate.gain.cancelScheduledValues(ctx.currentTime);
-    introGate.gain.setValueAtTime(0, ctx.currentTime);
+    // Keep video.play() in the original gesture. Fade only the site mix.
+    const at = ctx.currentTime;
+    const end = at + .55;
+    const cutoff = musicTone.frequency;
+    for (const param of [introGate.gain, cutoff]) {
+      const current = param.value;
+      param.cancelScheduledValues(at);
+      param.setValueAtTime(current, at);
+    }
+    cutoff.exponentialRampToValueAtTime(260, at + .45);
+    introGate.gain.linearRampToValueAtTime(0, end);
     priming = undefined;
-    pauseMusic();
+    window.clearTimeout(filmFadeTimer);
+    filmFadeTimer = window.setTimeout(pauseMusic, 600);
   }
   function openAfterFilm() {
+    window.clearTimeout(filmFadeTimer);
+    introGate.gain.cancelScheduledValues(ctx.currentTime);
+    musicTone.frequency.cancelScheduledValues(ctx.currentTime);
     for (const deck of decks.values()) deck.audio.muted = false;
     priming = undefined;
     introGate.gain.setTargetAtTime(1, ctx.currentTime, .035);

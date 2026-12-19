@@ -34,8 +34,8 @@ const sector = (id: PhotoRegion, longitude: number, latitude: number, light: str
   region(id, longitude, latitude, light, { en: title, de: title, es: title, ru: title });
 const audioRegions = [
   sector('music', -34, 0, '#a278ff', 'Music'),
-  sector('sound-design', 36, 0, '#4bd3ef', 'Sound Design'),
-  sector('cosmic-concerts', 112, 42, '#eab760', 'DJ-Sets'),
+  sector('cosmic-concerts', 23, -17, '#eab760', 'DJ-Sets'),
+  sector('sound-design', 112, 42, '#4bd3ef', 'Sound Design'),
   sector('secret', -152, -28, '#a3f2cf', '✧'),
 ];
 const artwork: Record<string, [string, string?]> = {
