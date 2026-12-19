@@ -34,7 +34,8 @@ export default function Instagram({api}:{api:(name:string)=>Promise<unknown>}){
  const dateLabel=(iso:string)=>iso.split('-').reverse().join('.')
  const windowLabel=(start:string,end:string)=>start===end?dateLabel(end):dateLabel(start)+' – '+dateLabel(end)
  const trafficCovered=!!report&&previousStart>=report.start
- function traffic(key:string,metric:0|1){
+ function countCell(key:string,metric:0|1|2|3){
+   const comparable=metric<2?trafficCovered:covered
    const now=sum(key,metric),before=sum(key,metric,previous)
    const delta=now-before
    const color=delta>0?'#70edb6':delta<0?'#ff8b99':'#c4bdd9'
@@ -42,10 +43,10 @@ export default function Instagram({api}:{api:(name:string)=>Promise<unknown>}){
    const amount=pct>0&&pct<0.01?'unter 0,01':pct.toLocaleString('de-DE',{maximumFractionDigits:2})
    const direction=delta>0?'↑':delta<0?'↓':'→'
    const label=before===0?(now?'↑ Neu':'→ unverändert'):direction+' '+amount+' %'
-   return <td style={cell}>
+   return <td key={metric} style={cell}>
      {now.toLocaleString('de-DE')}
      <span style={{display:'block',fontSize:12,color:'#c4bdd9'}}>
-       {trafficCovered?<><span>vorher {before.toLocaleString('de-DE')} </span><span style={{color,fontWeight:700}}>{label}</span></>:'—'}
+       {comparable?<><span style={{display:'block'}}>vorher {before.toLocaleString('de-DE')} </span><span style={{color,fontWeight:700}}>{label}</span></>:'—'}
      </span>
    </td>
  }
@@ -59,7 +60,7 @@ export default function Instagram({api}:{api:(name:string)=>Promise<unknown>}){
    const direction=diff>0?'↑':diff<0?'↓':'→'
    const color=diff>0?'#70edb6':diff<0?'#ff8b99':'#c4bdd9'
    return <span style={{display:'block',fontSize:12,fontWeight:500,color:'#c4bdd9'}}>
-     vorher {format(before)} <span style={{color,fontWeight:700}}>{direction} {diff===0?'0':amount} Pp.</span>
+     vorher {format(before)} <span style={{display:'block',color,fontWeight:700}}>{direction} {diff===0?'0':amount} Pp.</span>
    </span>
  }
  const cell={padding:'12px 8px',whiteSpace:'nowrap' as const,borderBottom:'1px solid #ffffff20',textAlign:'right' as const}
@@ -77,12 +78,12 @@ export default function Instagram({api}:{api:(name:string)=>Promise<unknown>}){
   <div style={{color:'#cec4e4'}}>Vergleich mit {windowLabel(previousStart,previousEnd)}</div>
   <div style={{fontSize:13,color:'#cec4e4'}}>{covered?'Pp. = Prozentpunkte. Ohne Besucher in einem der Zeiträume erscheint „—“.':'Für den vollständigen Vergleich fehlen noch frühere Messdaten.'}</div>
  </div>
- {trafficCovered&&<div style={{fontSize:13,color:'#cec4e4',marginBottom:8}}>Aufrufe und Besucher in Prozent gegenüber dem Vorzeitraum. „Neu“ bedeutet, dass der Vorwert null war und jetzt Besuche vorliegen.</div>}
+ {trafficCovered&&<div style={{fontSize:13,color:'#cec4e4',marginBottom:8}}>Die Veränderung der absoluten Zahlen steht in Prozent. „Neu“ bedeutet, dass der Wert von null auf mindestens eins gestiegen ist.</div>}
  <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',color:'inherit',fontSize:14}}><thead><tr>{['Highlight','Aufrufe',period===1?'Besucher ≈':'Besuchertage ≈','Mit Termin','Terminquote','Mit Anfrage','Anfragequote'].map((x,i)=><th key={x} style={{...cell,...(!i?{position:'sticky' as const,left:0,background:'#15112b'}:{}),textAlign:i?'right':'left'}}>{x}</th>)}</tr></thead>
- <tbody>{rows.map(({key,name,values},i)=><tr key={key}><td style={{...cell,textAlign:'left',position:'sticky',left:0,background:'#15112b'}}>{name}<div style={{height:4,marginTop:6,background:'#ffffff14'}}><div style={{height:4,width:(100*sum(key,0)/(total||1))+'%',background:colors[i]}}/></div></td>{traffic(key,0)}{traffic(key,1)}{values.flatMap((rate,col)=>{
+ <tbody>{rows.map(({key,name,values},i)=><tr key={key}><td style={{...cell,textAlign:'left',position:'sticky',left:0,background:'#15112b'}}>{name}<div style={{height:4,marginTop:6,background:'#ffffff14'}}><div style={{height:4,width:(100*sum(key,0)/(total||1))+'%',background:colors[i]}}/></div></td>{countCell(key,0)}{countCell(key,1)}{values.flatMap((rate,col)=>{
    const top=rate!==null && rate>0 && rate===best[col]
    return [
-     <td key={'count'+col} style={cell}>{sum(key,col+2)}</td>,
+     countCell(key,col===0?2:3),
      <td key={'rate'+col} style={{...cell,fontVariantNumeric:'tabular-nums',fontWeight:600,color:top?'#76f4c2':'inherit'}}>
        {top&&<span aria-label="Höchste Quote" title="Höchste Quote">★ </span>}{format(rate)}{change(key,col,rate)}
      </td>
