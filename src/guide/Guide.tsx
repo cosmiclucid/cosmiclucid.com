@@ -192,7 +192,8 @@ export function Guide({children,className,hint:tip}:{hint?:string;children:(open
       }
       const node=bubble.current;
       if(node){
-        const side=!open && headY-y<82+bubbleHeight ? (headX>x+w/2?'left':'right') : '';
+        const compactAudio = /^\/portfolio\/audio\/?$/.test(path) && w <= 640 && h <= 760;
+        const side=!open && (compactAudio || headY-y<82+bubbleHeight) ? (headX>x+w/2?'left':'right') : '';
         if(node.dataset.side!==side)node.dataset.side=side;
         node.style.visibility=!open && (headY<y || headY>y+h) ? 'hidden':'';
         const left=clampX(side==='left' ? headX-bubbleWidth-23 : side==='right' ? headX+23 : headX-bubbleWidth/2,bubbleWidth);
@@ -203,7 +204,7 @@ export function Guide({children,className,hint:tip}:{hint?:string;children:(open
       frame=requestAnimationFrame(place);
     }
     place(); return ()=>cancelAnimationFrame(frame);
-  },[open,hint]);
+  },[open,hint,path]);
   useEffect(() => {
     if (!open) return;
     input.current?.focus({preventScroll:true});
