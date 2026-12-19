@@ -36,8 +36,9 @@ export default function Instagram({api}:{api:(name:string)=>Promise<unknown>}){
  {Date.now()/1000-report.updated>120&&<p role="alert">Stand veraltet. Erfassung prüfen.</p>}
  <div style={{fontSize:21,fontWeight:600}}>{total} Aufrufe · {sum('all',1)} {period===1?'Besucher (ca.)':'Besuchertage (ca.)'}</div>
  <div style={{margin:'12px 0',display:'flex',gap:24,flexWrap:'wrap'}}><strong>{sum('all',2)} mit Termin · {format(rates('all')[0])}</strong><strong>{sum('all',3)} mit Anfrage · {format(rates('all')[1])}</strong></div>
+ {period>1&&<Trend report={report} period={period} format={format}/>}
  <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',color:'inherit',fontSize:14}}><thead><tr>{['Highlight','Aufrufe',period===1?'Besucher ≈':'Besuchertage ≈','Mit Termin','Terminquote','Mit Anfrage','Anfragequote'].map((x,i)=><th key={x} style={{...cell,textAlign:i?'right':'left'}}>{x}</th>)}</tr></thead>
- <tbody>{rows.map(({key,name,values},i)=><tr key={key}><td style={{...cell,textAlign:'left'}}>{name}<div style={{height:4,marginTop:6,background:'#ffffff14'}}><div style={{height:4,width:(100*sum(key,0)/(total||1))+'%',background:['#c68bff','#b875ff','#25dbff','#ff67c2','#bacfff','#9274ff','#ffc56b'][i]}}/></div></td><td style={cell}>{sum(key,0)}</td><td style={cell}>{sum(key,1)}</td>{values.flatMap((rate,col)=>{
+ <tbody>{rows.map(({key,name,values},i)=><tr key={key}><td style={{...cell,textAlign:'left'}}>{name}<div style={{height:4,marginTop:6,background:'#ffffff14'}}><div style={{height:4,width:(100*sum(key,0)/(total||1))+'%',background:colors[i]}}/></div></td><td style={cell}>{sum(key,0)}</td><td style={cell}>{sum(key,1)}</td>{values.flatMap((rate,col)=>{
    const top=rate!==null && rate>0 && rate===best[col]
    return [
      <td key={'count'+col} style={cell}>{sum(key,col+2)}</td>,
@@ -52,4 +53,83 @@ export default function Instagram({api}:{api:(name:string)=>Promise<unknown>}){
  <p style={{color:'#cec4e4'}}>Gezählt werden erfolgreiche Seitenaufrufe der markierten Links, auch wenn sie geteilt wurden. Pro Tag und Highlight zählen gleiche IP und Browserkennung einmal, in der Gesamtsumme auch über Highlights hinweg nur einmal. Mehrere Tage werden addiert. Das ist eine Schätzung, keine Zahl eindeutiger Personen.</p>
  </>}
  </div>
+}
+
+const colors=['#cb99ff','#ff926e','#25dbff','#ff67c2','#bacfff','#8980ff','#ffc94d']
+function Trend({report,period,format}:{report:Report,period:number,format:(rate:number|null)=>string}){
+ const [metric,setMetric]=useState(2)
+ const [hidden,hide]=useState<string[]>([])
+ const [offset,setOffset]=useState(0)
+ useEffect(()=>setOffset(0),[period])
+ const index=Math.max(0,period-1-offset)
+ const dates=Array.from({length:period},(_,i)=>
+   new Date(Date.parse(report.today)-(period-1-i)*86400000).toISOString().slice(0,10))
+ const short=(date:string)=>date.slice(8)+'.'+date.slice(5,7)+'.'
+ const series=Object.entries(labels).map(([id,name],i)=>({
+   id,name,color:colors[i],points:dates.map(date=>{
+     const row=report.days[date]?.[id]
+     if(date<(report.conversionsSince||report.start)||!row?.[1])return null
+     const count=row[metric]??0
+     return {rate:count/row[1],count,visitors:row[1]}
+   })
+ }))
+ const visible=series.filter(s=>!hidden.includes(s.id))
+ const values=visible.flatMap(s=>s.points.flatMap(p=>p?[p.rate]:[]))
+ const peak=Math.max(0,...values)*100
+ const max=[1,2,5,10,20,40,60,80,100].find(n=>n>=peak)??Math.ceil(peak)
+ const x=(i:number)=>100*i/(period-1)
+ const y=(rate:number)=>100-rate*10000/max
+ const ticks=period===7?[0,2,4,6]:[0,7,14,21,29]
+ const metricName=metric===2?'Terminquote':'Anfragequote'
+ const group={display:'flex',gap:6,flexWrap:'wrap' as const,alignItems:'center'}
+ return <section aria-label="Tagesverlauf" style={{padding:14,margin:'18px 0',border:'1px solid #ffffff24',borderRadius:18,background:'#100c25',minWidth:0}}>
+  <div style={{...group,justifyContent:'space-between'}}>
+   <h4>Tagesverlauf · {period} Tage</h4>
+   <div style={group}>{['Terminquote','Anfragequote'].map((name,i)=>
+    <button key={name} aria-pressed={metric===i+2} style={{background:metric===i+2?'#6744bf':undefined}} onClick={()=>setMetric(i+2)}>{name}</button>)}</div>
+  </div>
+  <div style={{...group,marginTop:14}}>
+   {series.map(({id,name,color})=>{
+    const off=hidden.includes(id)
+    return <button key={id} disabled={!off&&visible.length===1} aria-pressed={!off} style={{padding:'6px 9px',fontSize:13,color:off?'#a29bbb':color,border:'1px solid '+(off?'#ffffff20':color+'65'),borderRadius:20}}
+      onClick={()=>hide(off?hidden.filter(h=>h!==id):visible.length===1?hidden:[...hidden,id])}>{off?'○':'●'} {name}</button>
+   })}
+   {!!hidden.length&&<button onClick={()=>hide([])}>Alle zeigen</button>}
+  </div>
+  <div style={{position:'relative',height:208,margin:'26px 19px 42px 53px',touchAction:'pan-y',cursor:'crosshair'}}
+    onPointerMove={e=>{if(e.pointerType==='mouse'||e.buttons){const rect=e.currentTarget.getBoundingClientRect();setOffset(Math.round((1-Math.min(1,Math.max(0,(e.clientX-rect.left)/rect.width)))*(period-1)))}}}
+    onPointerDown={e=>{const rect=e.currentTarget.getBoundingClientRect();setOffset(Math.round((1-(e.clientX-rect.left)/rect.width)*(period-1)))}}>
+   {[0,1,2,3,4].map(v=><div key={v} style={{position:'absolute',top:v*25+'%',width:'100%',borderTop:'1px solid #ffffff1f'}}>
+    <span style={{position:'absolute',right:'102%',transform:'translateY(-50%)',fontSize:11,color:'#c9c4df',whiteSpace:'nowrap'}}>{(max*(4-v)/4).toLocaleString('de-DE')} %</span>
+   </div>)}
+   {ticks.map(i=><span key={i} style={{position:'absolute',top:'105%',whiteSpace:'nowrap',left:x(i)+'%',fontSize:'clamp(10px,2.5vw,12px)',transform:'translateX(-50%)',color:'#c9c4df'}}>{short(dates[i])}</span>)}
+   <svg role="img" aria-label={metricName+' pro Highlight und Tag'} width="100%" height="100%" style={{position:'absolute',inset:0,width:'100%',height:'100%',overflow:'visible'}}>
+    <line x1={x(index)+'%'} x2={x(index)+'%'} y2="100%" stroke="#e9ddff80" strokeDasharray="4 4"/>
+    {visible.map(({id,color,points})=><g key={id} stroke={color}>
+     {points.map((p,i)=>{
+      const prev=points[i-1]
+      return p&&<g key={i}>
+       {prev&&<line x1={x(i-1)+'%'} y1={y(prev.rate)+'%'} x2={x(i)+'%'} y2={y(p.rate)+'%'} strokeWidth={2.25}/>}
+       <circle cx={x(i)+'%'} cy={y(p.rate)+'%'} r={i===index?5:3} fill={i===index?color:'#100c25'} strokeWidth={2}/>
+      </g>
+     })}
+    </g>)}
+   </svg>
+   {!values.length&&<div style={{position:'absolute',inset:'25% 0',display:'grid',placeItems:'center',textAlign:'center',background:'#100c25e6'}}>Noch keine Besucherdaten für diese Auswahl</div>}
+  </div>
+  <div style={{...group,justifyContent:'space-between'}}>
+   <button aria-label="Vorheriger Tag" disabled={index===0} onClick={()=>setOffset(offset+1)}>←</button>
+   <strong>{short(dates[index])}{dates[index].slice(0,4)}{offset===0?' · Heute':''}</strong>
+   <button aria-label="Nächster Tag" disabled={offset===0} onClick={()=>setOffset(offset-1)}>→</button>
+  </div>
+  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,210px),1fr))',gap:8,marginTop:12}}>
+   {visible.map(({name,id,color,points})=>{
+    const p=points[index]
+    return <div key={id} style={{...group,justifyContent:'space-between',fontSize:13,background:'#ffffff08',borderRadius:9,padding:'8px 10px'}}>
+     <span style={{color}}>{name}</span><span>{p?p.count+' / '+p.visitors+' · '+format(p.rate):'—'}</span>
+    </div>
+   })}
+  </div>
+  <p style={{fontSize:13,color:'#cec4e4',marginBottom:0}}>Tag antippen oder mit den Pfeilen wählen. Die Werte zeigen Abschlüsse je geschätztem Tagesbesucher. Lücken bedeuten fehlende Besucherdaten. Gleiche Werte können sich überlagern.</p>
+ </section>
 }
