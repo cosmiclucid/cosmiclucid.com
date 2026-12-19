@@ -3,6 +3,7 @@ const labels={'meet-louis':'Meet Louis',fitness:'Fitness',music:'Music',film:'Fi
 type Report={conversionsSince?:string,today:string,start:string,updated:number,days:Record<string,Record<string,number[]>>}
 export default function Instagram({api}:{api:(name:string)=>Promise<unknown>}){
  const [report,set]=useState<Report>(),[period,select]=useState(7),[error,fail]=useState(false),[reload,refresh]=useState(0)
+ const [sort,setSort]=useState<{column:number,asc:boolean}|null>(null)
  useEffect(()=>{
   let active=true
   async function load(){try{
@@ -24,7 +25,17 @@ export default function Instagram({api}:{api:(name:string)=>Promise<unknown>}){
    const visitors=sum(key,1)
    return [2,3].map(index=>visitors ? sum(key,index)/visitors : null)
  }
- const rows=Object.entries(labels).map(([key,name])=>({key,name,values:rates(key)}))
+ const rows=Object.entries(labels).map(([key,name],i)=>{
+   const values=rates(key)
+   return {key,name,values,color:colors[i],metrics:[sum(key,0),sum(key,1),sum(key,2),values[0],sum(key,3),values[1]]}
+ })
+ if(sort) rows.sort((a,b)=>{
+   const direction=sort.asc?1:-1
+   if(sort.column===0)return direction*a.name.localeCompare(b.name,'de')
+   const x=a.metrics[sort.column-1],y=b.metrics[sort.column-1]
+   if(x==null || y==null)return Number(x==null)-Number(y==null)
+   return direction*(x-y)
+ })
  const best=[0,1].map(i=>Math.max(0,...rows.map(row=>row.values[i]??0)))
  function format(rate:number|null){
    if(rate===null)return '—'
@@ -79,8 +90,16 @@ export default function Instagram({api}:{api:(name:string)=>Promise<unknown>}){
   <div style={{fontSize:13,color:'#cec4e4'}}>{covered?'Pp. = Prozentpunkte. Ohne Besucher in einem der Zeiträume erscheint „—“.':'Für den vollständigen Vergleich fehlen noch frühere Messdaten.'}</div>
  </div>
  {trafficCovered&&<div style={{fontSize:13,color:'#cec4e4',marginBottom:8}}>Die Veränderung der absoluten Zahlen steht in Prozent. „Neu“ bedeutet, dass der Wert von null auf mindestens eins gestiegen ist.</div>}
- <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',color:'inherit',fontSize:14}}><thead><tr>{['Highlight','Aufrufe',period===1?'Besucher ≈':'Besuchertage ≈','Mit Termin','Terminquote','Mit Anfrage','Anfragequote'].map((x,i)=><th key={x} style={{...cell,...(!i?{position:'sticky' as const,left:0,background:'#15112b'}:{}),textAlign:i?'right':'left'}}>{x}</th>)}</tr></thead>
- <tbody>{rows.map(({key,name,values},i)=><tr key={key}><td style={{...cell,textAlign:'left',position:'sticky',left:0,background:'#15112b'}}>{name}<div style={{height:4,marginTop:6,background:'#ffffff14'}}><div style={{height:4,width:(100*sum(key,0)/(total||1))+'%',background:colors[i]}}/></div></td>{countCell(key,0)}{countCell(key,1)}{values.flatMap((rate,col)=>{
+ <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',color:'inherit',fontSize:14}}><thead><tr>{['Highlight','Aufrufe',period===1?'Besucher ≈':'Besuchertage ≈','Mit Termin','Terminquote','Mit Anfrage','Anfragequote'].map((x,i)=>{
+   const active=sort?.column===i
+   return <th key={i} scope="col" aria-sort={active?(sort.asc?'ascending':'descending'):undefined} style={{...cell,...(!i?{position:'sticky' as const,left:0,background:'#15112b'}:{}),textAlign:i?'right':'left'}}>
+     <button type="button" aria-label={x+' sortieren'} onClick={()=>setSort({column:i,asc:active?!sort.asc:i===0})}
+       style={{background:'transparent',border:0,padding:'6px 0',minHeight:32,font:'inherit',color:active?'#d4b4ff':'inherit',cursor:'pointer'}}>
+       {x} <span aria-hidden="true" style={{opacity:active?1:0.6}}>{active?(sort.asc?'↑':'↓'):'↕'}</span>
+     </button>
+   </th>
+ })}</tr></thead>
+ <tbody>{rows.map(({key,name,values,color})=><tr key={key}><td style={{...cell,textAlign:'left',position:'sticky',left:0,background:'#15112b'}}>{name}<div style={{height:4,marginTop:6,background:'#ffffff14'}}><div style={{height:4,width:(100*sum(key,0)/(total||1))+'%',background:color}}/></div></td>{countCell(key,0)}{countCell(key,1)}{values.flatMap((rate,col)=>{
    const top=rate!==null && rate>0 && rate===best[col]
    return [
      countCell(key,col===0?2:3),
