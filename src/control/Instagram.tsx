@@ -86,19 +86,22 @@ function Trend({report,period,format}:{report:Report,period:number,format:(rate:
  const [offset,setOffset]=useState(0)
  useEffect(()=>setOffset(0),[period])
  const index=Math.max(0,period-1-offset)
+ const [compare,toggle]=useState(true)
  const dates=Array.from({length:period},(_,i)=>
    new Date(Date.parse(report.today)-(period-1-i)*86400000).toISOString().slice(0,10))
  const short=(date:string)=>date.slice(8)+'.'+date.slice(5,7)+'.'
- const series=Object.entries(labels).map(([id,name],i)=>({
-   id,name,color:colors[i],points:dates.map(date=>{
+ const prior=dates.map(d=>new Date(Date.parse(d)-period*86400000).toISOString().slice(0,10))
+ const pointsFor=(id:string,windowDates:string[])=>windowDates.map(date=>{
      const row=report.days[date]?.[id]
      if(date<(report.conversionsSince||report.start)||!row?.[1])return null
      const count=row[metric]??0
      return {rate:count/row[1],count,visitors:row[1]}
    })
+ const series=Object.entries(labels).map(([id,name],i)=>({
+   id,name,color:colors[i],points:pointsFor(id,dates),previous:pointsFor(id,prior)
  }))
  const visible=series.filter(s=>!hidden.includes(s.id))
- const values=visible.flatMap(s=>s.points.flatMap(p=>p?[p.rate]:[]))
+ const values=visible.flatMap(s=>(compare?s.points.concat(s.previous):s.points).flatMap(p=>p?[p.rate]:[]))
  const peak=Math.max(0,...values)*100
  const max=[1,2,5,10,20,40,60,80,100].find(n=>n>=peak)??Math.ceil(peak)
  const x=(i:number)=>100*i/(period-1)
@@ -120,6 +123,13 @@ function Trend({report,period,format}:{report:Report,period:number,format:(rate:
    })}
    {!!hidden.length&&<button onClick={()=>hide([])}>Alle zeigen</button>}
   </div>
+  <div style={{...group,marginTop:16,gap:12,fontSize:13}}>
+   <span><span style={{display:'inline-block',width:26,borderTop:'2px solid',verticalAlign:'middle'}}/> Aktuell · {short(dates[0])} – {short(dates[period-1])}</span>
+   <button aria-pressed={compare} aria-label="Vorzeitraum" onClick={()=>toggle(!compare)} style={{color:compare?'#eeeaff':'#b8b2cf',padding:'6px 9px',fontSize:13}}>
+    <span style={{display:'inline-block',width:26,borderTop:'2px dashed',verticalAlign:'middle'}}/> Vorzeitraum · {short(prior[0])} – {short(prior[period-1])} {compare?'✓':'+'}
+   </button>
+  </div>
+  {compare&&!visible.some(s=>s.previous.some(Boolean))&&<div style={{color:'#cec4e4',fontSize:13,marginTop:6}}>Für diese Auswahl gibt es im Vorzeitraum noch keine Messwerte.</div>}
   <div style={{position:'relative',height:208,margin:'26px 19px 42px 53px',touchAction:'pan-y',cursor:'crosshair'}}
     onPointerMove={e=>{if(e.pointerType==='mouse'||e.buttons){const rect=e.currentTarget.getBoundingClientRect();setOffset(Math.round((1-Math.min(1,Math.max(0,(e.clientX-rect.left)/rect.width)))*(period-1)))}}}
     onPointerDown={e=>{const rect=e.currentTarget.getBoundingClientRect();setOffset(Math.round((1-(e.clientX-rect.left)/rect.width)*(period-1)))}}>
@@ -129,6 +139,16 @@ function Trend({report,period,format}:{report:Report,period:number,format:(rate:
    {ticks.map(i=><span key={i} style={{position:'absolute',top:'105%',whiteSpace:'nowrap',left:x(i)+'%',fontSize:'clamp(10px,2.5vw,12px)',transform:'translateX(-50%)',color:'#c9c4df'}}>{short(dates[i])}</span>)}
    <svg role="img" aria-label={metricName+' pro Highlight und Tag'} width="100%" height="100%" style={{position:'absolute',inset:0,width:'100%',height:'100%',overflow:'visible'}}>
     <line x1={x(index)+'%'} x2={x(index)+'%'} y2="100%" stroke="#e9ddff80" strokeDasharray="4 4"/>
+    {compare&&visible.map(({id,color,previous})=><g key={id} stroke={color} opacity={0.78} data-prior={id}>
+     {previous.map((p,i)=>{
+      if(!p)return null
+      const prev=previous[i-1]
+      return <g key={i}>
+       {prev&&<line x1={x(i-1)+'%'} y1={y(prev.rate)+'%'} x2={x(i)+'%'} y2={y(p.rate)+'%'} strokeWidth={2} strokeDasharray="5 4"/>}
+       {(i===index||(!prev&&!previous[i+1]))&&<circle cx={x(i)+'%'} cy={y(p.rate)+'%'} r={i===index?8:4} fill="none" strokeWidth={2} strokeDasharray="3 2"/>}
+      </g>
+     })}
+    </g>)}
     {visible.map(({id,color,points})=><g key={id} stroke={color}>
      {points.map((p,i)=>{
       const prev=points[i-1]
@@ -143,14 +163,15 @@ function Trend({report,period,format}:{report:Report,period:number,format:(rate:
   </div>
   <div style={{...group,justifyContent:'space-between'}}>
    <button aria-label="Vorheriger Tag" disabled={index===0} onClick={()=>setOffset(offset+1)}>←</button>
-   <strong>{short(dates[index])}{dates[index].slice(0,4)}{offset===0?' · Heute':''}</strong>
+   <div style={{textAlign:'center'}}><strong>{short(dates[index])}{dates[index].slice(0,4)}{offset===0?' · Heute':''}</strong>{compare&&<div style={{fontSize:13,color:'#cec4e4'}}>vs. {short(prior[index])}{prior[index].slice(0,4)}</div>}</div>
    <button aria-label="Nächster Tag" disabled={offset===0} onClick={()=>setOffset(offset-1)}>→</button>
   </div>
   <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,210px),1fr))',gap:8,marginTop:12}}>
-   {visible.map(({name,id,color,points})=>{
-    const p=points[index]
+   {visible.map(({name,id,color,points,previous})=>{
+    const p=points[index],before=previous[index]
     return <div key={id} style={{...group,justifyContent:'space-between',fontSize:13,background:'#ffffff08',borderRadius:9,padding:'8px 10px'}}>
      <span style={{color}}>{name}</span><span>{p?p.count+' / '+p.visitors+' · '+format(p.rate):'—'}</span>
+     {compare&&<span style={{width:'100%',display:'flex',justifyContent:'space-between',color:'#cec4e4'}}><span>Vorher</span><span>{before?before.count+' / '+before.visitors+' · '+format(before.rate):'—'}</span></span>}
     </div>
    })}
   </div>
