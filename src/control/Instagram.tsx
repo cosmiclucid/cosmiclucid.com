@@ -12,9 +12,12 @@ export default function Instagram({api}:{api:(name:string)=>Promise<unknown>}){
   load();const timer=setInterval(load,30000)
   return ()=>{active=false;clearInterval(timer)}
  },[api,reload])
- const since=report?new Date(Date.parse(report.today)-(period-1)*86400000).toISOString().slice(0,10):''
- const days=Object.entries(report?.days||{}).filter(([date])=>date>=since)
- const sum=(key:string,index:number)=>days.reduce((acc,[,row])=>acc+(row[key]?.[index]||0),0)
+ const dateAt=(offset:number)=>report?new Date(Date.parse(report.today)-offset*86400000).toISOString().slice(0,10):''
+ const since=dateAt(period-1), previousStart=dateAt(2*period-1), previousEnd=dateAt(period)
+ const covered=!!report && previousStart>=report.start && previousStart>=(report.conversionsSince||report.start)
+ const range=(from:string,to:string)=>Object.entries(report?.days||{}).filter(([date])=>date>=from&&date<=to)
+ const days=range(since,dateAt(0)), previous=range(previousStart,previousEnd)
+ const sum=(key:string,index:number,entries=days)=>entries.reduce((acc,[,row])=>acc+(row[key]?.[index]||0),0)
  const total=sum('all',0)
  const percent=new Intl.NumberFormat('de-DE',{style:'percent',minimumFractionDigits:1,maximumFractionDigits:2})
  const rates=(key:string)=>{
@@ -28,6 +31,21 @@ export default function Instagram({api}:{api:(name:string)=>Promise<unknown>}){
    if(rate>0 && rate<0.0001)return '< 0,01 %'
    return percent.format(rate)
  }
+ const dateLabel=(iso:string)=>iso.split('-').reverse().join('.')
+ const windowLabel=(start:string,end:string)=>start===end?dateLabel(end):dateLabel(start)+' – '+dateLabel(end)
+ function change(key:string,col:number,current:number|null){
+   const visitors=sum(key,1,previous)
+   if(current===null)return null
+   if(!covered||!visitors)return <span style={{display:'block',color:'#b8b2cf',fontSize:12}}>—</span>
+   const before=sum(key,col+2,previous)/visitors
+   const diff=(current-before)*100
+   const amount=Math.abs(diff)<0.01?'unter 0,01':Math.abs(diff).toLocaleString('de-DE',{maximumFractionDigits:2})
+   const direction=diff>0?'↑':diff<0?'↓':'→'
+   const color=diff>0?'#70edb6':diff<0?'#ff8b99':'#c4bdd9'
+   return <span style={{display:'block',fontSize:12,fontWeight:500,color:'#c4bdd9'}}>
+     vorher {format(before)} <span style={{color,fontWeight:700}}>{direction} {diff===0?'0':amount} Pp.</span>
+   </span>
+ }
  const cell={padding:'12px 8px',whiteSpace:'nowrap' as const,borderBottom:'1px solid #ffffff20',textAlign:'right' as const}
  return <div style={{maxWidth:940,margin:'0 auto',padding:12,color:'#eeeaff',font:'15px/1.5 system-ui'}}>
  <div className="crm-toolbar"><h3>Instagram · Highlights</h3><button onClick={()=>refresh(x=>x+1)}>Aktualisieren</button></div>
@@ -35,15 +53,21 @@ export default function Instagram({api}:{api:(name:string)=>Promise<unknown>}){
  {error?<p role="alert">Abruf fehlgeschlagen. Bitte erneut anmelden oder aktualisieren.</p>:!report?<p>Lädt …</p>:<>
  {Date.now()/1000-report.updated>120&&<p role="alert">Stand veraltet. Erfassung prüfen.</p>}
  <div style={{fontSize:21,fontWeight:600}}>{total} Aufrufe · {sum('all',1)} {period===1?'Besucher (ca.)':'Besuchertage (ca.)'}</div>
- <div style={{margin:'12px 0',display:'flex',gap:24,flexWrap:'wrap'}}><strong>{sum('all',2)} mit Termin · {format(rates('all')[0])}</strong><strong>{sum('all',3)} mit Anfrage · {format(rates('all')[1])}</strong></div>
+ <div style={{margin:'12px 0',display:'flex',gap:24,flexWrap:'wrap'}}><strong>{sum('all',2)} mit Termin · {format(rates('all')[0])}{change('all',0,rates('all')[0])}</strong><strong>{sum('all',3)} mit Anfrage · {format(rates('all')[1])}{change('all',1,rates('all')[1])}</strong></div>
  {period>1&&<Trend report={report} period={period} format={format}/>}
- <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',color:'inherit',fontSize:14}}><thead><tr>{['Highlight','Aufrufe',period===1?'Besucher ≈':'Besuchertage ≈','Mit Termin','Terminquote','Mit Anfrage','Anfragequote'].map((x,i)=><th key={x} style={{...cell,textAlign:i?'right':'left'}}>{x}</th>)}</tr></thead>
- <tbody>{rows.map(({key,name,values},i)=><tr key={key}><td style={{...cell,textAlign:'left'}}>{name}<div style={{height:4,marginTop:6,background:'#ffffff14'}}><div style={{height:4,width:(100*sum(key,0)/(total||1))+'%',background:colors[i]}}/></div></td><td style={cell}>{sum(key,0)}</td><td style={cell}>{sum(key,1)}</td>{values.flatMap((rate,col)=>{
+ <div style={{margin:'18px 0 10px',fontSize:14}}>
+  <strong>Zeitraumvergleich</strong>
+  <div>{windowLabel(since,report.today)} · bis jetzt</div>
+  <div style={{color:'#cec4e4'}}>Vergleich mit {windowLabel(previousStart,previousEnd)}</div>
+  <div style={{fontSize:13,color:'#cec4e4'}}>{covered?'Pp. = Prozentpunkte. Ohne Besucher in einem der Zeiträume erscheint „—“.':'Für den vollständigen Vergleich fehlen noch frühere Messdaten.'}</div>
+ </div>
+ <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',color:'inherit',fontSize:14}}><thead><tr>{['Highlight','Aufrufe',period===1?'Besucher ≈':'Besuchertage ≈','Mit Termin','Terminquote','Mit Anfrage','Anfragequote'].map((x,i)=><th key={x} style={{...cell,...(!i?{position:'sticky' as const,left:0,background:'#15112b'}:{}),textAlign:i?'right':'left'}}>{x}</th>)}</tr></thead>
+ <tbody>{rows.map(({key,name,values},i)=><tr key={key}><td style={{...cell,textAlign:'left',position:'sticky',left:0,background:'#15112b'}}>{name}<div style={{height:4,marginTop:6,background:'#ffffff14'}}><div style={{height:4,width:(100*sum(key,0)/(total||1))+'%',background:colors[i]}}/></div></td><td style={cell}>{sum(key,0)}</td><td style={cell}>{sum(key,1)}</td>{values.flatMap((rate,col)=>{
    const top=rate!==null && rate>0 && rate===best[col]
    return [
      <td key={'count'+col} style={cell}>{sum(key,col+2)}</td>,
      <td key={'rate'+col} style={{...cell,fontVariantNumeric:'tabular-nums',fontWeight:600,color:top?'#76f4c2':'inherit'}}>
-       {top&&<span aria-label="Höchste Quote" title="Höchste Quote">★ </span>}{format(rate)}
+       {top&&<span aria-label="Höchste Quote" title="Höchste Quote">★ </span>}{format(rate)}{change(key,col,rate)}
      </td>
    ]
  })}</tr>)}</tbody></table></div>
