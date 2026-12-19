@@ -33,6 +33,22 @@ export default function Instagram({api}:{api:(name:string)=>Promise<unknown>}){
  }
  const dateLabel=(iso:string)=>iso.split('-').reverse().join('.')
  const windowLabel=(start:string,end:string)=>start===end?dateLabel(end):dateLabel(start)+' – '+dateLabel(end)
+ const trafficCovered=!!report&&previousStart>=report.start
+ function traffic(key:string,metric:0|1){
+   const now=sum(key,metric),before=sum(key,metric,previous)
+   const delta=now-before
+   const color=delta>0?'#70edb6':delta<0?'#ff8b99':'#c4bdd9'
+   const pct=before?Math.abs(delta)*100/before:0
+   const amount=pct>0&&pct<0.01?'unter 0,01':pct.toLocaleString('de-DE',{maximumFractionDigits:2})
+   const direction=delta>0?'↑':delta<0?'↓':'→'
+   const label=before===0?(now?'↑ Neu':'→ unverändert'):direction+' '+amount+' %'
+   return <td style={cell}>
+     {now.toLocaleString('de-DE')}
+     <span style={{display:'block',fontSize:12,color:'#c4bdd9'}}>
+       {trafficCovered?<><span>vorher {before.toLocaleString('de-DE')} </span><span style={{color,fontWeight:700}}>{label}</span></>:'—'}
+     </span>
+   </td>
+ }
  function change(key:string,col:number,current:number|null){
    const visitors=sum(key,1,previous)
    if(current===null)return null
@@ -61,8 +77,9 @@ export default function Instagram({api}:{api:(name:string)=>Promise<unknown>}){
   <div style={{color:'#cec4e4'}}>Vergleich mit {windowLabel(previousStart,previousEnd)}</div>
   <div style={{fontSize:13,color:'#cec4e4'}}>{covered?'Pp. = Prozentpunkte. Ohne Besucher in einem der Zeiträume erscheint „—“.':'Für den vollständigen Vergleich fehlen noch frühere Messdaten.'}</div>
  </div>
+ {trafficCovered&&<div style={{fontSize:13,color:'#cec4e4',marginBottom:8}}>Aufrufe und Besucher in Prozent gegenüber dem Vorzeitraum. „Neu“ bedeutet, dass der Vorwert null war und jetzt Besuche vorliegen.</div>}
  <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',color:'inherit',fontSize:14}}><thead><tr>{['Highlight','Aufrufe',period===1?'Besucher ≈':'Besuchertage ≈','Mit Termin','Terminquote','Mit Anfrage','Anfragequote'].map((x,i)=><th key={x} style={{...cell,...(!i?{position:'sticky' as const,left:0,background:'#15112b'}:{}),textAlign:i?'right':'left'}}>{x}</th>)}</tr></thead>
- <tbody>{rows.map(({key,name,values},i)=><tr key={key}><td style={{...cell,textAlign:'left',position:'sticky',left:0,background:'#15112b'}}>{name}<div style={{height:4,marginTop:6,background:'#ffffff14'}}><div style={{height:4,width:(100*sum(key,0)/(total||1))+'%',background:colors[i]}}/></div></td><td style={cell}>{sum(key,0)}</td><td style={cell}>{sum(key,1)}</td>{values.flatMap((rate,col)=>{
+ <tbody>{rows.map(({key,name,values},i)=><tr key={key}><td style={{...cell,textAlign:'left',position:'sticky',left:0,background:'#15112b'}}>{name}<div style={{height:4,marginTop:6,background:'#ffffff14'}}><div style={{height:4,width:(100*sum(key,0)/(total||1))+'%',background:colors[i]}}/></div></td>{traffic(key,0)}{traffic(key,1)}{values.flatMap((rate,col)=>{
    const top=rate!==null && rate>0 && rate===best[col]
    return [
      <td key={'count'+col} style={cell}>{sum(key,col+2)}</td>,
